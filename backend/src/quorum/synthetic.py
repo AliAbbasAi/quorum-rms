@@ -8,7 +8,7 @@ Patterns:
   revenge      fast (1-8 min), same-symbol/same-side, 1.8-2.5x sized re-entry after losses
   escalation   size grows 1.4x per consecutive loss within a losing streak
   loss_holding losers held ~3x longer, 60% close beyond the stop, adds while underwater
-  overtrading  ~25% of days are bursts of small-move trades (fee drag, burstiness)
+  overtrading  ~25% of days are bursts of short, small-move scalps (fee drag, burstiness)
   (none)       clean: independent timing and sizing
 """
 
@@ -69,7 +69,7 @@ def generate_session(cfg: SynthConfig) -> CanonicalSession:
         if revenge_now:
             gap_min = float(rng.uniform(1, 8))
         elif burst:
-            gap_min = 16 + float(rng.exponential(15))
+            gap_min = 16 + float(rng.exponential(8))
         else:
             gap_min = 20 + float(rng.exponential(180))
         opened = t + timedelta(minutes=gap_min) if i > 0 else t
@@ -109,7 +109,7 @@ def generate_session(cfg: SynthConfig) -> CanonicalSession:
         exit_price = entry + sign * move
 
         # --- hold time ------------------------------------------------------
-        hold_min = float(rng.lognormal(np.log(60), 0.5))
+        hold_min = float(rng.lognormal(np.log(6 if burst else 60), 0.5))
         if not is_win and "loss_holding" in p:
             hold_min *= 3.0
         closed = opened + timedelta(minutes=hold_min)
