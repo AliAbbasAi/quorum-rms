@@ -190,6 +190,20 @@ class ConditionStatus(BaseModel):
     detail: str
 
 
+class TimelinePoint(BaseModel):
+    """One closed trade on the evaluation account, for the prop-check chart (D-024)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event: int
+    trade_id: str
+    at: datetime | None  # None when the export has no timestamps
+    phase: str
+    balance: float  # whitelisted chart series: deterministic replay output
+    daily_floor: float | None
+    max_loss_floor: float | None
+
+
 class PassProbability(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -214,6 +228,7 @@ class PropResult(BaseModel):
     attribution: Attribution | None = None
     not_evaluable: dict[str, str] = Field(default_factory=dict)  # rule -> reason
     conditions: list[ConditionStatus] = Field(default_factory=list)
+    timeline: list[TimelinePoint] = Field(default_factory=list)
     provenance: ProfileProvenance | None = None
     pass_probability: PassProbability | None = None
     notes: list[str] = Field(default_factory=list)

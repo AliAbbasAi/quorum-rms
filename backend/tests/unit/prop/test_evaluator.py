@@ -144,5 +144,9 @@ def test_synthetic_flag_and_measured_only() -> None:
         "PhaseProgress.n_trading_days",
         "PhaseProgress.n_trades",
         "ConditionStatus.limit",
+        "TimelinePoint.event",
+        "TimelinePoint.balance",
+        "TimelinePoint.daily_floor",
+        "TimelinePoint.max_loss_floor",
     }
     assert [v for v in numeric_violations(PropResult) if v not in allowed] == []

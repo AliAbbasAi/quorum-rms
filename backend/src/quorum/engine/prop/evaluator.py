@@ -12,7 +12,14 @@ from quorum.engine.prop.core import Outcome, consistency_share, replay
 from quorum.engine.prop.montecarlo import pass_probability
 from quorum.engine.prop.timeline import Sizing, Timeline, build_timeline
 from quorum.schemas.canonical import CanonicalSession
-from quorum.schemas.prop import Breach, ConditionStatus, PhaseProgress, PropResult, RuleSet
+from quorum.schemas.prop import (
+    Breach,
+    ConditionStatus,
+    PhaseProgress,
+    PropResult,
+    RuleSet,
+    TimelinePoint,
+)
 from quorum.schemas.report import IngestionSummary
 
 JOURNAL_NOTE = (
@@ -228,6 +235,18 @@ def evaluate(
         attribution=attribution,
         not_evaluable=not_evaluable(ctx, rs, tl),
         conditions=conditions(rs, out, tl.days is not None, f),
+        timeline=[
+            TimelinePoint(
+                event=row.event,
+                trade_id=tl.trades[row.event].trade_id,
+                at=tl.trades[row.event].closed_at if ctx.clock_ok else None,
+                phase=rs.phases[row.phase].name,
+                balance=row.balance,
+                daily_floor=row.daily_floor,
+                max_loss_floor=row.max_loss_floor,
+            )
+            for row in out.trace
+        ],
         provenance=rs.provenance,
         pass_probability=pass_probability(rs, tl, f, seed=seed, paths=paths),
         notes=notes,

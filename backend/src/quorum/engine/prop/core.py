@@ -49,6 +49,7 @@ class PhaseStat:
 @dataclass
 class TraceRow:
     event: int
+    phase: int
     day: int | None
     balance: float
     daily_floor: float | None
@@ -129,6 +130,8 @@ def replay(
         return len(all_days) if days is not None else k + 1
 
     def fail(rule: str, k: int, value: float, limit: float) -> Outcome:
+        if record and (not out.trace or out.trace[-1].event != k):
+            out.trace.append(TraceRow(k, pi, cur_day, balance, None, None))
         ps.status = "failed"
         ps.end_balance = balance
         out.status, out.rule, out.event, out.phase_index = "failed", rule, k, pi
@@ -213,7 +216,7 @@ def replay(
                 )
         if record:
             mf2 = max_floor()
-            out.trace.append(TraceRow(k, day, balance, dfloor, mf2[0] if mf2 else None))
+            out.trace.append(TraceRow(k, pi, day, balance, dfloor, mf2[0] if mf2 else None))
 
         # 3. per-trade rules
         if lim.max_risk_per_trade_pct is not None and risk_pct is not None:
