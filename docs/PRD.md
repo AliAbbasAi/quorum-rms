@@ -53,7 +53,7 @@ Upload a trade history (any platform) or trade in a replay simulator. Get back:
 - Clinical or psychological diagnosis of any kind
 - Multi-asset terminal (stocks, forex, options) in the FYP
 - Supervised "psychology classifier" without valid labels
-- Using any prop firm's name or branding in rule presets
+- Using any prop firm's branding (logos, colours, trade dress), or implying affiliation; firm *names* may label practice profiles under D-022
 
 ## 5. Functional requirements (summary — detail in contract docs)
 

@@ -5,8 +5,10 @@
 Replay a trader's history (or a sim session) against prop-style evaluation rules and answer:
 *Would this have passed? If not, when, which rule, and what behavior preceded the breach?*
 
-Presets are **generic models of common evaluation structures**, not any firm's rules.
-No firm names or branding in presets, UI or marketing. Users can create custom presets.
+Profiles are data, never code. A profile may model a named firm's product (D-022): the name is a
+provenance label, shown with "Independent practice simulation. Not affiliated with or endorsed by
+<firm>." and the profile's verification status. No logos or trade dress; no funded/payout claims.
+Generic and user-defined custom profiles remain supported.
 Exact values in presets below are starting defaults to be checked by Ali against current public rule pages before the demo.
 
 ## 2. Rule set schema (YAML)
