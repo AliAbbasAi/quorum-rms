@@ -17,7 +17,7 @@ Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi 
 
 ## Status
 
-Phase P1 (engine) in progress. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+Phase P1 (engine) done; P2 (prop evaluator) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## Run the engine (P1)
 

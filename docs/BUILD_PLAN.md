@@ -6,7 +6,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | Phase | Name | Status |
 |---|---|---|
 | P0 | Constitution (these docs) + repo reset | ☑ |
-| P1 | Foundation + ingestion + behavioral/systematic engine | ◐ |
+| P1 | Foundation + ingestion + behavioral/systematic engine | ☑ |
 | P2 | Prop rule evaluator | ☐ |
 | P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☐ |
 | P4 | Market data + replay simulator (BTC/ETH) | ☐ |
@@ -27,6 +27,12 @@ Scope: backend skeleton (uv, ruff, mypy, pytest, Makefile), `schemas/`, `ingesti
 Data: Ali's own real export as the first real fixture (anonymized, committed only if he agrees) + seeded synthetic sessions with known injected patterns.
 Tests: every feature has (a) a hand-computed tiny fixture test, (b) an injected-pattern synthetic test (inject revenge → F01 high; inject none → F01 ≈ 0), (c) insufficient-data test.
 DoD: `make test` green; CLI `python -m quorum.report path/to.csv` prints a JSON report of Measured objects for a real CSV; Measured-only test passes.
+Result (2026-11-25): DoD met. `make test` 142 passed; `make lint` clean; engine coverage 96%.
+Real-data smoke test run locally on Ali's 72-trade history (kept in `data/private/`, not committed):
+exit 0, 72/72 rows valid. That history was transcribed from an app screen and has no timestamps, so it
+ran in sequence-only mode (D-019) and timing/day/session metrics were correctly `not_computable`.
+Expectancy, profit factor and max drawdown reconcile exactly with an independent spreadsheet of the same
+trades. Open: verify presets on real platform exports (U-08), scratch threshold (U-09).
 
 ## P2 — Prop evaluator
 Scope: rule YAML schema + 3 presets, timeline replay, breach attribution, Monte Carlo pass probability.
