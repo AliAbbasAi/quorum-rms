@@ -78,8 +78,9 @@ class Breach(BaseModel):
     phase: str
     trade_id: str
     at: datetime | None  # None when the export has no timestamps
-    value: Measured  # e.g. the loss reached, as % of the reference
-    limit: Measured
+    value: Measured  # the loss (or share) reached, in the same unit as the limit
+    limit: float  # whitelisted: the rule's configured limit
+    unit: str
 
 
 class PhaseProgress(BaseModel):
@@ -88,9 +89,9 @@ class PhaseProgress(BaseModel):
     name: str
     status: Literal["passed", "failed", "in_progress", "not_started"]
     profit_pct: Measured | None = None
-    target_pct: Measured | None = None
-    trading_days: Measured | None = None
-    trades: Measured | None = None
+    target_pct: float | None = None  # whitelisted: configured target
+    n_trading_days: int | None = None  # whitelisted count; None when the export has no dates
+    n_trades: int = 0  # whitelisted count
 
 
 class AttributedTrade(BaseModel):

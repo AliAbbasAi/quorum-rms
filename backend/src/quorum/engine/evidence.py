@@ -174,6 +174,37 @@ class MeasuredFactory:
             data_origin=self.data_origin,
         )
 
+    def observed(
+        self,
+        value: float,
+        unit: str,
+        *,
+        n_obs: int,
+        min_n: int = 1,
+        kind: Kind = "observed_finding",
+        refs: Sequence[str] = (),
+    ) -> Measured:
+        """An exact fact from the data: strength reflects only how many events it rests on."""
+        tier = strength(n_obs, (value, value), min_n)
+        if tier == "insufficient":
+            return self.missing(
+                "insufficient_data",
+                needs_more(n_obs, min_n, "trades"),
+                unit,
+                n_obs=n_obs,
+                kind=kind,
+            )
+        return self.computed(
+            value,
+            unit,
+            n_obs=n_obs,
+            min_n=min_n,
+            kind=kind,
+            provenance="observed_finding",
+            forced_strength=tier,
+            refs=refs,
+        )
+
     def proportion(
         self,
         k: int,

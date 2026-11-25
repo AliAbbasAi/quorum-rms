@@ -108,6 +108,12 @@ S13_HOLD_BUCKETS_MIN: Final[tuple[float, ...]] = (5.0, 60.0, 240.0, 1440.0)
 SEGMENT_MIN_N: Final = 10
 SYSTEMATIC_MIN_N: Final = 10  # generic floor for S-metrics without a stated minimum
 
+# --- prop evaluator (PROP_RULES.md, D-020) ------------------------------------------
+PROP_MC_PATHS: Final = 10_000
+PROP_MIN_TRADES: Final = 10  # minimum closed trades for a pass probability
+PROP_WINDOW_HOURS: Final = 24  # breach attribution window with timestamps
+PROP_WINDOW_TRADES: Final = 10  # breach attribution window without timestamps
+
 # --- capabilities (SCHEMA.md §4) -------------------------------------------------
 CAP_FEES_FRAC: Final = 0.8
 CAP_STOPS_FRAC: Final = 0.8

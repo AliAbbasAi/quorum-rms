@@ -53,6 +53,7 @@ class Outcome:
     units_used: int = 0  # trading days (with clock) or trades (without) until resolution
     phases: list[PhaseStat] = field(default_factory=list)
     flags: set[str] = field(default_factory=set)  # e.g. trailing approximation used
+    pnls: list[float] = field(default_factory=list)  # per-event account PnL (record=True)
 
 
 def replay(
@@ -63,6 +64,7 @@ def replay(
     risk_pct: Sequence[float | None] | None = None,
     leverage: Sequence[float | None] | None = None,
     weekend: Sequence[bool] | None = None,
+    record: bool = False,
 ) -> Outcome:
     lim = rs.limits
     size = rs.account_size
@@ -108,6 +110,8 @@ def replay(
 
         pnl = amt * balance if return_scaled else amt
         balance += pnl
+        if record:
+            out.pnls.append(pnl)
         ps.n_trades += 1
         ps.end_balance = balance
         if day is not None:
