@@ -1,0 +1,117 @@
+"""Engineering assumptions for metric computation, versioned as one unit.
+
+Every threshold and anchor used by the engine lives here. Changing any value
+requires bumping RULES_VERSION. Values are engineering assumptions (see
+docs/METRICS.md and D-016), not empirically calibrated constants.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+RULES_VERSION: Final = "rules-2026.11.0"
+SCHEMA_VERSION: Final = "1.0.0"
+DEFAULT_SEED: Final = 20261125
+
+# --- outcomes -------------------------------------------------------------
+SCRATCH_MAX_R: Final = 0.1  # |net pnl| <= 0.1R -> scratch
+SCRATCH_MAX_NOTIONAL_FRAC: Final = 0.001  # <= 0.1% of notional when R unknown
+
+# --- shared behavioral context -------------------------------------------
+TAU_MAX_MINUTES: Final = 15.0  # fast re-entry window cap
+TAU_PERCENTILE: Final = 25.0  # of the trader's own post-win re-entry latency
+TAU_MIN_SAMPLES: Final = 5  # post-win re-entries needed to personalise tau
+BASELINE_WINDOW: Final = 10  # previous entries used for rolling median notional
+BASELINE_MIN: Final = 3
+
+# --- evidence ---------------------------------------------------------------
+BOOTSTRAP_B: Final = 2000
+STRONG_MIN_N: Final = 40
+STRONG_MAX_WIDTH: Final = 0.30
+MODERATE_MIN_N: Final = 20
+MODERATE_MAX_WIDTH: Final = 0.45
+
+# --- feature thresholds -----------------------------------------------------
+F02_STEP_UP: Final = 1.5
+F04_ESCALATION: Final = 1.25
+F06_BURST_MULT: Final = 2.0
+F18_DRAWDOWN_FRAC: Final = 0.10  # D-016: X in "drawdown from peak > X%"
+
+# Minimum eligible events per feature (METRICS.md §2): (first group, second group).
+MIN_N: Final[dict[str, tuple[int, int]]] = {
+    "F01": (8, 8),  # losses, wins
+    "F02": (8, 8),
+    "F03": (8, 0),
+    "F04": (5, 0),  # loss streaks of length >= 2
+    "F05": (30, 0),
+    "F06": (10, 0),  # trading days
+    "F07": (20, 0),
+    "F08": (10, 10),  # losers, winners
+    "F09": (10, 10),
+    "F10": (15, 0),
+    "F11": (20, 0),
+    "F12": (8, 0),
+    "F15": (10, 0),
+    "F18": (8, 0),
+}
+
+# --- index anchors (METRICS.md §3): input -> (a, b); a maps to 0, b maps to 1 ----
+INDEX_INPUTS: Final[dict[str, dict[str, tuple[float, float]]]] = {
+    "revenge_tendency": {"F01": (0.0, 0.5), "F02": (0.0, 0.5), "F03": (0.2, 0.7)},
+    "loss_holding": {
+        "F08": (1.0, 3.0),
+        "F10.beyond_stop": (0.1, 0.5),
+        "F12": (0.1, 0.5),
+        "F19.hold_rate": (0.3, 0.8),
+    },
+    "early_exit": {"F08": (1.0, 0.4), "F09": (1.0, 0.4), "F21": (0.6, 0.2)},
+    "overtrading": {"F06": (0.1, 0.4), "F07": (0.1, 0.5), "sim.action_rate_gap": (0.3, 0.8)},
+    "risk_escalation": {"F04": (0.2, 0.7), "F05.negative": (0.0, 0.5)},
+    "chasing": {"F13": (0.2, 0.7)},
+    "hesitation": {"F14.skip": (0.1, 0.6), "F14.delay": (0.0, 4.0)},
+    "patience": {"F15": (0.5, 0.9)},
+    "sizing_instability": {"F11": (0.3, 1.0)},
+    # D-016: METRICS.md lists only "F10"; the beyond-stop share is used.
+    "stop_discipline_deficit": {"F10.beyond_stop": (0.1, 0.5)},
+    "post_drawdown_caution": {"F18": (1.0, 0.4)},
+}
+
+INDEX_LABELS: Final[dict[str, str]] = {
+    "revenge_tendency": "Post-loss re-entry index",
+    "loss_holding": "Loss-holding index",
+    "early_exit": "Early-exit index",
+    "overtrading": "Overtrading index",
+    "risk_escalation": "Risk-escalation index",
+    "chasing": "Chasing index",
+    "hesitation": "Hesitation index",
+    "patience": "Patience index",
+    "sizing_instability": "Sizing-instability index",
+    "stop_discipline_deficit": "Stop-discipline deficit index",
+    "post_drawdown_caution": "Post-drawdown caution index",
+}
+
+# --- systematic ---------------------------------------------------------------
+S04_MIN_N: Final = 30
+S09_RUIN_FRAC: Final = 0.50  # D-016: ruin = equity falls 50% below start
+S09_HORIZON: Final = 100  # D-016: over the next N trades
+S09_PATHS: Final = 10_000
+S07_SHUFFLES: Final = 2000
+S10_WINDOW: Final = 20
+S10_MIN_N: Final = 40
+# D-016: session windows in UTC hours [start, end); overlaps are intentional.
+S13_SESSIONS: Final[dict[str, tuple[int, int]]] = {
+    "asia": (0, 8),
+    "london": (7, 16),
+    "new_york": (13, 22),
+}
+S13_HOLD_BUCKETS_MIN: Final[tuple[float, ...]] = (5.0, 60.0, 240.0, 1440.0)
+SEGMENT_MIN_N: Final = 10
+SYSTEMATIC_MIN_N: Final = 10  # generic floor for S-metrics without a stated minimum
+
+# --- capabilities (SCHEMA.md §4) -------------------------------------------------
+CAP_FEES_FRAC: Final = 0.8
+CAP_STOPS_FRAC: Final = 0.8
+CAP_SETUP_TAGS_FRAC: Final = 0.6
+
+# --- ingestion -------------------------------------------------------------
+MIN_VALID_ROW_FRAC: Final = 0.9

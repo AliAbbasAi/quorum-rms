@@ -1,0 +1,51 @@
+"""Report contract. Every number is a `Measured`, except whitelisted counts."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from quorum.schemas.measured import Measured
+
+Lens = Literal["behavioral", "index", "systematic"]
+
+
+class MetricResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: str
+    lens: Lens
+    measured: Measured
+    components: dict[str, Measured] = Field(default_factory=dict)
+    notes: list[str] = Field(default_factory=list)
+
+
+class ReportSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: str
+    preset: str | None
+    filename: str | None
+    sha256: str
+
+
+class Report(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    generated_at: datetime
+    rules_version: str
+    schema_version: str
+    data_origin: Literal["real", "synthetic"]
+    source: ReportSource
+    capabilities: list[str]
+    # Whitelisted plain counts (not metrics); see tests/unit/schemas/test_measured_only.py
+    n_trades: int
+    n_excluded_forced: int
+    warnings: list[str] = Field(default_factory=list)
+    behavioral: list[MetricResult]
+    indices: list[MetricResult]
+    systematic: list[MetricResult]
