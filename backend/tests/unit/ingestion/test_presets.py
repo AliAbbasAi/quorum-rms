@@ -185,7 +185,10 @@ def test_unknown_format_and_unmapped_fields() -> None:
 
 
 def test_custom_mapping_with_timezone_and_balance() -> None:
-    data = b"Ticker,Dir,In,Out,Px In,Px Out,Size\nethusdt,BUY,2026-01-05 12:00,2026-01-05 13:00,10,11,2\n"
+    data = (
+        b"Ticker,Dir,In,Out,Px In,Px Out,Size\n"
+        b"ethusdt,BUY,2026-01-05 12:00,2026-01-05 13:00,10,11,2\n"
+    )
     mapping = ColumnMapping(
         columns={
             "symbol": "ticker",
