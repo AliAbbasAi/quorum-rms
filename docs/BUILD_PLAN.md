@@ -1,0 +1,60 @@
+# Build plan
+
+Each phase: its own branch `phase/pN-name`, merged to `main` only when DoD passes. Claude Code does not start the next phase unprompted.
+Status legend: ☐ not started · ◐ in progress · ☑ done
+
+| Phase | Name | Status |
+|---|---|---|
+| P0 | Constitution (these docs) + repo reset | ◐ |
+| P1 | Foundation + ingestion + behavioral/systematic engine | ☐ |
+| P2 | Prop rule evaluator | ☐ |
+| P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☐ |
+| P4 | Market data + replay simulator (BTC/ETH) | ☐ |
+| P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
+| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
+| P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
+| P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
+
+---
+
+## P0 — Constitution + repo reset
+- Old planning docs removed from `main` (they remain in git history; record the last commit hash in DECISIONS.md)
+- This doc set committed; README explains the project in one screen
+- DoD: `main` contains only CLAUDE.md, README.md, .gitignore, docs/*
+
+## P1 — Foundation + engine
+Scope: backend skeleton (uv, ruff, mypy, pytest, Makefile), `schemas/`, `ingestion/` (3 presets + generic mapping), `engine/behavioral` (F01–F12, F15, F18 — the journal-computable set), `engine/systematic` (S01–S14), `engine/evidence.py` (Wilson, bootstrap, tiers), synthetic generator script.
+Data: Ali's own real export as the first real fixture (anonymized, committed only if he agrees) + seeded synthetic sessions with known injected patterns.
+Tests: every feature has (a) a hand-computed tiny fixture test, (b) an injected-pattern synthetic test (inject revenge → F01 high; inject none → F01 ≈ 0), (c) insufficient-data test.
+DoD: `make test` green; CLI `python -m quorum.report path/to.csv` prints a JSON report of Measured objects for a real CSV; Measured-only test passes.
+
+## P2 — Prop evaluator
+Scope: rule YAML schema + 3 presets, timeline replay, breach attribution, Monte Carlo pass probability.
+Tests: edge cases listed in PROP_RULES.md §6.
+DoD: CLI `python -m quorum.prop path/to.csv --preset two_step_standard --size 10000` outputs pass/fail + attribution on a real CSV.
+
+## P3 — API + web (first UI at final quality)
+Scope: FastAPI routes (`/uploads`, `/sessions/{id}/report`, `/sessions/{id}/prop`), SQLite persistence, web app with screens 1–5 from DESIGN.md, component set from DESIGN.md §7.
+Tests: API integration tests; frontend component tests; one Playwright e2e (upload sample → reveal completes).
+DoD: Ali uploads his own CSV in the browser and gets the reveal + report + prop check without errors; Lighthouse accessibility ≥ 90.
+
+## P4 — Replay simulator
+Scope: `market/` Binance klines fetch + parquet cache + as-of snapshot; scenario manifests; sim session engine (decision points, fills, fees, liquidation); intent capture; sim sessions flow into the same engine.
+Tests: as-of no-leakage test; fill/fee/liquidation math; deterministic replay from seed.
+DoD: a full sim session on a historical BTC window produces a CanonicalSession and a report including sim-only features (F13, F14, F16, F19–F21).
+
+## P5 — Ensemble VS-1
+Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.
+Tests: schema validation, malformed LLM output → fallback, timeout → partial run, numeric guard.
+DoD: one historical event → 3 persona reactions + meta synthesis rendered in the web app; `policy_only` and `policy_bounded_llm` both run.
+
+## P6 — Full ensemble + audit
+Scope: remaining 5 personas; FTX Nov 2022, spot ETF Jan 2024, one CPI print as scenarios; persona audit suite (PERSONAS.md §7); comparator (user vs personas).
+DoD: audit report generated from code; all 8 personas pass their direction tests (or failures documented honestly).
+
+## P7 — Report + validation
+Scope: WeasyPrint PDF; `research/PROVENANCE.md` (archetype → bias → source → rule); historical replay comparison write-up (facts vs model output vs interpretation, separated); face-validity study protocol, consent form, survey, results analysis script.
+DoD: PDF exports for a real session; study run with real participants; results reported as observed, including null results.
+
+## P8 — Startup track (only after P7 or explicit decision)
+Prop challenge mode on live Binance streams, accounts, payments (provider that supports Pakistan), hosting, Discord. Separate DECISIONS entry required before starting.

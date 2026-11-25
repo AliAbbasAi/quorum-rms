@@ -1,0 +1,119 @@
+# Data contracts
+
+All contracts are Pydantic v2 models with `extra="forbid"`. Times are UTC. Money in quote currency (USD/USDT).
+
+## 1. CanonicalSession (the interchange)
+
+```
+CanonicalSession
+  session_id, user_id, mode ∈ {journal, simulation}
+  source { kind ∈ {csv, sim}, preset?, filename?, sha256 }
+  account { starting_balance?, currency, balance_provenance ∈ {reported, user_input, missing} }
+  capabilities: set[str]   # see §4
+  trades: list[CanonicalTrade]
+  decisions: list[DecisionEvent]   # empty in journal mode unless derivable
+  created_at, schema_version
+```
+
+## 2. CanonicalTrade (round-trip)
+
+| Group | Fields |
+|---|---|
+| Identity | `trade_id`, `origin ∈ {observed, derived, simulated, persona}`, `source_row?`, `is_forced_close` |
+| Instrument | `symbol` (free string, normalized upper-case, e.g. `BTCUSDT`), `instrument_type ∈ {spot, perp, future, cfd, other}` |
+| Position | `side ∈ {long, short}`, `opened_at`, `closed_at`, `entry_price`, `exit_price`, `quantity`, `notional`, `leverage?` |
+| Outcome | `fees?`, `realized_pnl?`, `pnl_source ∈ {reported, derived}`, `outcome ∈ {win, loss, scratch}` |
+| Plan | `stop_price?`, `target_price?`, `risk_amount?`, `r_multiple?`, `equity_at_open?` |
+| Scale-ins | `adds_count?`, `first_entry_price?` |
+| Journal extras | `setup_tag?`, `planned_entry_time?`, `notes?` |
+| Links | `entry_decision_id?`, `exit_decision_id?`, `exit_reason ∈ {manual, stop, target, liquidation, forced_end, unknown}` |
+| Provenance | `field_provenance: dict[field, reported|derived|missing]` |
+
+Rules
+- `scratch`: |net PnL| ≤ 0.1R, or ≤ 0.1% of notional when R unknown.
+- Validators: `closed_at ≥ opened_at`; prices > 0; PnL sign consistent with side/prices/fees within tolerance; duplicate hash rejected.
+- Forced scenario-end closes are flagged and excluded from behavior features.
+- `r_multiple` is only computed when `stop_price` exists (reported or sim). Never inferred from a guess.
+
+## 3. DecisionEvent (simulation, optionally derived from journal)
+
+```
+DecisionEvent
+  event_id, session_id, seq, origin, scenario_id?, dp_index?, is_practice
+  trigger ∈ {scheduled, post_outcome, user_initiated}
+  as_of, wall_clock_at?, decision_latency_ms?
+  action ∈ {ENTER_LONG, ENTER_SHORT, ADD, REDUCE, EXIT, MOVE_STOP, HOLD, STAND_ASIDE}
+  symbol, size_pct_equity?, stop_atr_mult?, target_r?, reduce_fraction?
+  intent { reason_tag?, confidence_1to5?, planned_stop?, planned_target? }   # captured at entry
+  state_before { position{side, qty, avg_entry, unrealized_pct, bars_held}, equity,
+                 streak{losses, wins}, last_outcome{type, dps_ago} }
+  context { setup_quality, volatility_regime, snapshot_hash }   # internal flags never sent to client
+  execution { fill_price?, fee?, result ∈ {filled, rejected, liquidated}, reject_reason? }
+  field_provenance
+```
+
+Option sets (design parameters): `SIZE` % equity ∈ {25, 50, 100, 200, 400}; `STOP` ATR(14) multiple ∈ {0.5, 1, 2, 3, NONE};
+`TARGET` R ∈ {1, 2, 3, NONE} (requires stop); `REDUCE` ∈ {25, 50, 75}%; leverage cap 10×.
+
+## 4. Capabilities
+
+Derived at canonicalization; features declare which they need.
+
+| Capability | Present when |
+|---|---|
+| `trades` | ≥1 valid closed trade |
+| `fees` | fees reported for ≥80% of trades |
+| `stops` | stop price for ≥80% of trades |
+| `equity` | starting balance reported or user-entered |
+| `scale_ins` | add counts available |
+| `setup_tags` | setup tag for ≥60% of trades |
+| `planned_entries` | planned entry time/price available |
+| `non_trade_decisions` | sim mode (STAND_ASIDE / HOLD recorded) |
+| `market_context` | sim mode, or journal trades joined to cached candles |
+| `latency` | sim mode |
+| `post_path` | candles after exit available |
+
+## 5. Measured (the only way a number leaves the backend)
+
+```
+Measured
+  value: float | null
+  unit: str
+  kind ∈ {index, score, metric, observed_finding, model_prediction}
+  provenance ∈ {literature, engineering_rule, synthetic_dev, empirical_model, observed_finding}
+  status ∈ {computed, insufficient_data, not_computable}
+  reason?: str
+  n_obs: int
+  evidence_strength ∈ {strong, moderate, weak, insufficient}
+  ci95?: {low, high, method, seed}
+  evidence_refs: list[str]      # trade ids / decision ids / aggregate keys
+  rules_version: str
+  data_origin ∈ {real, synthetic}
+```
+
+A test introspects every API response model and fails on any numeric field outside `Measured`, ids, or whitelisted counts.
+
+## 6. CSV ingestion
+
+### Presets (P1 ships the first three; more are config files, not code)
+
+| Preset | Detect by | Notes |
+|---|---|---|
+| `binance_futures_trade_history` | header set | Fills → aggregate into round-trips by symbol/side/position |
+| `bybit_closed_pnl` | header set | Already round-trip |
+| `mt5_history` | header set | Deals → positions |
+| `generic_roundtrip` | fallback | User maps columns in UI |
+
+### Mapping contract
+
+```
+ColumnMapping { preset, columns: {canonical_field: source_column}, timezone, datetime_format?,
+                side_values: {long: [...], short: [...]}, starting_balance? }
+```
+
+Unmapped required fields (`symbol, side, opened_at, closed_at, entry_price, exit_price, quantity`) block import.
+If only fills are available, the aggregator builds round-trips (FIFO per symbol), marks fields `derived`.
+
+### Errors
+
+Row-level: `{row, field, code, message}`. Import succeeds with warnings if ≥90% of rows are valid; otherwise fails with the error list.

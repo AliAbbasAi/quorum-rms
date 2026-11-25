@@ -1,0 +1,33 @@
+# Quorum
+
+Find the execution leaks in your trading. Upload a trade history (any platform) or trade in a replay
+simulator, and get three answers:
+
+- **Behavioral** — which patterns show up in your data: post-loss re-entry, size escalation, overtrading, loss holding, early exits, stop violations.
+- **Systematic** — whether your results show an edge: expectancy, payoff, drawdown, risk of ruin, model consistency.
+- **Prop check** — whether this history would pass common prop-style evaluation rules, and which behavior caused the breach.
+
+A persona ensemble (8 behavioral personas, a scenario layer and a meta-agent) then reacts to real
+historical market events, so you can see which pattern your behavior resembles and where you diverge
+from a disciplined benchmark.
+
+> Not a clinical or psychological assessment. Every number is traceable to the trades that produced it.
+
+Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi (RMS).
+
+## Status
+
+Phase P0 (planning docs). See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+
+## Docs
+
+| Doc | What it defines |
+|---|---|
+| [PRD](docs/PRD.md) | Problem, users, scope, non-goals, success criteria |
+| [Architecture](docs/ARCHITECTURE.md) | Modules, boundaries, repo layout, where LLMs are allowed |
+| [Schema](docs/SCHEMA.md) | Canonical trade, decision events, `Measured`, CSV ingestion |
+| [Metrics](docs/METRICS.md) | Behavioral features, indices, systematic metrics, evidence rules |
+| [Prop rules](docs/PROP_RULES.md) | Rule presets, evaluator, breach attribution |
+| [Personas](docs/PERSONAS.md) | 10-node ensemble, 8 personas, contracts, audit |
+| [Design](docs/DESIGN.md) | Tokens, motion, sound/haptics, screens |
+| [Decisions](docs/DECISIONS.md) | Locked decisions and open questions |
