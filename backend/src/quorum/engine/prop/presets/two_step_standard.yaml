@@ -1,0 +1,26 @@
+# Generic model of a common 2-step evaluation. Not any firm's rules.
+# Values are starting defaults, UNVERIFIED against current public rule pages (U-06).
+id: two_step_standard
+display_name: "2-Step Evaluation (standard)"
+version: 1
+account_size: 10000
+phases:
+  - name: phase_1
+    profit_target_pct: 8
+    min_trading_days: 0
+    max_days: null
+  - name: phase_2
+    profit_target_pct: 5
+    min_trading_days: 0
+    max_days: null
+limits:
+  daily_loss_pct: 5
+  daily_loss_basis: start_of_day_balance
+  max_loss_pct: 10
+  max_loss_type: static
+  max_loss_lock_at_initial: false
+  consistency_max_day_share_pct: null
+  max_leverage: null
+  max_risk_per_trade_pct: null
+  weekend_holding: allowed
+day_boundary_tz: "UTC"

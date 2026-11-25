@@ -1,0 +1,22 @@
+# Generic model of a common 1-step evaluation with a trailing drawdown. Not any firm's rules.
+# Values are starting defaults, UNVERIFIED against current public rule pages (U-06).
+id: one_step_trailing
+display_name: "1-Step Evaluation (trailing drawdown)"
+version: 1
+account_size: 10000
+phases:
+  - name: phase_1
+    profit_target_pct: 10
+    min_trading_days: 0
+    max_days: null
+limits:
+  daily_loss_pct: 4
+  daily_loss_basis: start_of_day_balance
+  max_loss_pct: 6
+  max_loss_type: trailing_eod
+  max_loss_lock_at_initial: true
+  consistency_max_day_share_pct: null
+  max_leverage: null
+  max_risk_per_trade_pct: null
+  weekend_holding: allowed
+day_boundary_tz: "UTC"

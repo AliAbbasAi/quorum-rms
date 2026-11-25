@@ -1,0 +1,22 @@
+# Generic model of an instant-funding style account (no target). Not any firm's rules.
+# Values are starting defaults, UNVERIFIED against current public rule pages (U-06).
+id: instant_funding_strict
+display_name: "Instant Funding (strict)"
+version: 1
+account_size: 10000
+phases:
+  - name: funded
+    profit_target_pct: null
+    min_trading_days: 0
+    max_days: null
+limits:
+  daily_loss_pct: 3
+  daily_loss_basis: start_of_day_balance
+  max_loss_pct: 6
+  max_loss_type: trailing_intraday
+  max_loss_lock_at_initial: false
+  consistency_max_day_share_pct: 40
+  max_leverage: null
+  max_risk_per_trade_pct: null
+  weekend_holding: allowed
+day_boundary_tz: "UTC"
