@@ -36,7 +36,7 @@ def side_sign(side: Side) -> float:
 
 
 class CanonicalTrade(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     # identity
     trade_id: str
@@ -130,7 +130,7 @@ class CanonicalTrade(BaseModel):
 
 
 class SourceInfo(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     kind: Literal["csv", "sim"]
     preset: str | None = None
@@ -139,7 +139,7 @@ class SourceInfo(BaseModel):
 
 
 class AccountInfo(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     starting_balance: float | None = Field(default=None, gt=0)
     currency: str = "USDT"
@@ -147,7 +147,7 @@ class AccountInfo(BaseModel):
 
 
 class PositionState(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     side: Side | None = None
     qty: float = 0.0
@@ -157,21 +157,21 @@ class PositionState(BaseModel):
 
 
 class StreakState(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     losses: int = 0
     wins: int = 0
 
 
 class LastOutcome(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     type: Outcome | None = None
     dps_ago: int | None = None
 
 
 class StateBefore(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     position: PositionState = Field(default_factory=PositionState)
     equity: float
@@ -180,7 +180,7 @@ class StateBefore(BaseModel):
 
 
 class Intent(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     reason_tag: str | None = None
     confidence_1to5: int | None = Field(default=None, ge=1, le=5)
@@ -189,7 +189,7 @@ class Intent(BaseModel):
 
 
 class DecisionContext(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     setup_quality: float | None = Field(default=None, ge=0, le=1)
     volatility_regime: str | None = None
@@ -197,7 +197,7 @@ class DecisionContext(BaseModel):
 
 
 class Execution(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     fill_price: float | None = None
     fee: float | None = None
@@ -213,7 +213,7 @@ Action = Literal[
 
 
 class DecisionEvent(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     event_id: str
     session_id: str
@@ -268,7 +268,7 @@ Capability = Literal[
 
 
 class CanonicalSession(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     session_id: str
     user_id: str = "local"

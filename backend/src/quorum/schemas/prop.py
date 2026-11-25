@@ -14,7 +14,7 @@ from quorum.schemas.report import IngestionSummary
 
 
 class PhaseSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     name: str
     profit_target_pct: float | None = Field(default=None, gt=0)  # None = no target (funded)
@@ -26,7 +26,7 @@ class ProfitableDays(BaseModel):
     """At least `min_days` days with net closed profit >= `min_profit_pct` of the account
     size in each consecutive `window_days` window, starting from the first trade."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     min_days: int = Field(ge=1)
     window_days: int = Field(ge=1)
@@ -35,7 +35,7 @@ class ProfitableDays(BaseModel):
 
 
 class Limits(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     # Daily loss. Floor = start-of-day anchor - pct x reference:
     #   initial_balance            reference = phase start; anchor = start-of-day balance (FTMO)
@@ -70,7 +70,7 @@ class Limits(BaseModel):
 
 
 class SourceRef(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     url: str
     covers: str
@@ -80,7 +80,7 @@ class SourceRef(BaseModel):
 class ProfileProvenance(BaseModel):
     """Where a firm-modelled profile came from (D-022). Firm name is a label, never logic."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     firm: str
     product: str
@@ -100,7 +100,7 @@ class ProfileProvenance(BaseModel):
 
 
 class RuleSet(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     id: str
     display_name: str
@@ -138,7 +138,7 @@ RuleName = Literal[
 
 
 class Breach(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     rule: RuleName
     phase: str
@@ -150,7 +150,7 @@ class Breach(BaseModel):
 
 
 class PhaseProgress(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     name: str
     status: Literal["passed", "failed", "in_progress", "not_started"]
@@ -161,7 +161,7 @@ class PhaseProgress(BaseModel):
 
 
 class AttributedTrade(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     trade_id: str
     pnl: Measured  # on the evaluation account
@@ -169,7 +169,7 @@ class AttributedTrade(BaseModel):
 
 
 class Attribution(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     window: str
     trades: list[AttributedTrade]
@@ -180,7 +180,7 @@ class Attribution(BaseModel):
 class ConditionStatus(BaseModel):
     """A non-breach condition: needed to pass a phase, or only to request a reward."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     name: str
     kind: Literal["pass_condition", "reward_condition"]
@@ -193,7 +193,7 @@ class ConditionStatus(BaseModel):
 class TimelinePoint(BaseModel):
     """One closed trade on the evaluation account, for the prop-check chart (D-024)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     event: int
     trade_id: str
@@ -205,7 +205,7 @@ class TimelinePoint(BaseModel):
 
 
 class PassProbability(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     p_pass: Measured
     p_incomplete: Measured
@@ -215,7 +215,7 @@ class PassProbability(BaseModel):
 
 
 class PropResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     ruleset_id: str
     ruleset_display_name: str

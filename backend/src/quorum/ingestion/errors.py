@@ -19,7 +19,9 @@ ErrorCode = Literal[
 
 
 class RowError(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
 
     row: int  # 1-based data row number in the source file (header excluded)
     field: str

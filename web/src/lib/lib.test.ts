@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { guessMapping } from "../screens/Upload";
+import { formatValue, minutes, money } from "./format";
+import { match } from "./router";
+
+describe("formatValue", () => {
+  it.each([
+    [0.571, "share", "57.1%"],
+    [0.236, "difference of shares", "+23.6 pts"],
+    [-0.05, "difference of shares", "-5.0 pts"],
+    [1.856, "coefficient of variation", "1.86×"],
+    [3.387, "% from peak", "3.4%"],
+    [-2.206, "USDT per trade", "-2.21 USDT"],
+    [0.289, "R per trade", "+0.29 R"],
+    [7, "trades", "7"],
+    [0.229, "probability", "22.9%"],
+  ])("%s %s -> %s", (v, unit, out) => {
+    expect(formatValue(v, unit)).toBe(out);
+  });
+
+  it("formats money and durations", () => {
+    expect(money(-57.12)).toBe("−$57.12");
+    expect(minutes(45)).toBe("45 min");
+    expect(minutes(150)).toBe("2.5 h");
+  });
+});
+
+describe("router.match", () => {
+  it("extracts params and rejects other paths", () => {
+    expect(match("/s/:id/report", "/s/abc/report")).toEqual({ id: "abc" });
+    expect(match("/s/:id/report", "/s/abc/prop")).toBeNull();
+    expect(match("/s/:id/report", "/s/abc")).toBeNull();
+  });
+});
+
+describe("guessMapping", () => {
+  it("maps Ali's transcribed workbook headers", () => {
+    const headers = ["#", "app row", "side", "asset", "size", "entry", "exit", "roe % (app)", "net p&l $ (app)", "notional $", "implied fees $"];
+    const m = guessMapping(headers);
+    expect(m).toMatchObject({
+      trade_id: "#",
+      side: "side",
+      symbol: "asset",
+      quantity: "size",
+      entry_price: "entry",
+      exit_price: "exit",
+      realized_pnl: "net p&l $ (app)",
+      fees: "implied fees $",
+      notional: "notional $",
+    });
+    expect(m.opened_at).toBeUndefined();
+  });
+
+  it("prefers canonical names when present", () => {
+    const m = guessMapping(["symbol", "side", "opened_at", "closed_at", "entry_price", "exit_price", "quantity"]);
+    expect(m.opened_at).toBe("opened_at");
+    expect(m.entry_price).toBe("entry_price");
+  });
+});

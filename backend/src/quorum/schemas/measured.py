@@ -17,7 +17,9 @@ DataOrigin = Literal["real", "synthetic"]
 
 
 class CI95(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
 
     low: float
     high: float
@@ -34,7 +36,9 @@ class CI95(BaseModel):
 
 
 class Measured(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, json_schema_serialization_defaults_required=True
+    )
 
     value: float | None
     unit: str

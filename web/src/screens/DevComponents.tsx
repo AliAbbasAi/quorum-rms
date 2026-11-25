@@ -1,0 +1,100 @@
+/** /dev/components (DESIGN §7): every component and state on one page. Sample data is labelled. */
+import type { Measured as M } from "../api/client";
+import { Button } from "../components/Button";
+import { Measured } from "../components/Measured";
+import { ProvenanceBadge } from "../components/ProvenanceBadge";
+import { RevealSequence } from "../components/RevealSequence";
+import { StrengthDots } from "../components/StrengthDots";
+import { useToast } from "../components/ToastFeedback";
+import { UploadDropzone } from "../components/UploadDropzone";
+import { useTitle } from "../lib/router";
+
+const base: Omit<M, "value" | "status" | "evidence_strength"> = {
+  unit: "share",
+  kind: "metric",
+  provenance: "engineering_rule",
+  reason: null,
+  n_obs: 42,
+  ci95: { low: 0.41, high: 0.68, method: "wilson", seed: null },
+  evidence_refs: ["t001", "t002"],
+  rules_version: "rules-2026.11.0",
+  data_origin: "synthetic",
+};
+
+export const SAMPLES: Record<string, M> = {
+  computedStrong: { ...base, value: 0.55, status: "computed", evidence_strength: "strong" },
+  computedWeak: { ...base, value: 1.86, unit: "coefficient of variation", status: "computed", evidence_strength: "weak", ci95: null },
+  insufficient: { ...base, value: null, status: "insufficient_data", evidence_strength: "insufficient", reason: "needs 3 more losses (have 5, need 8)", ci95: null },
+  notComputable: { ...base, value: null, status: "not_computable", evidence_strength: "insufficient", reason: "export has no opening times, so timing between trades cannot be measured", ci95: null },
+  model: { ...base, value: 0.229, unit: "probability", kind: "model_prediction", status: "computed", evidence_strength: "weak", ci95: null },
+};
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-medium">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export function DevComponents() {
+  useTitle("Components");
+  const { toast } = useToast();
+  return (
+    <div className="space-y-12">
+      <div>
+        <h1 className="text-3xl font-medium">Components</h1>
+        <p className="mt-2 text-ink-dim">Every state of the DESIGN §7 set. All values on this page are synthetic samples.</p>
+      </div>
+      <Section title="Button">
+        <div className="flex flex-wrap gap-4">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button disabled>Disabled</Button>
+        </div>
+      </Section>
+      <Section title="Measured">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Measured label="Computed, strong evidence" m={SAMPLES.computedStrong!} onEvidence={() => toast("Evidence drawer opens here")} />
+          <Measured label="Computed, weak evidence" m={SAMPLES.computedWeak!} />
+          <Measured label="Model estimate" m={SAMPLES.model!} />
+          <Measured label="Insufficient data" m={SAMPLES.insufficient!} />
+          <Measured label="Not computable" m={SAMPLES.notComputable!} />
+        </div>
+      </Section>
+      <Section title="StrengthDots and ProvenanceBadge">
+        <div className="flex flex-wrap items-center gap-6">
+          {(["insufficient", "weak", "moderate", "strong"] as const).map((s) => (
+            <span key={s} className="flex items-center gap-2 text-sm text-ink-dim"><StrengthDots strength={s} /> {s}</span>
+          ))}
+          <ProvenanceBadge m={{ provenance: "observed_finding", kind: "observed_finding", data_origin: "real" }} />
+          <ProvenanceBadge m={{ provenance: "engineering_rule", kind: "model_prediction", data_origin: "synthetic" }} />
+        </div>
+      </Section>
+      <Section title="UploadDropzone">
+        <UploadDropzone onFile={(f) => toast(`Picked ${f.name}`)} />
+      </Section>
+      <Section title="ToastFeedback">
+        <div className="flex gap-4">
+          <Button variant="secondary" onClick={() => toast("Saved", "info")}>Info toast</Button>
+          <Button variant="secondary" onClick={() => toast("Check your mapping", "warn")}>Warning toast</Button>
+          <Button variant="secondary" onClick={() => toast("Import failed", "error")}>Error toast</Button>
+        </div>
+      </Section>
+      <Section title="RevealSequence">
+        <div className="rounded-lg border border-line p-6">
+          <RevealSequence
+            steps={[
+              { key: "a", title: "First finding", content: <p className="text-ink-dim">Step content.</p> },
+              { key: "b", title: "Second finding", content: <p className="text-ink-dim">More content.</p> },
+            ]}
+            onFinish={() => toast("Finished")}
+            finishLabel="Finish"
+          />
+        </div>
+      </Section>
+    </div>
+  );
+}

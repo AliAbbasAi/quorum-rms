@@ -1,0 +1,81 @@
+/** Typed API client. Types come from the backend's OpenAPI schema (src/api/schema.d.ts). */
+import type { components } from "./schema";
+
+type S = components["schemas"];
+export type Measured = S["Measured"];
+export type MetricResult = S["MetricResult"];
+export type Report = S["Report"];
+export type PropResult = S["PropResult"];
+export type SessionOut = S["SessionOut"];
+export type UploadOut = S["UploadOut"];
+export type TradeOut = S["TradeOut"];
+export type TradesOut = S["TradesOut"];
+export type RuleSet = S["RuleSet"];
+export type ColumnMapping = S["ColumnMapping"];
+export type IngestIn = S["IngestIn"];
+export type PropIn = S["PropIn"];
+export type RowError = S["RowError"];
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly rowErrors: RowError[];
+
+  constructor(status: number, message: string, rowErrors: RowError[] = []) {
+    super(message);
+    this.status = status;
+    this.rowErrors = rowErrors;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, init);
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`;
+    let rowErrors: RowError[] = [];
+    try {
+      const body = (await res.json()) as { detail?: unknown; error?: string; row_errors?: RowError[] };
+      if (typeof body.error === "string") message = body.error;
+      else if (typeof body.detail === "string") message = body.detail;
+      rowErrors = body.row_errors ?? [];
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new ApiError(res.status, message, rowErrors);
+  }
+  return (await res.json()) as T;
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+export const api = {
+  upload(file: File): Promise<UploadOut> {
+    const form = new FormData();
+    form.append("file", file);
+    return request("/uploads", { method: "POST", body: form });
+  },
+  ingest(uploadId: string, body: IngestIn): Promise<SessionOut> {
+    return request(`/uploads/${uploadId}/ingest`, json(body));
+  },
+  session(id: string): Promise<SessionOut> {
+    return request(`/sessions/${id}`);
+  },
+  report(id: string): Promise<Report> {
+    return request(`/sessions/${id}/report`);
+  },
+  trades(id: string, opts: { ids?: string[]; limit?: number } = {}): Promise<TradesOut> {
+    const q = new URLSearchParams();
+    if (opts.ids?.length) q.set("ids", opts.ids.join(","));
+    q.set("limit", String(opts.limit ?? 20));
+    return request(`/sessions/${id}/trades?${q.toString()}`);
+  },
+  prop(id: string, body: PropIn): Promise<PropResult> {
+    return request(`/sessions/${id}/prop`, json(body));
+  },
+  profiles(): Promise<RuleSet[]> {
+    return request("/profiles");
+  },
+};

@@ -14,7 +14,7 @@ Lens = Literal["behavioral", "index", "systematic"]
 
 
 class MetricResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     id: str
     label: str
@@ -25,7 +25,7 @@ class MetricResult(BaseModel):
 
 
 class ReportSource(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     kind: str
     preset: str | None
@@ -34,7 +34,7 @@ class ReportSource(BaseModel):
 
 
 class IngestionSummary(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     preset: str
     # Whitelisted plain counts / row ids (not metrics)
@@ -45,7 +45,7 @@ class IngestionSummary(BaseModel):
 
 
 class Report(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     session_id: str
     generated_at: datetime

@@ -49,7 +49,7 @@ DEFAULT_SIDE_VALUES: dict[str, list[str]] = {
 class ColumnMapping(BaseModel):
     """canonical_field -> source column (normalised header)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     preset: str = "generic_roundtrip"
     columns: dict[str, str]

@@ -17,7 +17,7 @@ from quorum.schemas.report import IngestionSummary
 
 
 class UploadOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     upload_id: str
     filename: str
@@ -31,7 +31,7 @@ class UploadOut(BaseModel):
 
 
 class IngestIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     preset: str | None = None
     mapping: ColumnMapping | None = None
@@ -40,14 +40,14 @@ class IngestIn(BaseModel):
 
 
 class IngestFailure(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     error: str
     row_errors: list[RowError]
 
 
 class SessionOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     session_id: str
     upload_id: str
@@ -66,7 +66,7 @@ class SessionOut(BaseModel):
 class TradeOut(BaseModel):
     """One imported trade, echoed with where each field came from (D-024)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     trade_id: str
     symbol: str
@@ -86,7 +86,7 @@ class TradeOut(BaseModel):
 
 
 class TradesOut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     session_id: str
     n_trades: int
@@ -94,7 +94,7 @@ class TradesOut(BaseModel):
 
 
 class PropIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     profile_id: str
     account_size: float | None = Field(default=None, gt=0)
