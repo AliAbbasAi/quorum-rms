@@ -59,6 +59,62 @@ def read_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
     return headers, rows
 
 
+XLSX_MAGIC = b"PK\x03\x04"
+
+
+def _cell_text(v: object) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.isoformat(sep=" ")
+    if isinstance(v, float):
+        return repr(v)
+    return str(v)
+
+
+def read_xlsx(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+    """First worksheet that has a header row (>= 3 non-empty cells); values as text.
+
+    Duplicate headers get pandas-style suffixes (".1", ".2") so presets like MT5 keep working.
+    """
+    import openpyxl  # local import: only needed for workbooks
+
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    except Exception as exc:  # openpyxl raises several unrelated types for bad files
+        raise IngestError(f"could not read workbook: {exc}") from exc
+    for ws in wb.worksheets:
+        rows_iter = ws.iter_rows(values_only=True)
+        header: list[str] | None = None
+        rows: list[dict[str, str]] = []
+        for raw in rows_iter:
+            cells = [_cell_text(v).strip() for v in raw]
+            if header is None:
+                if sum(1 for c in cells if c) >= 3:
+                    seen: dict[str, int] = {}
+                    header = []
+                    for c in cells:
+                        name = norm_header(c) or "column"
+                        k = seen.get(name, 0)
+                        header.append(name if k == 0 else f"{name}.{k}")
+                        seen[name] = k + 1
+                continue
+            if not any(cells):
+                continue
+            rows.append({h: (cells[i] if i < len(cells) else "") for i, h in enumerate(header)})
+        if header is not None and rows:
+            wb.close()
+            return header, rows
+    wb.close()
+    raise IngestError("no worksheet with a header row and data was found")
+
+
+def read_table(data: bytes, filename: str | None = None) -> tuple[list[str], list[dict[str, str]]]:
+    """CSV or Excel workbook -> (normalised headers, rows of text)."""
+    is_xlsx = data[:4] == XLSX_MAGIC or (filename or "").lower().endswith((".xlsx", ".xlsm"))
+    return read_xlsx(data) if is_xlsx else read_csv(data)
+
+
 def _roundtrip_records(
     rows: list[dict[str, str]],
     preset_id: str,
@@ -140,7 +196,7 @@ def ingest_bytes(
     now: datetime | None = None,
 ) -> IngestResult:
     sha = hashlib.sha256(data).hexdigest()
-    headers, rows = read_csv(data)
+    headers, rows = read_table(data, filename)
     if not rows:
         raise IngestError("file has no data rows")
 
