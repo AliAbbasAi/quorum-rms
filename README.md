@@ -17,7 +17,7 @@ Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi 
 
 ## Status
 
-Phase P1 (engine) done; P2 (prop evaluator) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+Phases P1 (engine) and P2 (prop evaluator) done; P3 (API + web) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
 ## Run the engine (P1)
 
@@ -26,6 +26,7 @@ make setup
 make test
 cd backend
 uv run python -m quorum.report path/to/your_export.csv --balance 10000
+uv run python -m quorum.prop path/to/your_export.csv --preset two_step_standard --size 10000 --balance 10000
 ```
 
 Prints a JSON report in which every number is a `Measured` object (value, unit, evidence strength,

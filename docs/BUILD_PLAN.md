@@ -7,7 +7,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 |---|---|---|
 | P0 | Constitution (these docs) + repo reset | ☑ |
 | P1 | Foundation + ingestion + behavioral/systematic engine | ☑ |
-| P2 | Prop rule evaluator | ☐ |
+| P2 | Prop rule evaluator | ☑ |
 | P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☐ |
 | P4 | Market data + replay simulator (BTC/ETH) | ☐ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
@@ -38,6 +38,10 @@ trades. Open: verify presets on real platform exports (U-08), scratch threshold 
 Scope: rule YAML schema + 3 presets, timeline replay, breach attribution, Monte Carlo pass probability.
 Tests: edge cases listed in PROP_RULES.md §6.
 DoD: CLI `python -m quorum.prop path/to.csv --preset two_step_standard --size 10000` outputs pass/fail + attribution on a real CSV.
+Result (2026-11-25): DoD met. `make test` 169 passed; `make lint` clean. Run locally on Ali's 72-trade history
+(sequence-only, D-019): all three presets exit 0 with `incomplete` (no breach; daily rules `not_evaluable`
+without timestamps). Attribution exercised on the same real data with a stricter custom 3% rule set
+(breach on the last trade; flagged share hand-verified). Pass probability uses single-trade resampling here.
 
 ## P3 — API + web (first UI at final quality)
 Scope: FastAPI routes (`/uploads`, `/sessions/{id}/report`, `/sessions/{id}/prop`), SQLite persistence, web app with screens 1–5 from DESIGN.md, component set from DESIGN.md §7.

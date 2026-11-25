@@ -76,6 +76,7 @@ make dev        # run API + web (from P3)
 
 # from backend/:
 uv run python -m quorum.report path/to.csv [--preset ID] [--balance N] [--timezone TZ] [--out FILE]
+uv run python -m quorum.prop path/to.csv --preset two_step_standard --size 10000 [--balance N]
 uv run python ../scripts/generate_synthetic.py --all --n 200 --seed 1   # -> data/synthetic/
 ```
 

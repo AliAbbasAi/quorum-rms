@@ -77,6 +77,12 @@ Bootstrap the trader's trade sequence (10k paths, seeded, block bootstrap by day
 and replay each against the preset. Report P(pass), P(fail by rule), median days to resolution.
 Kind `model_prediction`, provenance `engineering_rule`, with the i.i.d.-by-day assumption stated.
 
+## 6a. Implementation (P2)
+
+- Code: `backend/src/quorum/engine/prop/` (core replay shared by the exact run and Monte Carlo), presets in `presets/*.yaml`, CLI `python -m quorum.prop`.
+- Conventions and gap-filling decisions: DECISIONS D-020.
+- Output: `PropResult` (`backend/src/quorum/schemas/prop.py`): status, per-phase progress, breach (value as `Measured`), attribution with a deterministic finding sentence, rules not evaluable on this data (with reasons), pass probability, notes (journal optimism, sizing, unverified presets).
+
 ## 6. Tests (minimum)
 
 - Hand-built trade sequences for each rule type: exactly-at-limit, one-cent-over, trailing lock-in, day-boundary edge, consistency failure
