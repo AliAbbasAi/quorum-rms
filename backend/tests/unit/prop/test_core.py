@@ -28,7 +28,7 @@ def run(rs: RuleSet, amounts: list[float], days: list[int] | None = None, **kw: 
 
 
 def test_presets_load() -> None:
-    assert preset_ids() == ["instant_funding_strict", "one_step_trailing", "two_step_standard"]
+    assert {"instant_funding_strict", "one_step_trailing", "two_step_standard"} <= set(preset_ids())
     rs = load_ruleset("two_step_standard", account_size=25_000)
     assert rs.account_size == 25_000 and len(rs.phases) == 2
 

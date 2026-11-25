@@ -1,0 +1,49 @@
+# FundingPips Zero (practice model). Generated from docs/research/PROP_PROFILES_STAGE0.md.
+# Verified against official pages on 2026-11-26. Firm name = provenance label only (D-022).
+# Account size is a default; override with --size.
+id: fundingpips_zero
+display_name: FundingPips Zero (practice model)
+version: 1
+account_size: 10000
+phases:
+- name: master
+limits:
+  daily_loss_pct: 3
+  daily_loss_basis: max_open_balance_equity
+  max_loss_pct: 5
+  max_loss_type: trailing_equity
+  trailing_lock_after_profit_pct: 5
+  max_open_risk_pct: 1
+  profitable_days:
+    min_days: 7
+    window_days: 30
+    min_profit_pct: 0.25
+    mode: breach
+  consistency_max_day_share_pct: 15
+  consistency_mode: reward_condition
+  consistency_basis: total_profit
+  weekend_holding: forbidden
+  news_restricted: true
+  inactivity_days: 30
+day_boundary_tz: Europe/Athens
+daily_reset_time: 00:00
+breach_op: le
+provenance:
+  firm: FundingPips
+  product: Zero
+  status: verified_official_but_ambiguous
+  sources:
+  - url: https://fundingpips.com/trading-objectives
+    covers: per-model targets, limits, min days
+    accessed: '2026-11-26'
+  - url: https://help.fundingpips.com/hc/en-us/articles/34502157694865
+    covers: trailing + lock, open risk, profitable days, weekend, news
+    accessed: '2026-11-26'
+  interpretations:
+  - 'A1: platform time follows the EU daylight-saving calendar (Europe/Athens offsets)'
+  - 'A2: weekend holding treated as a hard breach (help centre, updated 2026-11-24) although the objectives
+    page mentions a swing add-on'
+  - 'A3: missing 7 profitable days in a 30-day window treated as a breach'
+  - 'A5: news windows not simulated'
+  notice: Independent practice simulation. Not affiliated with or endorsed by FundingPips.
+  verified_on: '2026-11-26'

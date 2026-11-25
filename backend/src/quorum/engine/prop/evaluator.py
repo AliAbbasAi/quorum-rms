@@ -6,12 +6,13 @@ from datetime import UTC, datetime
 
 from quorum import rules
 from quorum.engine.context import Context, build_context
+from quorum.engine.evidence import MeasuredFactory
 from quorum.engine.prop.attribution import attribute
-from quorum.engine.prop.core import replay
+from quorum.engine.prop.core import Outcome, consistency_share, replay
 from quorum.engine.prop.montecarlo import pass_probability
 from quorum.engine.prop.timeline import Sizing, Timeline, build_timeline
 from quorum.schemas.canonical import CanonicalSession
-from quorum.schemas.prop import Breach, PhaseProgress, PropResult, RuleSet
+from quorum.schemas.prop import Breach, ConditionStatus, PhaseProgress, PropResult, RuleSet
 from quorum.schemas.report import IngestionSummary
 
 JOURNAL_NOTE = (
@@ -31,6 +32,22 @@ _UNITS = {
     "weekend_holding": "flag",
     "max_days": "calendar days",
     "consistency": "% of phase profit from best day",
+    "profitable_days": "qualifying profitable days in the window",
+}
+SIM_ONLY = "needs live floating P&L or a market calendar: evaluated in the simulator (P4)"
+FLAG_NOTES = {
+    "trailing_eod_approximated_per_trade": (
+        "No timestamps: the end-of-day trailing drawdown is approximated by trailing the "
+        "balance after every trade (stricter than the real rule)."
+    ),
+    "trailing_equity_uses_closed_balance": (
+        "This profile trails peak equity; a trade journal only shows closed balance, so the "
+        "peak used here can be lower than the real one (optimistic)."
+    ),
+    "daily_equity_basis_uses_balance": (
+        "This profile measures daily loss from an opening equity snapshot; a trade journal "
+        "only shows closed balance, so the opening balance is used."
+    ),
 }
 
 
@@ -51,7 +68,64 @@ def not_evaluable(ctx: Context, rs: RuleSet, tl: Timeline) -> dict[str, str]:
         out["max_leverage"] = "leverage is not reported in this export"
     if lim.weekend_holding == "forbidden" and tl.weekend is None:
         out["weekend_holding"] = "needs open and close times"
+    if lim.profitable_days is not None and tl.days is None:
+        out["profitable_days"] = NO_CLOCK
+    if lim.max_open_risk_pct is not None:
+        out["max_open_risk"] = SIM_ONLY
+    if lim.inactivity_days is not None:
+        out["inactivity"] = "evaluated in simulator sessions only (A7)"
+    if lim.news_restricted:
+        out["news_trading"] = "news windows are not simulated yet (A5)"
     return out
+
+
+def conditions(
+    rs: RuleSet, out: Outcome, has_days: bool, f: MeasuredFactory
+) -> list[ConditionStatus]:
+    """Pass/reward conditions that do not breach the account, with their measured values."""
+    res: list[ConditionStatus] = []
+    lim = rs.limits
+    ps = out.phases[out.phase_index]
+    cap = lim.consistency_max_day_share_pct
+    if cap is not None and lim.consistency_mode != "breach":
+        kind = "pass_condition" if lim.consistency_mode == "pass_condition" else "reward_condition"
+        c = ConditionStatus(name="consistency", kind=kind, met=None, limit=cap, detail=NO_CLOCK)
+        if has_days:
+            share = consistency_share(ps.day_profit, lim.consistency_basis)
+            basis = (
+                "total profit" if lim.consistency_basis == "total_profit" else "positive-day profit"
+            )
+            if share is None:
+                c.detail = "no profit yet, so the best-day share is undefined"
+            else:
+                c.met = share <= cap
+                c.value = f.observed(share, "% of profit from best day", n_obs=len(ps.day_profit))
+                c.detail = f"best day = {share:.2f}% of {basis} (limit {cap:g}%)"
+                if ps.target_reached_blocked == "consistency":
+                    c.detail += "; target reached but not passed until this holds"
+        res.append(c)
+    pdays = lim.profitable_days
+    if pdays is not None and pdays.mode == "reward_condition":
+        c = ConditionStatus(
+            name="profitable_days",
+            kind="reward_condition",
+            met=None,
+            limit=float(pdays.min_days),
+            detail=NO_CLOCK,
+        )
+        if has_days and ps.day_profit:
+            need = pdays.min_profit_pct / 100.0 * rs.account_size
+            last = max(ps.day_profit)
+            window = [d for d in ps.day_profit if last - pdays.window_days < d <= last]
+            n_ok = sum(1 for d in window if ps.day_profit[d] >= need)
+            c.met = n_ok >= pdays.min_days
+            c.value = f.observed(float(n_ok), "qualifying days", n_obs=len(window))
+            c.detail = (
+                f"{n_ok} days with net closed profit >= {pdays.min_profit_pct:g}% in the last "
+                f"{pdays.window_days} days (need {pdays.min_days})"
+            )
+        res.append(c)
+    return res
 
 
 def evaluate(
@@ -88,16 +162,27 @@ def evaluate(
         tl.amounts,
         sizing == "return_scaled",
         days=tl.days,
+        open_days=tl.open_days,
         risk_pct=tl.risk_pct,
         leverage=tl.leverage,
         weekend=tl.weekend,
         record=True,
     )
-    if "trailing_eod_approximated_per_trade" in out.flags:
-        notes.append(
-            "No timestamps: the end-of-day trailing drawdown is approximated by trailing the "
-            "balance after every trade (stricter than the real rule)."
+    notes += [FLAG_NOTES[fl] for fl in sorted(out.flags) if fl in FLAG_NOTES]
+    if rs.provenance is not None:
+        p = rs.provenance
+        notes = [n for n in notes if n != UNVERIFIED_NOTE]
+        notes.insert(0, p.notice)
+        notes.insert(
+            1,
+            f"Rules modelled on {p.firm} {p.product}, verified against official pages on "
+            f"{p.verified_on} (status: {p.status}). Firms change rules; check before relying "
+            "on it.",
         )
+    if rs.trading_day_counts == "opened" and tl.open_days is None and tl.days is not None:
+        notes.append("Opening times are missing, so trading days are counted by close date.")
+    if out.phases[out.phase_index].target_reached_blocked == "min_trading_days":
+        notes.append("Profit target reached, but the minimum number of trading days is not met.")
 
     phases: list[PhaseProgress] = []
     for spec, st in zip(rs.phases, out.phases, strict=True):
@@ -142,6 +227,8 @@ def evaluate(
         breach=breach,
         attribution=attribution,
         not_evaluable=not_evaluable(ctx, rs, tl),
+        conditions=conditions(rs, out, tl.days is not None, f),
+        provenance=rs.provenance,
         pass_probability=pass_probability(rs, tl, f, seed=seed, paths=paths),
         notes=notes,
         data_origin=session.data_origin,

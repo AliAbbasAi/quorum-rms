@@ -1,0 +1,35 @@
+# Breakout 1-Step Turbo (practice model). Generated from docs/research/PROP_PROFILES_STAGE0.md.
+# Verified against official pages on 2026-11-26. Firm name = provenance label only (D-022).
+# Account size is a default; override with --size.
+id: breakout_turbo
+display_name: Breakout 1-Step Turbo (practice model)
+version: 1
+account_size: 10000
+phases:
+- name: evaluation
+  profit_target_pct: 9
+limits:
+  daily_loss_pct: 3
+  daily_loss_basis: start_of_day_balance
+  max_loss_pct: 3
+  max_loss_type: static
+day_boundary_tz: UTC
+daily_reset_time: 00:30
+breach_op: le
+provenance:
+  firm: Breakout
+  product: 1-Step Turbo
+  status: verified_official
+  sources:
+  - url: https://www.breakoutprop.com/pricing/
+    covers: targets, limits, leverage
+    accessed: '2026-11-26'
+  - url: https://www.breakoutprop.com/article/mastering-drawdown-a-guide-to-equity-limits-at-breakout/
+    covers: equity limits, 00:30 UTC daily recalculation, breach at or below
+    accessed: '2026-11-26'
+  - url: https://intercom.help/breakoutprop/en/articles/11644082
+    covers: fees and 00:25 UTC swap (simulator cost schedule)
+    accessed: '2026-11-26'
+  interpretations: []
+  notice: Independent practice simulation. Not affiliated with or endorsed by Breakout.
+  verified_on: '2026-11-26'

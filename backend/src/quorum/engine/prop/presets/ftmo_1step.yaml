@@ -1,0 +1,34 @@
+# FTMO 1-Step (practice model). Generated from docs/research/PROP_PROFILES_STAGE0.md.
+# Verified against official pages on 2026-11-26. Firm name = provenance label only (D-022).
+# Account size is a default; override with --size.
+id: ftmo_1step
+display_name: FTMO 1-Step (practice model)
+version: 1
+account_size: 10000
+phases:
+- name: challenge
+  profit_target_pct: 10
+limits:
+  daily_loss_pct: 3
+  daily_loss_basis: initial_balance
+  max_loss_pct: 10
+  max_loss_type: trailing_eod
+  consistency_max_day_share_pct: 50
+  consistency_mode: pass_condition
+  consistency_basis: total_profit
+day_boundary_tz: Europe/Prague
+daily_reset_time: 00:00
+breach_op: lt
+trading_day_counts: opened
+provenance:
+  firm: FTMO
+  product: 1-Step Challenge
+  status: verified_official
+  sources:
+  - url: https://ftmo.com/en/trading-objectives/
+    covers: targets, daily loss, max loss, min days, consistency
+    accessed: '2026-11-26'
+  interpretations:
+  - 'A6: current Consistency rule (orders from 12 Oct 2026); legacy Best Day rule not modelled'
+  notice: Independent practice simulation. Not affiliated with or endorsed by FTMO.
+  verified_on: '2026-11-26'

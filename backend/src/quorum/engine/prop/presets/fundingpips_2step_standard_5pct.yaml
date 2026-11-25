@@ -1,0 +1,39 @@
+# FundingPips 2-Step Standard, 5% daily (practice model). Generated from docs/research/PROP_PROFILES_STAGE0.md.
+# Verified against official pages on 2026-11-26. Firm name = provenance label only (D-022).
+# Account size is a default; override with --size.
+id: fundingpips_2step_standard_5pct
+display_name: FundingPips 2-Step Standard, 5% daily (practice model)
+version: 1
+account_size: 10000
+phases:
+- name: phase_1
+  profit_target_pct: 8
+  min_trading_days: 3
+- name: phase_2
+  profit_target_pct: 5
+  min_trading_days: 3
+limits:
+  daily_loss_pct: 5
+  daily_loss_basis: max_open_balance_equity
+  max_loss_pct: 10
+  max_loss_type: static
+  inactivity_days: 30
+day_boundary_tz: Europe/Athens
+daily_reset_time: 00:00
+breach_op: le
+provenance:
+  firm: FundingPips
+  product: 2 Step Standard (5% daily)
+  status: verified_official
+  sources:
+  - url: https://fundingpips.com/trading-objectives
+    covers: per-model targets, limits, min days
+    accessed: '2026-11-26'
+  - url: https://help.fundingpips.com/hc/en-us/articles/34501809112081
+    covers: min days, static max loss, daily baseline
+    accessed: '2026-11-26'
+  interpretations:
+  - 'A1: platform time follows the EU daylight-saving calendar (Europe/Athens offsets)'
+  - a trading day is a day with a closed trade (definition not published)
+  notice: Independent practice simulation. Not affiliated with or endorsed by FundingPips.
+  verified_on: '2026-11-26'

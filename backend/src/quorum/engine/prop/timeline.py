@@ -10,7 +10,7 @@ Sizing (D-020):
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Literal
 
 from quorum.engine.context import Context
@@ -26,11 +26,26 @@ class Timeline:
     trades: list[CanonicalTrade]  # ordered by close time
     amounts: list[float]  # fraction of balance (return_scaled) or currency (raw_dollars)
     sizing: Sizing
-    days: list[int] | None  # day ordinal of each close in day_boundary_tz; None = no clock
+    days: list[int] | None  # trading-day ordinal of each close (reset-aware); None = no clock
+    open_days: list[int] | None  # trading-day ordinal of each open; None = no open times
     day_dates: dict[int, date]
     risk_pct: list[float | None]  # risk at open as % of the trader's equity
     leverage: list[float | None]
     weekend: list[bool] | None  # position held across a Saturday/Sunday; None = unknown
+
+
+def reset_offset(rs: RuleSet) -> timedelta:
+    h, m = rs.daily_reset_time.split(":")
+    return timedelta(hours=int(h), minutes=int(m))
+
+
+def trading_day(t: datetime, tz: tzinfo, offset: timedelta) -> date:
+    """The trading day a timestamp belongs to: local date after subtracting the reset time.
+
+    Example: reset 00:30 UTC -> 00:29 UTC still belongs to the previous day. DST is handled
+    by the IANA zone (local wall-clock time is used).
+    """
+    return (t.astimezone(tz) - offset).date()
 
 
 def _spans_weekend(t: CanonicalTrade, rs: RuleSet) -> bool:
@@ -66,14 +81,18 @@ def build_timeline(ctx: Context, rs: RuleSet, sizing: Sizing) -> Timeline:
         )
 
     days: list[int] | None = None
+    open_days: list[int] | None = None
     day_dates: dict[int, date] = {}
+    tz = get_tz(rs.day_boundary_tz)
+    off = reset_offset(rs)
     if ctx.clock_ok:
-        tz = get_tz(rs.day_boundary_tz)
         days = []
         for t in by_close:
-            d = t.closed_at.astimezone(tz).date()
+            d = trading_day(t.closed_at, tz, off)
             days.append(d.toordinal())
             day_dates[d.toordinal()] = d
+    if ctx.timing_ok:
+        open_days = [trading_day(t.opened_at, tz, off).toordinal() for t in by_close]
 
     weekend = [_spans_weekend(t, rs) for t in by_close] if ctx.timing_ok else None
     return Timeline(
@@ -81,6 +100,7 @@ def build_timeline(ctx: Context, rs: RuleSet, sizing: Sizing) -> Timeline:
         amounts=amounts,
         sizing=sizing,
         days=days,
+        open_days=open_days,
         day_dates=day_dates,
         risk_pct=risk_pct,
         leverage=[t.leverage for t in by_close],
