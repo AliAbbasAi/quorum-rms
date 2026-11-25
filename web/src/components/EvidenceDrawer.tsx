@@ -65,7 +65,7 @@ export function EvidenceDrawer({ sessionId, result, onClose }: Props) {
               Close
             </button>
           </header>
-          <div className="flex-1 space-y-6 overflow-y-auto p-6">
+          <div className="flex-1 space-y-6 overflow-y-auto p-6" tabIndex={0} role="region" aria-label="Details and evidence">
             {Object.keys(result.components).length > 0 && (
               <section aria-label="Parts of this result">
                 <h3 className="text-sm text-ink-dim">Parts of this result</h3>

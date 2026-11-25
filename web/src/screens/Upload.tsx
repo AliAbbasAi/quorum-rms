@@ -204,7 +204,7 @@ export function UploadScreen() {
               {upload.sample_rows.length > 0 && (
                 <details className="mt-4 text-sm">
                   <summary className="cursor-pointer text-ink-dim">See the first rows of your file</summary>
-                  <div className="mt-2 overflow-x-auto">
+                  <div className="mt-2 overflow-x-auto" tabIndex={0} role="region" aria-label="First rows of your file">
                     <table className="num text-xs">
                       <thead>
                         <tr>{upload.headers.map((h) => <th key={h} className="px-2 py-1 text-left font-normal text-ink-dim">{h}</th>)}</tr>

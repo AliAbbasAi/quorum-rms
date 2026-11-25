@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 from collections.abc import Iterator
 from pathlib import Path
@@ -60,7 +61,8 @@ DB = Annotated[Session, Depends(get_db)]
 
 def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> FastAPI:
     db = Database(db_url)
-    up_dir = uploads_dir or (PRIVATE_DIR / "uploads")
+    env_dir = os.environ.get("QUORUM_UPLOADS_DIR")
+    up_dir = uploads_dir or (Path(env_dir) if env_dir else PRIVATE_DIR / "uploads")
     up_dir.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="Quorum API", version="0.3.0")
     app.state.db = db

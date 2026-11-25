@@ -47,6 +47,8 @@ def migrate(url: str) -> None:
 class Database:
     def __init__(self, url: str | None = None) -> None:
         self.url = url or default_url()
+        if self.url.startswith("sqlite:///") and ":memory:" not in self.url:
+            Path(self.url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
         migrate(self.url)
         self.engine = make_engine(self.url)
         self.sessionmaker = sessionmaker(self.engine, expire_on_commit=False)

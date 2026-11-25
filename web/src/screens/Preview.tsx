@@ -51,6 +51,13 @@ export function PreviewScreen({ id }: { id: string }) {
         <Button onClick={() => navigate(`/s/${id}/reveal`)} sound="confirm">Reveal my results →</Button>
       </div>
 
+      {session.data_origin === "synthetic" && (
+        <p role="note" className="mt-6 rounded-md border border-amber bg-surface-1 px-4 py-3 text-sm text-amber">
+          Synthetic data: these trades were generated for testing, not recorded by a trader. Results describe the
+          generator, not a person.
+        </p>
+      )}
+
       {session.warnings.length > 0 && (
         <ul className="mt-6 space-y-2" aria-label="Import notes">
           {session.warnings.map((w) => (
@@ -65,7 +72,7 @@ export function PreviewScreen({ id }: { id: string }) {
         ))}
       </div>
 
-      <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+      <div className="mt-4 overflow-x-auto rounded-lg border border-line" tabIndex={0} role="region" aria-label="Your first trades (scrolls sideways)">
         <table className="num w-full text-sm">
           <caption className="sr-only">First {trades.trades.length} of {trades.n_trades} trades</caption>
           <thead className="bg-surface-1 text-left text-xs text-ink-dim">

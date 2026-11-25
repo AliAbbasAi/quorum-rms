@@ -1,0 +1,118 @@
+/**
+ * End-to-end on the built app served by the API (same origin), isolated database.
+ * BUILD_PLAN P3: upload sample -> reveal completes. Plus mapping flow, keyboard, reduced
+ * motion and axe accessibility checks on every screen.
+ */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const SAMPLE = path.resolve(import.meta.dirname, "../../data/synthetic/fixtures/revenge_n60_s7.csv");
+
+async function noAxeViolations(page: Page, where: string) {
+  // Judge the resting state: wait until no element is mid-fade (opacity < 1 from an animation).
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll<HTMLElement>("[style*='opacity']")].every((e) => parseFloat(getComputedStyle(e).opacity) >= 1),
+  );
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  const summary = results.violations.map((v) => {
+    const detail = v.nodes
+      .slice(0, 2)
+      .map((n) => `${n.target.join(" ")} → ${(n.failureSummary ?? "").split("\n").slice(-1)[0]}`)
+      .join(" | ");
+    return `${v.id}: ${v.nodes.length} node(s) – ${v.help} :: ${detail}`;
+  });
+  expect(summary, `axe violations on ${where}`).toEqual([]);
+}
+
+async function importSample(page: Page): Promise<string> {
+  await page.goto("/");
+  await page.getByLabel("Choose a trade history file").setInputFiles(SAMPLE);
+  await expect(page.getByText("Detected: Standard columns")).toBeVisible();
+  await expect(page.getByText("60 rows found")).toBeVisible();
+  await page.getByLabel("Starting balance (recommended)").fill("10000");
+  await page.getByRole("button", { name: "Import trades" }).click();
+  await page.waitForURL(/\/s\/[^/]+\/preview$/);
+  return page.url().split("/s/")[1]!.split("/")[0]!;
+}
+
+test("upload sample -> preview -> reveal completes -> report -> evidence", async ({ page }) => {
+  await page.goto("/");
+  await noAxeViolations(page, "upload");
+  const id = await importSample(page);
+
+  await expect(page.getByRole("heading", { name: "Check your trades" })).toBeVisible();
+  await expect(page.getByText("60 of 60", { exact: true })).toBeVisible();
+  await expect(page.getByText(/synthetic data/i).first()).toBeVisible();
+  await noAxeViolations(page, "preview");
+
+  await page.getByRole("button", { name: "Reveal my results →" }).click();
+  await expect(page).toHaveURL(new RegExp(`/s/${id}/reveal$`));
+  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await noAxeViolations(page, "reveal step 1");
+
+  // keyboard: → advances
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "Your three strongest patterns" })).toBeVisible();
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(page.getByRole("heading", { name: "Is there an edge?" })).toBeVisible();
+  await page.getByRole("button", { name: "Next →" }).click();
+  await expect(page.getByRole("heading", { name: "Would it pass an evaluation?" })).toBeVisible();
+  await page.getByLabel("Account rules").selectOption("breakout_classic");
+  await expect(page.getByText(/Not affiliated with or endorsed by Breakout/)).toBeVisible();
+  await page.getByRole("button", { name: "Run check" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Would have|Not resolved/ })).toBeVisible({ timeout: 60_000 });
+  await noAxeViolations(page, "reveal prop step");
+
+  await page.getByRole("button", { name: "See everything" }).click();
+  await expect(page).toHaveURL(new RegExp(`/s/${id}/report$`));
+  await expect(page.getByRole("heading", { name: "Full report" })).toBeVisible();
+  await noAxeViolations(page, "report");
+
+  await page.getByRole("button", { name: /Fast re-entry after losses vs after wins/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Fast re-entry after losses vs after wins" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("table")).toBeVisible();
+  await noAxeViolations(page, "evidence drawer");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});
+
+test("prop check screen shows verdict, chart and notes", async ({ page }) => {
+  const id = await importSample(page);
+  await page.goto(`/s/${id}/prop`);
+  await page.getByLabel("Account rules").selectOption("fundingpips_zero");
+  await page.getByLabel("Account size").fill("5000");
+  await page.getByRole("button", { name: "Run check" }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Would have|Not resolved/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Read this before relying on it")).toBeVisible();
+  await expect(page.getByText(/Account balance after each of/)).toBeVisible();
+  await expect(page.getByText("Not checked on this data")).toBeVisible();
+  await noAxeViolations(page, "prop check");
+});
+
+test("unknown CSV without dates goes through the mapping step", async ({ page }) => {
+  const rows = ["#,Side,Asset,Size,Entry,Exit,Net P&L"];
+  for (let i = 1; i <= 30; i++) rows.push(`${i},${i % 2 ? "Long" : "Short"},ZEC,1,100,${i % 3 ? 102 : 99},${i % 3 ? (i % 2 ? 2 : -2) : (i % 2 ? -1 : 1)}`);
+  const file = path.join(os.tmpdir(), `quorum-e2e-nodates-${process.pid}.csv`);
+  fs.writeFileSync(file, rows.join("\n"));
+
+  await page.goto("/");
+  await page.getByLabel("Choose a trade history file").setInputFiles(file);
+  await expect(page.getByText("Format not recognised: match your columns below")).toBeVisible();
+  await expect(page.getByLabel("My export has no dates or times (trades are listed in order)")).toBeChecked();
+  await noAxeViolations(page, "mapping step");
+  await page.getByRole("button", { name: "Import trades" }).click();
+  await page.waitForURL(/\/preview$/);
+  await expect(page.getByText(/no timestamps/).first()).toBeVisible();
+});
+
+test("reduced motion shows values immediately; dev components page is accessible", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/dev/components");
+  await expect(page.getByLabel("Computed, strong evidence: 55.0%")).toHaveText("55.0%");
+  await noAxeViolations(page, "dev components");
+});

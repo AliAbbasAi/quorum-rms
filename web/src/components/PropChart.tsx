@@ -65,7 +65,7 @@ export function PropChart({ result }: { result: PropResult }) {
   const last = points[points.length - 1];
   return (
     <figure className="rounded-lg border border-line bg-surface-1 p-4">
-      <div ref={host} className="h-80 w-full" aria-hidden="true" />
+      <div ref={host} className="h-80 w-full" />
       <figcaption className="mt-3 text-xs text-ink-dim">
         Account balance after each of {points.length} closed trades
         {last ? <>, ending at <span className="num">{money(last.balance)}</span></> : null}. Dashed red: max-loss floor.
