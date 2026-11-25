@@ -21,7 +21,8 @@ class Context:
     factory: MeasuredFactory
     seed: int
     n_forced: int
-    timing_ok: bool  # every trade has a reported/derived opening time
+    timing_ok: bool  # every trade has real opening and closing times
+    clock_ok: bool  # every trade has a real closing time (day / session analysis possible)
     next_entry: list[int | None]  # first trade opened at/after this trade closed
     latency_min: list[float | None]  # minutes from close to that next entry
     tau_min: float
@@ -45,7 +46,8 @@ def build_context(session: CanonicalSession, seed: int = rules.DEFAULT_SEED) -> 
         key=lambda t: (t.opened_at, t.closed_at, t.trade_id),
     )
     n = len(trades)
-    timing_ok = n > 0 and all(t.field_provenance.get("opened_at") != "missing" for t in trades)
+    clock_ok = n > 0 and all(t.field_provenance.get("closed_at") != "missing" for t in trades)
+    timing_ok = clock_ok and all(t.field_provenance.get("opened_at") != "missing" for t in trades)
 
     opens = [t.opened_at for t in trades]
     next_entry: list[int | None] = []
@@ -95,6 +97,7 @@ def build_context(session: CanonicalSession, seed: int = rules.DEFAULT_SEED) -> 
         seed=seed,
         n_forced=len(forced),
         timing_ok=timing_ok,
+        clock_ok=clock_ok,
         next_entry=next_entry,
         latency_min=latency,
         tau_min=tau,

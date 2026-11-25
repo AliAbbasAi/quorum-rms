@@ -519,6 +519,15 @@ def s12_exposure(ctx: Context) -> MetricResult:
         return _missing(
             ctx, sid, label, cur, "insufficient_data", needs_more(ctx.n, need, "trades"), ctx.n
         )
+    if not ctx.timing_ok:
+        return _missing(
+            ctx,
+            sid,
+            label,
+            cur,
+            "not_computable",
+            "export has no open/close times, so overlapping positions cannot be identified",
+        )
     events: list[tuple[object, int, float, int]] = []
     for i, t in enumerate(ctx.trades):
         events.append((t.opened_at, 1, t.notional, i))
@@ -582,6 +591,15 @@ def _hold_bucket(minutes: float) -> str:
 
 def s13_time_segmentation(ctx: Context) -> MetricResult:
     sid, label = "S13", "Expectancy by session, weekday and holding time"
+    if not ctx.clock_ok:
+        return _missing(
+            ctx,
+            sid,
+            label,
+            "per trade",
+            "not_computable",
+            "export has no timestamps, so sessions, weekdays and holding times are unknown",
+        )
     sessions: dict[str, list[CanonicalTrade]] = defaultdict(list)
     weekdays: dict[str, list[CanonicalTrade]] = defaultdict(list)
     holds: dict[str, list[CanonicalTrade]] = defaultdict(list)

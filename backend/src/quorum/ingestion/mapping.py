@@ -59,9 +59,15 @@ class ColumnMapping(BaseModel):
         default_factory=lambda: {k: list(v) for k, v in DEFAULT_SIDE_VALUES.items()}
     )
     starting_balance: float | None = Field(default=None, gt=0)
+    # "sequence": the export has no timestamps; trades are ordered by file order and
+    # opened_at/closed_at are placeholders marked `missing` (D-019).
+    time_mode: Literal["timestamps", "sequence"] = "timestamps"
+    # Mapped columns that the source computed rather than recorded (e.g. implied fees).
+    derived_fields: list[str] = Field(default_factory=list)
 
     def unmapped_required(self) -> list[str]:
-        return [f for f in REQUIRED_FIELDS if f not in self.columns]
+        skip = {"opened_at", "closed_at"} if self.time_mode == "sequence" else set()
+        return [f for f in REQUIRED_FIELDS if f not in self.columns and f not in skip]
 
 
 Record = dict[str, object]
@@ -121,6 +127,8 @@ def extract_row(
             )
             target = errs if required else warns
             target.append(RowError(row=row_no, field=fld, code=code, message=str(exc)))
+    if mapping.derived_fields:
+        rec["_derived"] = {f for f in mapping.derived_fields if f in rec}
     return rec, errs, warns
 
 

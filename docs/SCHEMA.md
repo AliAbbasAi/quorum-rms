@@ -110,10 +110,13 @@ A test introspects every API response model and fails on any numeric field outsi
 
 ```
 ColumnMapping { preset, columns: {canonical_field: source_column}, timezone, datetime_format?,
-                side_values: {long: [...], short: [...]}, starting_balance? }
+                side_values: {long: [...], short: [...]}, starting_balance?,
+                time_mode ∈ {timestamps, sequence} = timestamps,   # D-019
+                derived_fields: [canonical_field] }                 # mapped but computed by the source
 ```
 
 Unmapped required fields (`symbol, side, opened_at, closed_at, entry_price, exit_price, quantity`) block import.
+In `sequence` mode `opened_at`/`closed_at` are not required: file order is used and both are stored as placeholders with provenance `missing`.
 If only fills are available, the aggregator builds round-trips (FIFO per symbol), marks fields `derived`.
 
 ### Errors

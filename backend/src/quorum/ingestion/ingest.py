@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -90,7 +90,27 @@ def _roundtrip_records(
                 errors.append(RowError(row=i, field="row", code="invalid_trade", message=str(exc)))
                 continue
         records.append((i, rec))
+    if mapping.time_mode == "sequence":
+        assign_sequence_times(records)
     return records, errors, warns
+
+
+# Placeholder clock for sequence-only exports. Never shown as a time; provenance `missing`.
+SEQUENCE_EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
+
+
+def assign_sequence_times(records: list[tuple[int, Record]]) -> None:
+    """File order -> strictly increasing placeholder open/close times, marked missing."""
+    for k, (_, rec) in enumerate(records):
+        opened = SEQUENCE_EPOCH + timedelta(minutes=2 * k)
+        rec["opened_at"] = opened
+        rec["closed_at"] = opened + timedelta(minutes=1)
+        missing = rec.get("_missing")
+        rec["_missing"] = {
+            *(missing if isinstance(missing, set) else set()),
+            "opened_at",
+            "closed_at",
+        }
 
 
 def _fill_records(
@@ -185,7 +205,12 @@ def ingest_bytes(
         )
     if errors:
         warnings.append(f"{len(bad_rows)} of {n_rows} rows skipped; see errors")
-    if any(t.field_provenance.get("opened_at") == "missing" for t in trades):
+    if any(t.field_provenance.get("closed_at") == "missing" for t in trades):
+        warnings.append(
+            "export has no timestamps: trade order taken from the file; timing, per-day, "
+            "session and position-overlap metrics are not computable"
+        )
+    elif any(t.field_provenance.get("opened_at") == "missing" for t in trades):
         warnings.append("export has no opening times; hold-time and re-entry features limited")
 
     trades.sort(key=lambda t: (t.opened_at, t.closed_at, t.trade_id))

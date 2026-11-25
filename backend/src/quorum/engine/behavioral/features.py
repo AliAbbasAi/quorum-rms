@@ -25,6 +25,7 @@ from quorum.schemas.measured import Measured
 from quorum.schemas.report import MetricResult
 
 NO_TIMING = "export has no opening times, so timing between trades cannot be measured"
+NO_CLOCK = "export has no timestamps, so days and sessions cannot be identified"
 F10_SLIPPAGE_ALLOWANCE = 1.10  # D-016: exit counts as beyond the stop if >10% past it
 
 
@@ -305,6 +306,8 @@ def f05_streak_size_sensitivity(ctx: Context) -> MetricResult:
 
 def f06_activity_burstiness(ctx: Context) -> MetricResult:
     fid, label = "F06", "Share of days with a burst of trading activity"
+    if not ctx.clock_ok:
+        return _unavailable(ctx, fid, label, "share", NO_CLOCK)
     counts = Counter(t.opened_at.date() for t in ctx.trades)
     days = sorted(counts)
     need = rules.MIN_N[fid][0]
