@@ -32,6 +32,7 @@ class Spec:
     adds: int | None = None
     adds_uw: int | None = None
     at: datetime | None = None  # explicit open time overrides gap
+    tag: str | None = None
 
 
 def make_trades(specs: list[Spec], missing_open: bool = False) -> list[CanonicalTrade]:
@@ -70,6 +71,7 @@ def make_trades(specs: list[Spec], missing_open: bool = False) -> list[Canonical
                 r_multiple=net / risk if risk else None,
                 adds_count=s.adds,
                 adds_underwater=s.adds_uw,
+                setup_tag=s.tag,
                 field_provenance=prov,
             )
         )
