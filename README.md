@@ -26,6 +26,9 @@ make setup     # backend (uv) + web (npm) + Playwright browser
 make dev       # API on :8000, web on http://localhost:5173
 ```
 
+If PowerShell says `make` is not recognised (a terminal opened before the tools were installed), run
+`python scripts/dev.py` from the repo root instead, or open a new terminal.
+
 Open http://localhost:5173, drop a CSV or .xlsx trade history, and follow upload → preview → reveal → report → prop check.
 Uploads and the local database stay in `data/private/` (gitignored).
 
