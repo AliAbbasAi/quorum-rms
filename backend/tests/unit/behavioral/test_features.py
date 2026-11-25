@@ -384,3 +384,15 @@ def test_all_features_deterministic() -> None:
 def test_synthetic_origin_propagates() -> None:
     for r in feat.compute_features(synth("revenge", n=120)):
         assert r.measured.data_origin == "synthetic"
+
+
+def test_vectorized_spearman_and_cv_match_scalar() -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    x = rng.integers(-3, 4, size=(50, 30)).astype(float)  # many ties
+    y = rng.normal(size=(50, 30))
+    rows = feat._spearman_rows(x, y)
+    np.testing.assert_allclose(rows, [feat._spearman(x[i], y[i]) for i in range(50)])
+    z = rng.uniform(1, 5, size=(50, 20))
+    np.testing.assert_allclose(feat._cv_rows(z), [feat._cv(z[i]) for i in range(50)])

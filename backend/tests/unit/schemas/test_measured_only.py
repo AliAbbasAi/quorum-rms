@@ -14,7 +14,13 @@ from pydantic import BaseModel
 from quorum.schemas.measured import Measured
 from quorum.schemas.report import Report
 
-WHITELIST = {"Report.n_trades", "Report.n_excluded_forced"}
+WHITELIST = {
+    "Report.n_trades",
+    "Report.n_excluded_forced",
+    "IngestionSummary.n_rows",
+    "IngestionSummary.n_valid_rows",
+    "RowError.row",  # source row number: an identifier, not a metric
+}
 NUMERIC = (int, float)
 
 

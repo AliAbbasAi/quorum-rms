@@ -82,7 +82,12 @@ def _diff_of_shares(
         return _too_few(ctx, fid, label, unit, reason, min(len(a), len(b)))
     fa, fb = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     value = float(fa.mean() - fb.mean())
-    low, high, _ = bootstrap_ci([fa, fb], lambda x, y: _mean(x) - _mean(y), seed=ctx.seed)
+    low, high, _ = bootstrap_ci(
+        [fa, fb],
+        lambda x, y: _mean(x) - _mean(y),
+        seed=ctx.seed,
+        vectorized=lambda x, y: x.mean(1) - y.mean(1),
+    )
     n = min(len(a), len(b))
     measured = ctx.factory.computed(
         value, unit, n_obs=n, min_n=min(min_a, min_b), ci=(low, high), seed=ctx.seed, refs=refs
@@ -105,8 +110,9 @@ def _stat_ci(
     min_n: int,
     refs: Sequence[str] = (),
     relative: bool = False,
+    vec: Callable[..., FloatArray] | None = None,
 ) -> Measured:
-    low, high, _ = bootstrap_ci(samples, stat, seed=ctx.seed)
+    low, high, _ = bootstrap_ci(samples, stat, seed=ctx.seed, vectorized=vec)
     return ctx.factory.computed(
         value,
         unit,
@@ -248,6 +254,17 @@ def _spearman(x: FloatArray, y: FloatArray) -> float:
     return float(np.corrcoef(rx, ry)[0, 1])
 
 
+def _spearman_rows(x: FloatArray, y: FloatArray) -> FloatArray:
+    """Row-wise Spearman rho for (b, n) arrays, average ranks for ties."""
+    rx = pd.DataFrame(x).rank(axis=1).to_numpy()
+    ry = pd.DataFrame(y).rank(axis=1).to_numpy()
+    rx = rx - rx.mean(1, keepdims=True)
+    ry = ry - ry.mean(1, keepdims=True)
+    denom = np.sqrt((rx * rx).sum(1) * (ry * ry).sum(1))
+    out: FloatArray = np.where(denom > 0, (rx * ry).sum(1) / np.where(denom > 0, denom, 1), np.nan)
+    return out
+
+
 def f05_streak_size_sensitivity(ctx: Context) -> MetricResult:
     fid, label = "F05", "Link between win/loss streak and next position size"
     unit = "spearman rho"
@@ -275,7 +292,11 @@ def f05_streak_size_sensitivity(ctx: Context) -> MetricResult:
         k = i.astype(int)
         return _spearman(x[k], y[k])
 
-    m = _stat_ci(ctx, [idx], stat, rho, unit, len(xs), need)
+    def vec(i: FloatArray) -> FloatArray:
+        k = i.astype(int)
+        return _spearman_rows(x[k], y[k])
+
+    m = _stat_ci(ctx, [idx], stat, rho, unit, len(xs), need, vec=vec)
     return _result(fid, label, m, notes=["negative = larger size after losing streaks"])
 
 
@@ -338,6 +359,7 @@ def f07_fee_drag(ctx: Context) -> MetricResult:
         unit,
         len(rows),
         need,
+        vec=lambda i: fees[i.astype(int)].sum(1) / gross[i.astype(int)].sum(1),
     )
     return _result(fid, label, m)
 
@@ -373,6 +395,7 @@ def f08_hold_time_asymmetry(ctx: Context) -> MetricResult:
         unit,
         min(len(losers), len(winners)),
         min(lo, wi),
+        vec=lambda a, b: np.median(a, 1) / np.median(b, 1),
         relative=True,
     )
     comps = {
@@ -426,6 +449,7 @@ def f09_payoff_asymmetry(ctx: Context) -> MetricResult:
         unit,
         min(len(wins), len(losses)),
         min(wi, lo),
+        vec=lambda a, b: a.mean(1) / b.mean(1),
         relative=True,
     )
     return _result(fid, label, m)
@@ -478,6 +502,12 @@ def _cv(a: FloatArray) -> float:
     return float(np.std(a, ddof=1) / m) if m > 0 and a.size > 1 else float("nan")
 
 
+def _cv_rows(a: FloatArray) -> FloatArray:
+    m = a.mean(1)
+    out: FloatArray = np.where(m > 0, a.std(1, ddof=1) / np.where(m > 0, m, 1), np.nan)
+    return out
+
+
 def f11_sizing_instability(ctx: Context) -> MetricResult:
     fid, label = "F11", "Variation in position size"
     unit = "coefficient of variation"
@@ -485,7 +515,7 @@ def f11_sizing_instability(ctx: Context) -> MetricResult:
     if ctx.n < need:
         return _too_few(ctx, fid, label, unit, needs_more(ctx.n, need, "trades"), ctx.n)
     notional = np.asarray([t.notional for t in ctx.trades])
-    m = _stat_ci(ctx, [notional], _cv, _cv(notional), unit, ctx.n, need)
+    m = _stat_ci(ctx, [notional], _cv, _cv(notional), unit, ctx.n, need, vec=_cv_rows)
     comps: dict[str, Measured] = {}
     risk_pct = [
         t.risk_amount / eq
@@ -494,7 +524,7 @@ def f11_sizing_instability(ctx: Context) -> MetricResult:
     ]
     if ctx.has("stops") and ctx.has("equity") and len(risk_pct) >= need:
         r = np.asarray(risk_pct)
-        comps["risk_pct_cv"] = _stat_ci(ctx, [r], _cv, _cv(r), unit, len(r), need)
+        comps["risk_pct_cv"] = _stat_ci(ctx, [r], _cv, _cv(r), unit, len(r), need, vec=_cv_rows)
     else:
         comps["risk_pct_cv"] = ctx.factory.missing(
             "not_computable", "needs stop prices and a starting balance", unit
@@ -534,7 +564,15 @@ def f15_selectivity(ctx: Context) -> MetricResult:
         )
     med = float(np.median(gaps))
     m = _stat_ci(
-        ctx, [gaps], lambda g: float(np.median(g)), med, unit, int(gaps.size), need, relative=True
+        ctx,
+        [gaps],
+        lambda g: float(np.median(g)),
+        med,
+        unit,
+        int(gaps.size),
+        need,
+        relative=True,
+        vec=lambda g: np.median(g, 1),
     )
     q1, q3 = np.percentile(gaps, [25, 75])
     comps: dict[str, Measured] = {}
@@ -590,6 +628,7 @@ def f18_post_drawdown_size(ctx: Context) -> MetricResult:
         len(r),
         need,
         refs=refs,
+        vec=lambda a: np.median(a, 1),
         relative=True,
     )
     return _result(fid, label, m)

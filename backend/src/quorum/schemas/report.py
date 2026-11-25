@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from quorum.ingestion.errors import RowError
 from quorum.schemas.measured import Measured
 
 Lens = Literal["behavioral", "index", "systematic"]
@@ -32,6 +33,17 @@ class ReportSource(BaseModel):
     sha256: str
 
 
+class IngestionSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preset: str
+    # Whitelisted plain counts / row ids (not metrics)
+    n_rows: int
+    n_valid_rows: int
+    row_errors: list[RowError] = Field(default_factory=list)
+    row_warnings: list[RowError] = Field(default_factory=list)
+
+
 class Report(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -46,6 +58,7 @@ class Report(BaseModel):
     n_trades: int
     n_excluded_forced: int
     warnings: list[str] = Field(default_factory=list)
+    ingestion: IngestionSummary | None = None
     behavioral: list[MetricResult]
     indices: list[MetricResult]
     systematic: list[MetricResult]

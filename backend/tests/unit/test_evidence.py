@@ -75,3 +75,14 @@ def test_factory_computed_degrades_below_min_n() -> None:
     f = MeasuredFactory("real")
     m = f.computed(1.0, "ratio", n_obs=2, min_n=10)
     assert m.status == "insufficient_data"
+
+
+def test_vectorized_bootstrap_matches_loop() -> None:
+    rng = np.random.default_rng(0)
+    a, b = rng.normal(size=37), rng.normal(size=23)
+    loop = bootstrap_ci([a, b], lambda x, y: float(x.mean() - np.median(y)), b=300)
+    vec = bootstrap_ci(
+        [a, b], lambda x, y: 0.0, b=300, vectorized=lambda x, y: x.mean(1) - np.median(y, 1)
+    )
+    np.testing.assert_allclose(loop[2], vec[2])
+    assert (loop[0], loop[1]) == pytest.approx((vec[0], vec[1]))

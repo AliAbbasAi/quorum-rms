@@ -42,19 +42,25 @@ def bootstrap_ci(
     seed: int = rules.DEFAULT_SEED,
     b: int = rules.BOOTSTRAP_B,
     alpha: float = 0.05,
+    vectorized: Callable[..., FloatArray] | None = None,
 ) -> tuple[float, float, FloatArray]:
     """Percentile bootstrap. Each sample is resampled independently with replacement.
 
-    Returns (low, high, replicate_values). Non-finite replicates are dropped.
+    The resampling indices are drawn once per sample as a (b, n) matrix, so the
+    replicates are identical whether `statistic` (called per replicate on 1-D
+    arrays) or `vectorized` (called once on (b, n) arrays, returning shape (b,))
+    is used. Returns (low, high, replicate_values); non-finite replicates are dropped.
     """
     arrays = [np.asarray(s, dtype=np.float64) for s in samples]
     if any(a.size == 0 for a in arrays):
         raise ValueError("bootstrap samples must be non-empty")
     rng = np.random.default_rng(seed)
-    reps = np.empty(b, dtype=np.float64)
-    for i in range(b):
-        resampled = [a[rng.integers(0, a.size, a.size)] for a in arrays]
-        reps[i] = statistic(*resampled)
+    resampled = [a[rng.integers(0, a.size, (b, a.size))] for a in arrays]
+    if vectorized is not None:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            reps = np.asarray(vectorized(*resampled), dtype=np.float64)
+    else:
+        reps = np.asarray([statistic(*(r[i] for r in resampled)) for i in range(b)])
     finite = reps[np.isfinite(reps)]
     if finite.size == 0:
         raise ValueError("no finite bootstrap replicates")

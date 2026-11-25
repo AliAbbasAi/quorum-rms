@@ -166,3 +166,12 @@ def test_s04_weak_edge_reports_includes_zero() -> None:
     # +2R / -1R over 30 trades: mean 0.5, SE ~0.27 -> interval includes zero
     r = sm.s04_edge_confidence(ctx([Spec(W, move=2.0), Spec(L)] * 15))
     assert "includes zero" in r.notes[0]
+
+
+def test_vectorized_max_run_matches_scalar() -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(3)
+    flags = rng.random((200, 40)) < 0.5
+    expected = [sm._max_run(row.tolist()) for row in flags]
+    assert sm._max_run_rows(flags).tolist() == expected

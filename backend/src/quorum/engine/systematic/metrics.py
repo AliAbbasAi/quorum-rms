@@ -14,6 +14,7 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 
 import numpy as np
+import numpy.typing as npt
 
 from quorum import rules
 from quorum.engine.behavioral.features import f09_payoff_asymmetry
@@ -87,7 +88,9 @@ def _observed(
 def _mean_ci(ctx: Context, x: FloatArray, unit: str, min_n: int) -> tuple[Measured, FloatArray]:
     """Mean with bootstrap CI; strength judged on a scale normalised by mean |x|."""
     value = float(x.mean())
-    low, high, reps = bootstrap_ci([x], lambda a: float(a.mean()), seed=ctx.seed)
+    low, high, reps = bootstrap_ci(
+        [x], lambda a: float(a.mean()), seed=ctx.seed, vectorized=lambda a: a.mean(1)
+    )
     scale_ = float(np.mean(np.abs(x))) or 1.0
     tier = strength(x.size, (low / scale_, high / scale_), min_n)
     m = ctx.factory.computed(
@@ -163,7 +166,9 @@ def s04_edge_confidence(ctx: Context) -> MetricResult:
             needs_more(int(x.size), need, "trades"),
             int(x.size),
         )
-    low, high, reps = bootstrap_ci([x], lambda a: float(a.mean()), seed=ctx.seed)
+    low, high, reps = bootstrap_ci(
+        [x], lambda a: float(a.mean()), seed=ctx.seed, vectorized=lambda a: a.mean(1)
+    )
     share = float((reps > 0).mean())
     excludes = low > 0 or high < 0
     m = ctx.factory.computed(
@@ -207,7 +212,13 @@ def s05_profit_factor(ctx: Context) -> MetricResult:
         return float(a[a > 0].sum() / loss) if loss > 0 else float("nan")
 
     value = pf(pnl)
-    low, high, _ = bootstrap_ci([pnl], pf, seed=ctx.seed)
+
+    def pf_rows(a: FloatArray) -> FloatArray:
+        loss = -np.where(a < 0, a, 0.0).sum(1)
+        out: FloatArray = np.where(a > 0, a, 0.0).sum(1) / np.where(loss > 0, loss, np.nan)
+        return out
+
+    low, high, _ = bootstrap_ci([pnl], pf, seed=ctx.seed, vectorized=pf_rows)
     m = ctx.factory.computed(
         value,
         unit,
@@ -268,6 +279,14 @@ def _max_run(flags: Sequence[bool] | Sequence[float]) -> int:
     return best
 
 
+def _max_run_rows(flags: npt.NDArray[np.bool_]) -> npt.NDArray[np.int64]:
+    """Longest run of True per row of a (b, n) boolean matrix."""
+    c = np.cumsum(flags, axis=1)
+    reset = np.maximum.accumulate(np.where(~flags, c, 0), axis=1)
+    out: npt.NDArray[np.int64] = (c - reset).max(axis=1)
+    return out
+
+
 def s07_losing_streak(ctx: Context) -> MetricResult:
     sid, label = "S07", "Longest losing streak"
     decided = [t for t in ctx.trades if t.outcome != "scratch"]
@@ -285,9 +304,8 @@ def s07_losing_streak(ctx: Context) -> MetricResult:
     flags = np.asarray([t.outcome == "loss" for t in decided])
     observed = _max_run(flags.tolist())
     rng = np.random.default_rng(ctx.seed)
-    sims = np.asarray(
-        [_max_run(rng.permutation(flags).tolist()) for _ in range(rules.S07_SHUFFLES)]
-    )
+    shuffled = rng.permuted(np.tile(flags, (rules.S07_SHUFFLES, 1)), axis=1)
+    sims = _max_run_rows(shuffled.astype(bool))
     obs_m = _observed(ctx, float(observed), "trades", len(decided), need)
     comps = {
         "expected_max_if_random_order": ctx.factory.computed(
@@ -348,7 +366,9 @@ def s08_risk_per_trade(ctx: Context) -> MetricResult:
             int(risk.size),
         )
     med = float(np.median(risk))
-    low, high, _ = bootstrap_ci([risk], lambda a: float(np.median(a)), seed=ctx.seed)
+    low, high, _ = bootstrap_ci(
+        [risk], lambda a: float(np.median(a)), seed=ctx.seed, vectorized=lambda a: np.median(a, 1)
+    )
     m = ctx.factory.computed(
         med,
         unit,
