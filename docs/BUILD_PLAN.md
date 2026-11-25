@@ -8,7 +8,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P0 | Constitution (these docs) + repo reset | ☑ |
 | P1 | Foundation + ingestion + behavioral/systematic engine | ☑ |
 | P2 | Prop rule evaluator | ☑ |
-| P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☐ |
+| P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☑ |
 | P4 | Market data + replay simulator (BTC/ETH) | ☐ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
@@ -51,6 +51,7 @@ timestamped export.
 Scope: FastAPI routes (`/uploads`, `/sessions/{id}/report`, `/sessions/{id}/prop`), SQLite persistence, web app with screens 1–5 from DESIGN.md, component set from DESIGN.md §7.
 Tests: API integration tests; frontend component tests; one Playwright e2e (upload sample → reveal completes).
 DoD: Ali uploads his own CSV in the browser and gets the reveal + report + prop check without errors; Lighthouse accessibility ≥ 90.
+Result (2026-11-26): DoD met. Backend `make test` 204 passed, web 23 passed, `make lint` clean (ruff, mypy --strict, tsc, eslint). Playwright e2e 4 passed with zero axe (WCAG 2.1 AA) violations on every screen. Lighthouse accessibility 100 on all six screens. Ali's own workbook (.xlsx, no dates) driven through the real UI: upload, mapping, preview 72/72, reveal, report and prop check with no browser errors (private screenshots in `data/private/screens/`). Decisions: D-024, D-025.
 
 ## P4 — Replay simulator
 Scope: `market/` Binance klines fetch + parquet cache + as-of snapshot; scenario manifests; sim session engine (decision points, fills, fees, liquidation); intent capture; sim sessions flow into the same engine.

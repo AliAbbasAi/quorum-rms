@@ -17,9 +17,19 @@ Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi 
 
 ## Status
 
-Phases P1 (engine) and P2 (prop evaluator) done; P3 (API + web) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+Phases P1 (engine), P2 (prop evaluator) and P3 (API + web app) done; P4 (replay simulator) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
-## Run the engine (P1)
+## Run the app (P3)
+
+```
+make setup     # backend (uv) + web (npm) + Playwright browser
+make dev       # API on :8000, web on http://localhost:5173
+```
+
+Open http://localhost:5173, drop a CSV or .xlsx trade history, and follow upload → preview → reveal → report → prop check.
+Uploads and the local database stay in `data/private/` (gitignored).
+
+## Run the engine from the command line
 
 ```
 make setup

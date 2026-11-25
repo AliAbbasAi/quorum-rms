@@ -30,23 +30,23 @@ export function PropChart({ result }: { result: PropResult }) {
       layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--color-ink-dim"), fontFamily: "DM Mono" },
       grid: { vertLines: { color: css("--color-line") }, horzLines: { color: css("--color-line") } },
       rightPriceScale: { borderColor: css("--color-line") },
-      timeScale: { borderColor: css("--color-line"), tickMarkFormatter: (t: Time) => `#${String(t)}` },
+      timeScale: { borderColor: css("--color-line"), rightOffset: 4, tickMarkFormatter: (t: Time) => `#${String(t)}` },
       localization: { timeFormatter: (t: Time) => `Trade ${String(t)}`, priceFormatter: (p: number) => money(p) },
       handleScroll: false,
       handleScale: false,
       autoSize: true,
     });
     const t = (e: number) => (e + 1) as UTCTimestamp;
-    const balance = chart.addSeries(LineSeries, { color: css("--color-cyan"), lineWidth: 2, title: "Balance" });
+    const balance = chart.addSeries(LineSeries, { color: css("--color-cyan"), lineWidth: 2, title: "Balance", priceLineVisible: false });
     balance.setData(points.map((p) => ({ time: t(p.event), value: p.balance })));
     const maxFloor = points.filter((p) => p.max_loss_floor !== null && p.max_loss_floor !== undefined);
     if (maxFloor.length) {
-      const s = chart.addSeries(LineSeries, { color: css("--color-red"), lineWidth: 1, lineStyle: LineStyle.Dashed, title: "Max-loss floor" });
+      const s = chart.addSeries(LineSeries, { color: css("--color-red"), lineWidth: 1, lineStyle: LineStyle.Dashed, title: "Max-loss floor", priceLineVisible: false });
       s.setData(maxFloor.map((p) => ({ time: t(p.event), value: p.max_loss_floor as number })));
     }
     const dayFloor = points.filter((p) => p.daily_floor !== null && p.daily_floor !== undefined);
     if (dayFloor.length) {
-      const s = chart.addSeries(LineSeries, { color: css("--color-amber"), lineWidth: 1, lineStyle: LineStyle.Dotted, title: "Daily floor" });
+      const s = chart.addSeries(LineSeries, { color: css("--color-amber"), lineWidth: 1, lineStyle: LineStyle.Dotted, title: "Daily floor", priceLineVisible: false });
       s.setData(dayFloor.map((p) => ({ time: t(p.event), value: p.daily_floor as number })));
     }
     if (result.breach) {
@@ -63,13 +63,17 @@ export function PropChart({ result }: { result: PropResult }) {
 
   if (points.length === 0) return null;
   const last = points[points.length - 1];
+  const hasMax = points.some((p) => p.max_loss_floor !== null && p.max_loss_floor !== undefined);
+  const hasDaily = points.some((p) => p.daily_floor !== null && p.daily_floor !== undefined);
   return (
     <figure className="rounded-lg border border-line bg-surface-1 p-4">
       <div ref={host} className="h-80 w-full" />
       <figcaption className="mt-3 text-xs text-ink-dim">
         Account balance after each of {points.length} closed trades
-        {last ? <>, ending at <span className="num">{money(last.balance)}</span></> : null}. Dashed red: max-loss floor.
-        Dotted amber: daily floor{result.breach ? ". Arrow: the trade that breached." : "."}
+        {last ? <>, ending at <span className="num">{money(last.balance)}</span></> : null}.
+        {hasMax ? " Dashed red: max-loss floor." : ""}
+        {hasDaily ? " Dotted amber: daily floor." : " No daily floor shown: this export has no dates."}
+        {result.breach ? " Arrow: the trade that breached." : ""}
       </figcaption>
     </figure>
   );

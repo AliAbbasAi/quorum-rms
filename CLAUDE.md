@@ -67,12 +67,14 @@ If code and docs disagree, stop and report the conflict. Do not silently pick on
 ## Commands (fill in as they become real)
 
 ```
-make setup      # uv sync (backend); frontend deps from P3
-make test       # backend pytest (frontend vitest from P3)
-make lint       # ruff check + ruff format --check + mypy --strict (eslint from P3)
+make setup      # uv sync + npm ci + Playwright chromium
+make test       # backend pytest + web vitest
+make lint       # ruff + ruff format --check + mypy --strict + tsc + eslint
 make cov        # pytest with coverage report
 make fmt        # ruff format + ruff check --fix
-make dev        # run API + web (from P3)
+make dev        # API :8000 + web :5173 (python scripts/dev.py)
+make e2e        # Playwright end-to-end + axe (builds web, isolated DB)
+make api-types  # regenerate web/src/api/schema.d.ts from the API's OpenAPI
 
 # from backend/:
 uv run python -m quorum.report path/to.csv [--preset ID] [--balance N] [--timezone TZ] [--out FILE]
@@ -80,7 +82,7 @@ uv run python -m quorum.prop path/to.csv --preset two_step_standard --size 10000
 uv run python ../scripts/generate_synthetic.py --all --n 200 --seed 1   # -> data/synthetic/
 ```
 
-Windows: `uv` via `pip install uv`, GNU make via `winget install ezwinports.make` (D-017).
+Windows: `uv` via `pip install uv`, GNU make via `winget install ezwinports.make`, Node via `winget install OpenJS.NodeJS.LTS` (D-017).
 
 ## Definition of done (every phase)
 
