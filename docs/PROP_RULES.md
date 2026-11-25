@@ -82,7 +82,8 @@ Kind `model_prediction`, provenance `engineering_rule`, with the i.i.d.-by-day a
 ## 6a. Implementation (P2)
 
 - Code: `backend/src/quorum/engine/prop/` (core replay shared by the exact run and Monte Carlo), presets in `presets/*.yaml`, CLI `python -m quorum.prop`.
-- Conventions and gap-filling decisions: DECISIONS D-020.
+- Conventions and gap-filling decisions: DECISIONS D-020, rule schema v2: D-023.
+- Firm-modelled profiles (D-022): `ftmo_2step`, `ftmo_1step`, `ftmo_instant`, `breakout_classic`, `breakout_pro`, `breakout_turbo`, `fundingpips_2step_standard_5pct`, `fundingpips_2step_standard_3pct`, `fundingpips_1step_flex_3pct`, `fundingpips_1step_flex_2pct`, `fundingpips_zero`. Values and sources: `docs/research/PROP_PROFILES_STAGE0.md`; re-verify before any public release.
 - Output: `PropResult` (`backend/src/quorum/schemas/prop.py`): status, per-phase progress, breach (value as `Measured`), attribution with a deterministic finding sentence, rules not evaluable on this data (with reasons), pass probability, notes (journal optimism, sizing, unverified presets).
 
 ## 6. Tests (minimum)

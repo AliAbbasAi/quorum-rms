@@ -3,7 +3,7 @@
 Date verified: **2026-11-26**. Verified by: Claude Code (built-in browser, official pages only).
 Input: `Quorum_Prop_Firm_Rules_Benchmark.md` (Ali's benchmark). Decision context: D-022 (firm names as provenance labels).
 
-**Status of this document:** research output for approval. No engine code changes until Ali approves the profiles (§3) and test cases (§6).
+**Status of this document:** **approved by Ali on 2026-11-26** (profiles §3, test cases §6, A1-A7 handled as proposed). Implemented in D-023.
 Rule text below is paraphrased; exact wording was read on the cited page on the date above. Firms change rules: every profile carries
 `verified_on` and must be re-checked before any public release.
 

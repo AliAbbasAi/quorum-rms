@@ -42,6 +42,10 @@ Result (2026-11-25): DoD met. `make test` 169 passed; `make lint` clean. Run loc
 (sequence-only, D-019): all three presets exit 0 with `incomplete` (no breach; daily rules `not_evaluable`
 without timestamps). Attribution exercised on the same real data with a stricter custom 3% rule set
 (breach on the last trade; flagged share hand-verified). Pass probability uses single-trade resampling here.
+Update (2026-11-26): rule schema v2 + 11 verified firm profiles (D-022, D-023); golden tests from the firms' own
+examples; `make test` 198 passed. Real history run through 8 firm profiles at 5k: Breakout Turbo (3% static)
+fails on the last trade, all others incomplete; equity-based, open-risk and timing rules await P4 or a
+timestamped export.
 
 ## P3 — API + web (first UI at final quality)
 Scope: FastAPI routes (`/uploads`, `/sessions/{id}/report`, `/sessions/{id}/prop`), SQLite persistence, web app with screens 1–5 from DESIGN.md, component set from DESIGN.md §7.
