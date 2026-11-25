@@ -12,6 +12,7 @@ CanonicalSession
   capabilities: set[str]   # see §4
   trades: list[CanonicalTrade]
   decisions: list[DecisionEvent]   # empty in journal mode unless derivable
+  data_origin ∈ {real, synthetic}  # copied into every Measured (D-018)
   created_at, schema_version
 ```
 
@@ -22,9 +23,9 @@ CanonicalSession
 | Identity | `trade_id`, `origin ∈ {observed, derived, simulated, persona}`, `source_row?`, `is_forced_close` |
 | Instrument | `symbol` (free string, normalized upper-case, e.g. `BTCUSDT`), `instrument_type ∈ {spot, perp, future, cfd, other}` |
 | Position | `side ∈ {long, short}`, `opened_at`, `closed_at`, `entry_price`, `exit_price`, `quantity`, `notional`, `leverage?` |
-| Outcome | `fees?`, `realized_pnl?`, `pnl_source ∈ {reported, derived}`, `outcome ∈ {win, loss, scratch}` |
+| Outcome | `fees?` (positive cost), `realized_pnl?` (**net of fees**), `pnl_source ∈ {reported, derived}`, `outcome ∈ {win, loss, scratch}` |
 | Plan | `stop_price?`, `target_price?`, `risk_amount?`, `r_multiple?`, `equity_at_open?` |
-| Scale-ins | `adds_count?`, `first_entry_price?` |
+| Scale-ins | `adds_count?`, `adds_underwater?` (adds made at a worse price than the running average entry; ≤ `adds_count`), `first_entry_price?` |
 | Journal extras | `setup_tag?`, `planned_entry_time?`, `notes?` |
 | Links | `entry_decision_id?`, `exit_decision_id?`, `exit_reason ∈ {manual, stop, target, liquidation, forced_end, unknown}` |
 | Provenance | `field_provenance: dict[field, reported|derived|missing]` |
@@ -34,6 +35,7 @@ Rules
 - Validators: `closed_at ≥ opened_at`; prices > 0; PnL sign consistent with side/prices/fees within tolerance; duplicate hash rejected.
 - Forced scenario-end closes are flagged and excluded from behavior features.
 - `r_multiple` is only computed when `stop_price` exists (reported or sim). Never inferred from a guess.
+- If an export has no opening time, `opened_at = closed_at` with provenance `missing`; timing features then return `not_computable`.
 
 ## 3. DecisionEvent (simulation, optionally derived from journal)
 
@@ -117,3 +119,17 @@ If only fills are available, the aggregator builds round-trips (FIFO per symbol)
 ### Errors
 
 Row-level: `{row, field, code, message}`. Import succeeds with warnings if ≥90% of rows are valid; otherwise fails with the error list.
+
+### Report envelope (P1)
+
+```
+Report
+  session_id, generated_at, rules_version, schema_version, data_origin
+  source { kind, preset, filename, sha256 }
+  capabilities: list[str]
+  n_trades, n_excluded_forced             # whitelisted counts
+  warnings: list[str]                     # synthetic-data and unverified-preset warnings first
+  ingestion? { preset, n_rows, n_valid_rows, row_errors[], row_warnings[] }   # whitelisted counts / row ids
+  behavioral, indices, systematic: list[MetricResult]
+MetricResult { id, label, lens, measured: Measured, components: dict[str, Measured], notes: list[str] }
+```

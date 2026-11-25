@@ -1,6 +1,7 @@
 # Metric dictionary
 
 All thresholds and anchors are **engineering assumptions** stored in `rules_version` (start: `rules-2026.11.0`).
+Gaps this document leaves open are filled in `backend/src/quorum/rules.py` and listed in DECISIONS D-016.
 UI labels describe behavior, never emotions. "FOMO" is not a metric; "chase entries" is.
 
 ## 1. Conventions

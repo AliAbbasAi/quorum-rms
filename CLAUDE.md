@@ -67,11 +67,19 @@ If code and docs disagree, stop and report the conflict. Do not silently pick on
 ## Commands (fill in as they become real)
 
 ```
-make setup      # install backend + frontend deps
-make test       # backend pytest + frontend vitest
-make lint       # ruff + mypy + eslint
-make dev        # run API + web
+make setup      # uv sync (backend); frontend deps from P3
+make test       # backend pytest (frontend vitest from P3)
+make lint       # ruff check + ruff format --check + mypy --strict (eslint from P3)
+make cov        # pytest with coverage report
+make fmt        # ruff format + ruff check --fix
+make dev        # run API + web (from P3)
+
+# from backend/:
+uv run python -m quorum.report path/to.csv [--preset ID] [--balance N] [--timezone TZ] [--out FILE]
+uv run python ../scripts/generate_synthetic.py --all --n 200 --seed 1   # -> data/synthetic/
 ```
+
+Windows: `uv` via `pip install uv`, GNU make via `winget install ezwinports.make` (D-017).
 
 ## Definition of done (every phase)
 

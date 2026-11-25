@@ -21,6 +21,9 @@ Format: ID · date · decision · why. Locked unless a later entry supersedes it
 | D-013 | 2026-11-25 | Prop presets are generic; no firm names or branding; no cash prizes | Trademark and contest/prize legal exposure |
 | D-014 | 2026-11-25 | SQLite dev, Postgres deploy; Docker only at deploy | Proportional infrastructure |
 | D-015 | 2026-11-25 | ML ladder T0→T3; no supervised psychology classifier without valid labels | Research integrity |
+| D-016 | 2026-11-25 | P1 engineering assumptions filling gaps in METRICS.md, all in `backend/src/quorum/rules.py` under `rules-2026.11.0`: F18 drawdown X = 10%; S09 ruin = equity −50% within next 100 trades (10k seeded paths, returns as fraction of equity at open); S13 sessions UTC Asia 00–08, London 07–16, NY 13–22; `stop_discipline_deficit` uses F10 beyond-stop share (0.1→0.5); F10 "beyond stop" = loss distance > 1.10 × stop distance; F05 signed streak = +k after k wins / −k after k losses (scratches skipped); tau personalised only with ≥5 post-win re-entries; strength for two-group contrasts uses the smaller group's n; strength for unbounded ratios uses CI width ÷ |value|; observed facts (drawdown, streaks) use zero-width CI so strength depends on n only; headline values where METRICS lists several outputs: S10 = slope of rolling expectancy, S11 = setup concentration, S13 = best − worst session expectancy, S14 = largest symbol share of absolute PnL | Docs left these open; one versioned place makes them reviewable and changeable |
+| D-017 | 2026-11-25 | Tooling on Windows: `uv` installed via pip, GNU make via winget (`ezwinports.make`); repo line endings LF via `.gitattributes` | Keeps the `make` commands in CLAUDE.md unchanged across platforms |
+| D-018 | 2026-11-25 | Contract additions in P1: `CanonicalTrade.adds_underwater` (needed for F12 from journals; derived from fills), `CanonicalSession.data_origin` (carries synthetic flag into every Measured), `Report.ingestion` (row counts + row errors as whitelisted non-metric numbers); `realized_pnl` is net of fees | SCHEMA.md updated to match; no existing contract removed |
 
 ## Open — need Ali's decision
 
@@ -32,3 +35,5 @@ Format: ID · date · decision · why. Locked unless a later entry supersedes it
 | U-04 | Face-validity study: ethics/consent requirements at FAST-NUCES | Use a written consent form + anonymized storage |
 | U-05 | Teammates' roles (who owns validation study, who owns frontend QA) | Ali owns all until assigned |
 | U-06 | Exact prop preset values verified against current public rule pages | Starter values in PROP_RULES.md, marked unverified |
+| U-07 | **METRICS.md conflict:** `patience` index anchors (0.5→0.9) fit the sim F15 variant (a share), but journal F15 is an interval in minutes. Define a journal anchor, or keep patience sim-only? | Patience reported `not_computable` for journals (P1 behavior) |
+| U-08 | CSV presets (Binance futures fills, Bybit closed P&L, MT5 positions) are built from known layouts, not from real exports. Verify each against a real file before the demo | Presets emit an "unverified" warning in every report |

@@ -19,6 +19,19 @@ Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi 
 
 Phase P1 (engine) in progress. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
 
+## Run the engine (P1)
+
+```
+make setup
+make test
+cd backend
+uv run python -m quorum.report path/to/your_export.csv --balance 10000
+```
+
+Prints a JSON report in which every number is a `Measured` object (value, unit, evidence strength,
+confidence interval, the trades behind it). Supported exports: Binance USD-M futures trade history,
+Bybit closed P&L, MT5 positions, or any CSV with canonical column names (see `docs/SCHEMA.md`).
+
 ## Docs
 
 | Doc | What it defines |
