@@ -5,8 +5,8 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 
 | Phase | Name | Status |
 |---|---|---|
-| P0 | Constitution (these docs) + repo reset | ◐ |
-| P1 | Foundation + ingestion + behavioral/systematic engine | ☐ |
+| P0 | Constitution (these docs) + repo reset | ☑ |
+| P1 | Foundation + ingestion + behavioral/systematic engine | ◐ |
 | P2 | Prop rule evaluator | ☐ |
 | P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☐ |
 | P4 | Market data + replay simulator (BTC/ETH) | ☐ |
