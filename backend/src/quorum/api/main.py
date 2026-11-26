@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from quorum.api.accounts import accounts_router
+from quorum.api.analytics import analytics_router
 from quorum.api.schemas import (
     EquityOut,
     EquityPoint,
@@ -91,6 +92,7 @@ def create_app(
         sim_market = FileMarket(sim_csv.split(os.pathsep))
     app.include_router(sim_router(sim_market))
     app.include_router(accounts_router())
+    app.include_router(analytics_router())
 
     @app.exception_handler(IngestError)
     async def _ingest_error(_: Request, exc: IngestError) -> JSONResponse:

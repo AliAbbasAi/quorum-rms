@@ -256,3 +256,45 @@ def test_history_times_are_marked_utc(client: TestClient) -> None:
     assert stamps and all(s.endswith(("Z", "+00:00")) for s in stamps)  # browsers must not guess
     fill = next(e for e in ev if e["event_type"] == "fill")
     assert fill["event_time"].startswith("2024-03-13T23:59")  # the close the market order used
+
+
+def test_ste3_session_and_account_analytics(client: TestClient) -> None:
+    from quorum.engine.analytics import AnalyticsOut, CostsOut, DayOut, EquityPointOut, GroupOut
+    from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
+
+    acc = account(client)
+    for side in ("buy", "sell"):  # two sessions on one account
+        v = post(
+            client, "/api/sim", {"seed": 1, "data_origin": "synthetic", "account_id": acc["id"]}
+        )
+        post(client, f"/api/sim/{v.run_id}/order", {"side": side, "notional": 20_000})
+        post(client, f"/api/sim/{v.run_id}/advance", {"bars": 120})
+        post(client, f"/api/sim/{v.run_id}/close", {"pct": 100})
+        last = post(client, f"/api/sim/{v.run_id}/end")
+    one = AnalyticsOut.model_validate(
+        client.get(f"/api/sessions/{last.session_id}/analytics").json()
+    )
+    assert one.scope == "session" and one.trades == 1
+    assert one.costs.slippage.status == "computed" and (one.costs.slippage.value or 0) > 0
+    a = AnalyticsOut.model_validate(client.get(f"/api/accounts/{acc['id']}/analytics").json())
+    assert a.scope == "account" and a.trades == 2 and a.start_balance == 10_000
+    bal = client.get(f"/api/accounts/{acc['id']}").json()["balance"]
+    assert a.equity[-1].balance == pytest.approx(bal, abs=1e-6)  # account curve ends at the ledger
+    assert {g.key for g in a.groups if g.by == "side"} == {"long", "short"}
+    assert a.costs.net_pnl.value == pytest.approx(bal - 10_000, abs=1e-6)
+    assert "2 finished sessions" in a.notes[-1]
+    client.post(f"/api/accounts/{acc['id']}/reset")
+    fresh = AnalyticsOut.model_validate(client.get(f"/api/accounts/{acc['id']}/analytics").json())
+    assert fresh.trades == 0 and fresh.net_pnl.status == "insufficient_data"  # since the reset
+    allowed = WHITELIST | {  # D-024 chart series + configuration
+        "AnalyticsOut.start_balance",
+        "AnalyticsOut.trades",
+        "GroupOut.trades",
+        "EquityPointOut.time",
+        "EquityPointOut.balance",
+        "EquityPointOut.drawdown_pct",
+        "DayOut.net_pnl",
+        "DayOut.trades",
+    }
+    for m in (AnalyticsOut, CostsOut, DayOut, EquityPointOut, GroupOut):
+        assert [x for x in numeric_violations(m) if x not in allowed] == [], m.__name__
