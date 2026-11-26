@@ -102,6 +102,7 @@ def test_full_run_observations_and_report() -> None:
     assert "latency" not in s.capabilities
     feats = {f.id: f for f in compute_features(session_context(s))}
     assert feats["F16"].measured.status == "not_computable"
+    assert "replay speed" in (feats["F16"].measured.reason or "")
 
 
 def test_live_breach_in_free_play() -> None:

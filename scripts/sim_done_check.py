@@ -5,7 +5,7 @@ point with a seeded rule-based policy that only looks at visible candles, finali
 to a CanonicalSession and builds the report. Behavior is scripted, so the session is
 data_origin="synthetic" (CLAUDE.md research integrity); only the prices are real.
 
-    uv run python ../scripts/sim_done_check.py --seed 11 [--profile breakout_turbo] [--out FILE]
+    uv run python ../scripts/sim_done_check.py --seed 11 [--mode free] [--profile ID] [--out FILE]
 """
 
 from __future__ import annotations
@@ -18,12 +18,14 @@ from typing import Any
 
 import numpy as np
 
+from quorum import rules
 from quorum.engine.prop.ruleset import load_ruleset
 from quorum.engine.prop.sim_eval import evaluate_sim
 from quorum.market.cache import load_bars
 from quorum.report.build import build_report
 from quorum.sim.engine import DecisionIn, allowed_actions, decide, new_state
 from quorum.sim.finalize import finalize
+from quorum.sim.free import OrderIn, advance, place_order
 from quorum.sim.scenario import build_context, pick_scenario
 
 SIM_IDS = ("F13", "F14", "F15", "F16", "F17", "F19", "F20", "F21", "F22")
@@ -60,6 +62,41 @@ def policy(
     return {"action": "HOLD"}
 
 
+def play_free_step(st, bars, ctx, rs, rng, clock):  # type: ignore[no-untyped-def]
+    """Free play: look every 4 candles, act with the same policy, then let 4 candles run."""
+    pos = st.position
+    price = float(bars.close[st.bar])
+    d = policy(
+        rng,
+        bars.close[: st.bar + 1],
+        pos is None,
+        pos.avg_entry if pos else None,
+        pos.side if pos else None,
+    )
+    o: dict[str, Any] | None = None
+    act = d["action"]
+    if act in ("ENTER_LONG", "ENTER_SHORT") and pos is None:
+        s = 1 if act == "ENTER_LONG" else -1
+        stop = price * (1 - s * d["stop_atr_mult"] / 200)  # 0.5 / 1 / 1.5 % away
+        o = {
+            "kind": "BUY" if s > 0 else "SELL",
+            "size_pct_equity": d["size_pct_equity"],
+            "stop_price": stop,
+            "reason_tag": d.get("reason_tag"),
+        }
+        if d.get("target_r"):
+            o["target_price"] = price + d["target_r"] * (price - stop)
+    elif act == "EXIT" and pos is not None:
+        o = {"kind": "CLOSE", "close_pct": 100}
+    elif act == "REDUCE" and pos is not None:
+        o = {"kind": "CLOSE", "close_pct": 50}
+    elif act == "ADD" and pos is not None:
+        o = {"kind": "BUY" if pos.side == "long" else "SELL", "size_pct_equity": 25}
+    if o is not None:
+        st = place_order(st, bars, ctx, OrderIn(**o), now_ms=clock)
+    return advance(st, bars, ctx, rs, n=st.spec.dp_every)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=11)
@@ -67,19 +104,23 @@ def main() -> None:
     ap.add_argument("--profile", default=None, help="play under live prop limits")
     ap.add_argument("--account", type=float, default=10_000)
     ap.add_argument("--out", type=Path, default=None, help="write the report JSON here")
+    ap.add_argument("--mode", choices=["guided", "free"], default="guided")
     a = ap.parse_args()
 
-    spec = pick_scenario(a.seed, a.symbol)
+    n_points = rules.SIM_FREE_N_OBS if a.mode == "free" else rules.SIM_N_DPS
+    spec = pick_scenario(a.seed, a.symbol, n_points)
     bars = load_bars(spec.symbol, spec.interval, spec.start_ms, spec.end_ms, market="futures")
     if len(bars) < spec.total_bars:
         sys.exit(f"incomplete market data: {len(bars)} of {spec.total_bars} bars")
     bars = bars.slice(0, spec.total_bars)
     ctx = build_context(bars)
     rs = load_ruleset(a.profile, account_size=a.account) if a.profile else None
-    st = new_state(f"donecheck{a.seed:04d}", spec, a.account, rs)
+    st = new_state(f"donecheck{a.seed:04d}", spec, a.account, rs, mode=a.mode)
     rng = np.random.default_rng(a.seed)
     clock = spec.start_ms
-    while st.status == "active":
+    while a.mode == "free" and st.status == "active":
+        st = play_free_step(st, bars, ctx, rs, rng, clock)
+    while a.mode == "guided" and st.status == "active":
         pos = st.position
         d = policy(
             rng,

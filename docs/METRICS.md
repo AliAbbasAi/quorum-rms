@@ -47,6 +47,10 @@ at least 2×ATR against the position over 4 bars; recovery and continuation wind
 in-position DP after a sharp move; F22 = share of planned trades (stop or target set) closed at the stop or
 target. One 40-DP session often has too few events for F14, F17 and F19–F21 (U-11).
 
+Free-play replay (D-029): F14, F15 (sim), F19 and F20 are computed on observation points (every 4 candles,
+action = what the trader did in the next 4 candles); F13, F17, F21 and F22 on the trader's own orders and
+trades; F16 is not computed because decision time depends on the replay speed.
+
 ## 3. Indices (kind = index, provenance = engineering_rule)
 
 Piecewise-linear map from input statistic: anchor a → 0, b → 1, clipped. Not percentiles.

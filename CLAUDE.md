@@ -80,7 +80,7 @@ make api-types  # regenerate web/src/api/schema.d.ts from the API's OpenAPI
 uv run python -m quorum.report path/to.csv [--preset ID] [--balance N] [--timezone TZ] [--out FILE]
 uv run python -m quorum.prop path/to.csv --preset two_step_standard --size 10000 [--balance N]
 uv run python ../scripts/generate_synthetic.py --all --n 200 --seed 1   # -> data/synthetic/
-uv run python ../scripts/sim_done_check.py --seed 12 [--profile breakout_turbo --account 5000]   # P4 done-check (public Binance candles)
+uv run python ../scripts/sim_done_check.py --seed 12 [--mode free] [--profile breakout_turbo --account 5000]   # P4 done-check (public Binance candles)
 ```
 
 Windows: `uv` via `pip install uv`, GNU make via `winget install ezwinports.make`, Node via `winget install OpenJS.NodeJS.LTS` (D-017).

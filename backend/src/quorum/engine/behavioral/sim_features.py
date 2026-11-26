@@ -116,7 +116,12 @@ def f16_decision_latency(ctx: Context) -> MetricResult:
     fid, label = "F16", "Time taken to decide"
     unit = "milliseconds"
     if not ctx.has("latency"):
-        return _unavailable(ctx, fid, label, unit, NEEDS_SIM)
+        why = (
+            "not measured in replay mode: decision time depends on the replay speed"
+            if ctx.session.mode == "simulation"
+            else NEEDS_SIM
+        )
+        return _unavailable(ctx, fid, label, unit, why)
     lat = np.asarray(
         [d.decision_latency_ms for d in _decisions(ctx) if d.decision_latency_ms is not None],
         dtype=float,

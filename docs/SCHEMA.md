@@ -103,6 +103,10 @@ live account state while playing: candles, balance, equity, position, fills, flo
 `simulation_runs(id, scenario_id, profile_id?, account_size, status, data_origin, state_json, session_id?)`.
 `state_json` is the engine's `SimState` (spec, decisions, trades, per-candle marks, live limit state). A
 finished or breached run becomes a `sessions` row (id = run id, `upload_id` null, preset `simulator`) with its report.
+`SimState.mode ∈ {guided, free}` (D-029). Free play stores the trader's orders as `user_initiated`
+DecisionEvents and observation snapshots (`SimState.obs`) that `finalize` turns into `scheduled` events
+(`field_provenance.action = derived`). Order input: `OrderIn {kind ∈ BUY|SELL|CLOSE|SET_TPSL,
+size_pct_equity?, stop_price?, target_price?, close_pct ∈ 25|50|75|100?, reason_tag?, confidence_1to5?}`.
 
 ## 6. CSV ingestion
 
