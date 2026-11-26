@@ -83,6 +83,7 @@ class Position(BaseModel):
     exit_value: float = 0.0
     best_price: float
     entry_decision_id: str
+    opened_ms: int | None = None  # free play: filled at a bar's close, not at an open
 
 
 class DPState(BaseModel):
@@ -107,6 +108,17 @@ class BarMark(BaseModel):
     in_position: bool
 
 
+class ObsPoint(BaseModel):
+    """Free play (D-029): state and hidden context at a scheduled bar, before any action there."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    k: int
+    bar: int
+    state_before: StateBefore
+    context: DecisionContext
+
+
 class ExitInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -121,6 +133,7 @@ class SimState(BaseModel):
 
     run_id: str
     spec: ScenarioSpec
+    mode: Literal["guided", "free"] = "guided"
     account_size: float
     balance: float
     position: Position | None = None
@@ -132,6 +145,7 @@ class SimState(BaseModel):
     trades: list[CanonicalTrade] = Field(default_factory=list)
     exits: list[ExitInfo] = Field(default_factory=list)
     marks: list[BarMark] = Field(default_factory=list)
+    obs: list[ObsPoint] = Field(default_factory=list)
     status: Status = "active"
     profile_id: str | None = None
     live: LiveState | None = None
@@ -171,17 +185,22 @@ def allowed_actions(st: SimState) -> list[str]:
 
 
 def new_state(
-    run_id: str, spec: ScenarioSpec, account_size: float, profile: RuleSet | None = None
+    run_id: str,
+    spec: ScenarioSpec,
+    account_size: float,
+    profile: RuleSet | None = None,
+    mode: Literal["guided", "free"] = "guided",
 ) -> SimState:
     bar = spec.dp_bar(0)
     return SimState(
         run_id=run_id,
         spec=spec,
+        mode=mode,
         account_size=account_size,
         balance=account_size,
         bar=bar,
         next_k=1,
-        dp=DPState(k=0, trigger="scheduled", bar=bar),
+        dp=DPState(k=0, trigger="scheduled", bar=bar) if mode == "guided" else None,
         dp_count=0,
         profile_id=profile.id if profile else None,
         live=LiveState.begin(account_size) if profile else None,
@@ -236,7 +255,9 @@ def _finish_trade(
     notional = pos.first_entry * pos.max_qty if pos.adds == 0 else pos.avg_entry * pos.max_qty
     outcome = classify_outcome(net, pos.init_risk, notional)
     mfe = max(0.0, _sign(pos.side) * (pos.best_price - pos.avg_entry) / pos.avg_entry * 100)
-    opened = _dt(int(bars.open_time[pos.opened_bar]))
+    opened = _dt(
+        pos.opened_ms if pos.opened_ms is not None else int(bars.open_time[pos.opened_bar])
+    )
     closed = max(_dt(at_ms), opened)
     trade = CanonicalTrade(
         trade_id=tid,
@@ -424,7 +445,7 @@ def _weekend(ms: int) -> bool:
     return _dt(ms).weekday() >= 5
 
 
-def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int) -> None:
+def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int, free: bool = False) -> None:
     """Process bars st.bar+1 .. until (inclusive); stop early on an exit or a breach."""
     from quorum.engine.prop.timeline import reset_offset, trading_day
     from quorum.ingestion.parse import get_tz
@@ -490,7 +511,7 @@ def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int) -> None:
                 st.status = "breached"
                 st.dp = None
                 return
-        if exited and i < st.spec.last_trade_bar:
+        if exited and not free and i < st.spec.last_trade_bar:
             st.dp = DPState(k=None, trigger="post_outcome", bar=i)
             return
 
@@ -504,6 +525,8 @@ def decide(
     rs: RuleSet | None = None,
 ) -> SimState:
     """Apply one decision at the current DP and advance to the next DP (or the end)."""
+    if st.mode != "guided":
+        raise SimError("free-play sessions take orders, not decisions")
     if st.status != "active" or st.dp is None:
         raise SimError("this session has ended")
     if d.action not in allowed_actions(st):
@@ -516,31 +539,8 @@ def decide(
     dp = st.dp
     assert dp is not None
     b = st.bar
-    close = float(bars.close[b])
-    pos = st.position
-    a = float(ctx.atr[b]) if np.isfinite(ctx.atr[b]) else None
-    move = ctx.move_atr(bars.close, b, rules.SIM_CHASE_BARS)
-    adverse = None
-    if pos is not None and a and b >= rules.SIM_SHOCK_BARS:
-        adverse = _sign(pos.side) * (bars.close[b - rules.SIM_SHOCK_BARS] - close) / a
-    sq = ctx.setup_quality[b]
+    before, context = snapshot(st, bars, ctx)
     dec_id = f"{st.run_id[:8]}-d{len(st.decisions) + 1:03d}"
-    eq = equity(st, close)
-    before = StateBefore(
-        position=PositionState(
-            side=pos.side if pos else None,
-            qty=pos.qty if pos else 0.0,
-            avg_entry=pos.avg_entry if pos else None,
-            unrealized_pct=(100 * unrealized(pos, close) / eq) if pos and eq else 0.0,
-            bars_held=(b - pos.opened_bar + 1) if pos else 0,
-        ),
-        equity=eq,
-        streak=StreakState(losses=st.losses, wins=st.wins),
-        last_outcome=LastOutcome(
-            type=st.last_outcome,
-            dps_ago=(st.dp_count - st.last_outcome_dp) if st.last_outcome_dp is not None else None,
-        ),
-    )
     execution = _execute(st, bars, ctx, d, dec_id)
     pos_after = st.position
     intent = Intent(
@@ -568,16 +568,53 @@ def decide(
         reduce_fraction=d.reduce_fraction,
         intent=intent,
         state_before=before,
-        context=DecisionContext(
-            setup_quality=float(sq) if np.isfinite(sq) else None,
-            volatility_regime=ctx.vol_regime[b],
-            snapshot_hash=snapshot_hash(visible(bars, int(bars.close_time[b]))),
-            atr=a,
-            move_atr=move,
-            adverse_atr=float(adverse) if adverse is not None else None,
-        ),
+        context=context,
         execution=execution,
     )
+    return _after_decision(st, bars, rs, event, dp)
+
+
+def snapshot(st: SimState, bars: Bars, ctx: MarketContext) -> tuple[StateBefore, DecisionContext]:
+    """State and hidden context at the current bar's close, before any action there."""
+    b = st.bar
+    close = float(bars.close[b])
+    pos = st.position
+    a = float(ctx.atr[b]) if np.isfinite(ctx.atr[b]) else None
+    move = ctx.move_atr(bars.close, b, rules.SIM_CHASE_BARS)
+    adverse = None
+    if pos is not None and a and b >= rules.SIM_SHOCK_BARS:
+        adverse = _sign(pos.side) * (bars.close[b - rules.SIM_SHOCK_BARS] - close) / a
+    sq = ctx.setup_quality[b]
+    eq = equity(st, close)
+    before = StateBefore(
+        position=PositionState(
+            side=pos.side if pos else None,
+            qty=pos.qty if pos else 0.0,
+            avg_entry=pos.avg_entry if pos else None,
+            unrealized_pct=(100 * unrealized(pos, close) / eq) if pos and eq else 0.0,
+            bars_held=(b - pos.opened_bar + 1) if pos else 0,
+        ),
+        equity=eq,
+        streak=StreakState(losses=st.losses, wins=st.wins),
+        last_outcome=LastOutcome(
+            type=st.last_outcome,
+            dps_ago=(st.dp_count - st.last_outcome_dp) if st.last_outcome_dp is not None else None,
+        ),
+    )
+    context = DecisionContext(
+        setup_quality=float(sq) if np.isfinite(sq) else None,
+        volatility_regime=ctx.vol_regime[b],
+        snapshot_hash=snapshot_hash(visible(bars, int(bars.close_time[b]))),
+        atr=a,
+        move_atr=move,
+        adverse_atr=float(adverse) if adverse is not None else None,
+    )
+    return before, context
+
+
+def _after_decision(
+    st: SimState, bars: Bars, rs: RuleSet | None, event: DecisionEvent, dp: DPState
+) -> SimState:
     st.decisions.append(event)
     st.dp_count += 1
     if dp.trigger == "scheduled":

@@ -130,6 +130,7 @@ SIM_SYMBOLS: Final = ("BTCUSDT", "ETHUSDT")
 SIM_WARMUP_BARS: Final = 96  # history shown before the first decision point (1 day)
 SIM_DP_EVERY: Final = 4  # bars between scheduled decision points (1 hour)
 SIM_N_DPS: Final = 40  # scheduled decision points per session
+SIM_FREE_N_OBS: Final = 120  # free play (D-029): observation points, 120 x 4 = 480 candles
 SIM_POST_BARS: Final = 32  # bars kept after the session for post-path features (never shown)
 SIM_WINDOW_FROM: Final = "2023-01-01"  # scenario start dates are drawn from this range (UTC)
 SIM_WINDOW_TO: Final = "2025-10-01"

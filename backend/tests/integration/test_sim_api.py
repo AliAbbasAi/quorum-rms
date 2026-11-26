@@ -21,12 +21,13 @@ from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
 BARS = btc_bars()
 
 
-def picker(seed: int, symbol: str | None) -> ScenarioSpec:
+def picker(seed: int, symbol: str | None, n_dps: int) -> ScenarioSpec:
     return ScenarioSpec(
         scenario_id=f"BTC-fixture-s{seed}",
         symbol="BTCUSDT",
         start_ms=int(BARS.open_time[0]),
         seed=seed,
+        n_dps=min(n_dps, 80),  # the 480-candle fixture fits 96 + 80 x 4 + 32
     )
 
 
@@ -50,7 +51,9 @@ def client(tmp_path: Path) -> TestClient:
 
 
 def start(client: TestClient, **body: object) -> SimView:
-    r = client.post("/api/sim", json={"seed": 1, "data_origin": "synthetic", **body})
+    r = client.post(
+        "/api/sim", json={"seed": 1, "data_origin": "synthetic", "mode": "guided", **body}
+    )
     assert r.status_code == 200, r.text
     return SimView.model_validate(r.json())
 
@@ -144,6 +147,9 @@ def test_live_limits_shown_when_playing_a_profile(client: TestClient) -> None:
 # D-028: live account state while playing is simulator bookkeeping (a broker screen), plus
 # candles (chart series), counts and configured options. Metrics come from the report.
 SIM_WHITELIST = WHITELIST | {
+    "SimView.first_index",
+    "SimView.candles_shown",
+    "SimView.window_candles",
     "Candle.time",
     "Candle.open",
     "Candle.high",
@@ -198,3 +204,37 @@ def test_offline_candle_file_for_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyP
     r = c.post("/api/sim", json={"seed": 2})
     assert r.status_code == 200, r.text
     assert len(SimView.model_validate(r.json()).candles) == 96
+
+
+def test_free_play_runs_orders_and_reveals_one_candle_at_a_time(client: TestClient) -> None:
+    r = client.post("/api/sim", json={"seed": 3, "data_origin": "synthetic"})
+    v = SimView.model_validate(r.json())
+    assert v.mode == "free" and v.decision_point is None and len(v.candles) == 96
+    assert v.window_candles == 320 and v.candles_shown == 0
+    assert client.post(f"/api/sim/{v.run_id}/decide", json={"action": "HOLD"}).status_code == 400
+    price = v.candles[-1].close
+    r = client.post(
+        f"/api/sim/{v.run_id}/order",
+        json={"kind": "BUY", "size_pct_equity": 50, "stop_price": price * 0.99},
+    )
+    assert r.status_code == 200, r.text
+    v = SimView.model_validate(r.json())
+    assert v.position is not None and v.position.avg_entry == pytest.approx(price)
+    entry = next(m for m in v.markers if m.kind == "entry")
+    assert entry.price == pytest.approx(price) and entry.time == v.candles[-1].time
+    bad = client.post(f"/api/sim/{v.run_id}/order", json={"kind": "SELL", "size_pct_equity": 25})
+    assert bad.status_code == 400 and "close the open position" in bad.json()["detail"]
+
+    r = client.post(f"/api/sim/{v.run_id}/advance?from_bar=96", json={"bars": 1})
+    w = SimView.model_validate(r.json())
+    assert w.first_index == 96 and len(w.candles) == 1 and w.candles_shown == 1  # only the new one
+    while w.status == "active":
+        w = SimView.model_validate(
+            client.post(f"/api/sim/{v.run_id}/advance?from_bar=400", json={"bars": 20}).json()
+        )
+    assert w.status == "finished" and w.session_id and w.candles_shown == 320
+    rep = Report.model_validate(client.get(f"/api/sessions/{w.session_id}/report").json())
+    f16 = next(f for f in rep.behavioral if f.id == "F16")
+    assert f16.measured.status == "not_computable"  # speed-dependent in free play
+    f14 = next(f for f in rep.behavioral if f.id == "F14")
+    assert f14.measured.status != "not_computable"  # observation points stand in for DPs

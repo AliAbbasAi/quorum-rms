@@ -56,7 +56,9 @@ def _iso_ms(d: str) -> int:
     return int(datetime.fromisoformat(d).replace(tzinfo=UTC).timestamp() * 1000)
 
 
-def pick_scenario(seed: int, symbol: str | None = None) -> ScenarioSpec:
+def pick_scenario(
+    seed: int, symbol: str | None = None, n_dps: int = rules.SIM_N_DPS
+) -> ScenarioSpec:
     """Seeded choice of symbol and start time from the configured history range."""
     rng = np.random.default_rng(seed)
     sym = symbol or str(rng.choice(list(rules.SIM_SYMBOLS)))
@@ -64,7 +66,9 @@ def pick_scenario(seed: int, symbol: str | None = None) -> ScenarioSpec:
     lo, hi = _iso_ms(rules.SIM_WINDOW_FROM), _iso_ms(rules.SIM_WINDOW_TO)
     start = int(rng.integers(lo // step, hi // step)) * step
     stamp = datetime.fromtimestamp(start / 1000, tz=UTC).strftime("%Y%m%d-%H%M")
-    return ScenarioSpec(scenario_id=f"{sym}-{stamp}-s{seed}", symbol=sym, start_ms=start, seed=seed)
+    return ScenarioSpec(
+        scenario_id=f"{sym}-{stamp}-s{seed}", symbol=sym, start_ms=start, seed=seed, n_dps=n_dps
+    )
 
 
 @dataclass(frozen=True)

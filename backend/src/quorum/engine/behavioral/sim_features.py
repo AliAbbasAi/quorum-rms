@@ -62,10 +62,16 @@ def f13_chase_entries(ctx: Context) -> MetricResult:
     )
 
 
+def _points(ctx: Context) -> list[DecisionEvent]:
+    """Decision or observation points (scheduled / post-outcome), not the trader's own orders
+    in free play (D-029); in guided mode every event is one of these."""
+    return [d for d in _decisions(ctx) if d.trigger != "user_initiated"]
+
+
 def _flat_dps(ctx: Context) -> list[DecisionEvent]:
     return [
         d
-        for d in _decisions(ctx)
+        for d in _points(ctx)
         if d.state_before.position.side is None and d.context.setup_quality is not None
     ]
 
@@ -167,7 +173,7 @@ def f17_post_exit_continuation(ctx: Context) -> MetricResult:
 def _shock_dps(ctx: Context) -> list[DecisionEvent]:
     return [
         d
-        for d in _decisions(ctx)
+        for d in _points(ctx)
         if d.state_before.position.side is not None
         and (d.context.adverse_atr or 0) >= rules.SIM_SHOCK_ATR
     ]

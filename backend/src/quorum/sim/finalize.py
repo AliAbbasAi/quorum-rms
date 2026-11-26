@@ -46,8 +46,17 @@ def finalize(
             )
         )
     bar_of = {int(bars.close_time[i]): i for i in range(len(bars))}
+    raw = list(st.decisions)
+    if st.mode == "free":  # D-029: observation snapshots become scheduled events
+        from quorum.sim.free import observation_events
+
+        raw = sorted(
+            observation_events(st, bars) + raw,
+            key=lambda d: (d.as_of, d.trigger != "scheduled"),
+        )
+        raw = [d.model_copy(update={"seq": n}) for n, d in enumerate(raw)]
     decisions = []
-    for d in st.decisions:
+    for d in raw:
         ctx = d.context
         pos = d.state_before.position
         if ctx.adverse_atr is not None and pos.side and ctx.atr:
@@ -63,9 +72,10 @@ def finalize(
     caps = compute_capabilities(trades, account) | {
         "non_trade_decisions",
         "market_context",
-        "latency",
         "post_path",
     }
+    if st.mode == "guided":  # free play: decision time depends on the replay speed (D-029)
+        caps.add("latency")
     if any(
         d.intent.planned_stop is not None or d.intent.planned_target is not None for d in decisions
     ):

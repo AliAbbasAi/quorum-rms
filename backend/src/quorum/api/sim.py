@@ -19,7 +19,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
@@ -45,10 +45,11 @@ from quorum.sim.engine import (
     unrealized,
 )
 from quorum.sim.finalize import finalize
+from quorum.sim.free import OrderIn, advance, place_order
 from quorum.sim.scenario import MarketContext, ScenarioSpec, build_context, pick_scenario
 
 BarsLoader = Callable[[ScenarioSpec], Bars]
-ScenarioPicker = Callable[[int, str | None], ScenarioSpec]
+ScenarioPicker = Callable[[int, str | None, int], ScenarioSpec]
 WEEK_MS = 7 * 24 * 3600 * 1000
 ANCHOR_MS = int(datetime(2001, 1, 1, tzinfo=UTC).timestamp() * 1000)  # a Monday
 SIM_PRESET = "simulator"
@@ -72,13 +73,15 @@ def csv_market(path: str) -> tuple[BarsLoader, ScenarioPicker]:
     def loader(spec: ScenarioSpec) -> Bars:
         return bars.between(spec.start_ms, spec.end_ms)
 
-    def picker(seed: int, _symbol: str | None) -> ScenarioSpec:
+    def picker(seed: int, _symbol: str | None, n_dps: int) -> ScenarioSpec:
+        fits = (len(bars) - rules.SIM_WARMUP_BARS - rules.SIM_POST_BARS) // rules.SIM_DP_EVERY
         return ScenarioSpec(
             scenario_id=f"{symbol}-file-s{seed}",
             symbol=symbol,
             interval=interval,
             start_ms=int(bars.open_time[0]),
             seed=seed,
+            n_dps=min(n_dps, fits),  # a short file gives a shorter session
         )
 
     return loader, picker
@@ -96,6 +99,15 @@ class SimStartIn(BaseModel):
     symbol: Literal["BTCUSDT", "ETHUSDT"] | None = None
     # "synthetic" for scripted or test play (CLAUDE.md research integrity); a person = "real"
     data_origin: Literal["real", "synthetic"] = "real"
+    # "free": the chart keeps running and the trader orders any time (D-029);
+    # "guided": a decision every 4 candles (D-028)
+    mode: Literal["free", "guided"] = "free"
+
+
+class AdvanceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    bars: int = Field(default=1, ge=1, le=20)
 
 
 class Candle(BaseModel):
@@ -188,11 +200,16 @@ class SimView(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
     run_id: str
+    mode: Literal["free", "guided"]
     status: Literal["active", "finished", "breached"]
     symbol: str
     interval: str
     data_origin: str
-    candles: list[Candle]
+    candles: list[Candle]  # from index `first_index` (the client asks only for new candles)
+    first_index: int
+    candles_shown: int  # trading-window candles revealed so far (excludes warm-up)
+    window_candles: int  # trading-window length
+    message: str | None  # why the last order was rejected, if it was
     markers: list[Marker]
     decision_point: DecisionPointOut | None
     options: OptionsOut
@@ -216,9 +233,10 @@ def _ruleset(st: SimState) -> RuleSet | None:
     return load_ruleset(st.profile_id, account_size=st.account_size) if st.profile_id else None
 
 
-def _view(row: SimulationRunRow, st: SimState, bars: Bars) -> SimView:
+def _view(row: SimulationRunRow, st: SimState, bars: Bars, from_bar: int = 0) -> SimView:
     sh = shift_ms(st.spec)
     last = min(st.bar, st.spec.last_trade_bar)
+    first = max(0, min(from_bar, last))
 
     def ts(ms: int) -> int:
         return (ms - sh) // 1000
@@ -231,7 +249,7 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars) -> SimView:
             low=float(bars.low[i]),
             close=float(bars.close[i]),
         )
-        for i in range(last + 1)
+        for i in range(first, last + 1)
     ]
     bar_open = {int(bars.close_time[i]): int(bars.open_time[i]) for i in range(last + 1)}
     markers: list[Marker] = []
@@ -255,7 +273,9 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars) -> SimView:
             if d.action == "ENTER_SHORT"
             else (d.state_before.position.side or "long")
         )
-        fill_ms = int(d.as_of.timestamp() * 1000) + 1  # next bar's open (close_time + 1 ms)
+        as_of_ms = int(d.as_of.timestamp() * 1000)
+        # guided: fills at the next bar's open; free play: at the visible bar's close (D-029)
+        fill_ms = bar_open.get(as_of_ms, as_of_ms) if st.mode == "free" else as_of_ms + 1
         markers.append(Marker(time=ts(fill_ms), kind=kind, side=side, price=ex.fill_price))
     for t in st.trades:
         if t.exit_reason in ("stop", "target", "liquidation"):
@@ -306,13 +326,21 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars) -> SimView:
             trigger=st.dp.trigger,
             allowed_actions=allowed_actions(st),
         )
+    lastd = st.decisions[-1] if st.decisions else None
     return SimView(
         run_id=st.run_id,
+        mode=st.mode,
         status=st.status,
         symbol=st.spec.symbol,
         interval=st.spec.interval,
         data_origin=row.data_origin,
         candles=candles,
+        first_index=first,
+        candles_shown=max(0, last - (st.spec.warmup_bars - 1)),
+        window_candles=st.spec.last_trade_bar - (st.spec.warmup_bars - 1),
+        message=lastd.execution.reject_reason
+        if lastd and lastd.execution.result == "rejected"
+        else None,
         markers=markers,
         decision_point=dp,
         options=OptionsOut(
@@ -360,6 +388,7 @@ def get_db(request: Request) -> Iterator[Session]:
 
 
 DB = Annotated[Session, Depends(get_db)]
+FromBar = Annotated[int, Query(ge=0, description="return candles from this index on")]
 
 
 def _now_ms() -> int:
@@ -432,7 +461,8 @@ def sim_router(
         if body.profile_id is not None and body.profile_id not in preset_ids():
             raise HTTPException(404, "unknown profile")
         seed = body.seed if body.seed is not None else int(time.time_ns() % 2**31)
-        spec = picker(seed, body.symbol)
+        n = rules.SIM_FREE_N_OBS if body.mode == "free" else rules.SIM_N_DPS
+        spec = picker(seed, body.symbol, n)
         bars, _ = market(spec.model_dump_json())
         rs = (
             load_ruleset(body.profile_id, account_size=body.account_size)
@@ -440,7 +470,8 @@ def sim_router(
             else None
         )
         run_id = new_id()
-        st = mark_shown(new_state(run_id, spec, body.account_size, rs), _now_ms())
+        st = new_state(run_id, spec, body.account_size, rs, mode=body.mode)
+        st = mark_shown(st, _now_ms())
         row = SimulationRunRow(
             id=run_id,
             scenario_id=spec.scenario_id,
@@ -455,32 +486,57 @@ def sim_router(
         return _view(row, st, bars)
 
     @router.get("/{run_id}", response_model=SimView)
-    def view(run_id: str, s: DB) -> SimView:
+    def view(run_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
         row, st, bars, _ = load(s, run_id)
         shown = mark_shown(st, _now_ms())
         if shown is not st:
             save(s, row, shown, bars)
-        return _view(row, shown, bars)
+        return _view(row, shown, bars, from_bar)
 
-    @router.post("/{run_id}/decide", response_model=SimView)
-    def act(run_id: str, body: DecisionIn, s: DB) -> SimView:
-        row, st, bars, ctx = load(s, run_id)
+    def _ended(st: SimState) -> None:
         if st.status != "active":
             raise HTTPException(409, "this simulation has ended")
+
+    @router.post("/{run_id}/decide", response_model=SimView)
+    def act(run_id: str, body: DecisionIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        row, st, bars, ctx = load(s, run_id)
+        _ended(st)
         try:
             st = decide(st, bars, ctx, body, now_ms=_now_ms(), rs=_ruleset(st))
         except SimError as exc:
             raise HTTPException(400, str(exc)) from exc
         st = mark_shown(st, _now_ms())
         save(s, row, st, bars)
-        return _view(row, st, bars)
+        return _view(row, st, bars, from_bar)
+
+    @router.post("/{run_id}/advance", response_model=SimView)
+    def step(run_id: str, body: AdvanceIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        row, st, bars, ctx = load(s, run_id)
+        _ended(st)
+        try:
+            st = advance(st, bars, ctx, _ruleset(st), n=body.bars)
+        except SimError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        save(s, row, st, bars)
+        return _view(row, st, bars, from_bar)
+
+    @router.post("/{run_id}/order", response_model=SimView)
+    def order(run_id: str, body: OrderIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        row, st, bars, ctx = load(s, run_id)
+        _ended(st)
+        try:
+            st = place_order(st, bars, ctx, body, now_ms=_now_ms())
+        except SimError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        save(s, row, st, bars)
+        return _view(row, st, bars, from_bar)
 
     @router.post("/{run_id}/end", response_model=SimView)
-    def end(run_id: str, s: DB) -> SimView:
+    def end(run_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
         row, st, bars, _ = load(s, run_id)
         if st.status == "active":
             st = end_now(st, bars)
         save(s, row, st, bars)
-        return _view(row, st, bars)
+        return _view(row, st, bars, from_bar)
 
     return router
