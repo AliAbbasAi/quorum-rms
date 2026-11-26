@@ -141,6 +141,13 @@ SIM_MAKER_FEE: Final = 0.0002
 SIM_TAKER_FEE: Final = 0.0005
 SIM_MAINT_RATE: Final = {"BTCUSDT": 0.004, "ETHUSDT": 0.005}  # tier 1; BTC verified, ETH not
 SIM_MAX_LEVERAGE: Final = 20
+# STE-1 (D-032): instrument precision (Binance USD-M), slippage on market / stop fills
+SIM_INSTRUMENTS: Final = {
+    "BTCUSDT": {"tick": 0.1, "step": 0.001, "min_qty": 0.001},
+    "ETHUSDT": {"tick": 0.01, "step": 0.001, "min_qty": 0.001},
+}
+SIM_SLIPPAGE: Final = 0.0001  # 0.01% adverse on market and stop fills (configurable per run)
+SIM_FUNDING_HOURS: Final = (0, 8, 16)  # UTC settlement times (Binance BTC/ETH perpetuals)
 # Backtesting mode (D-031, docs/SIM_SPEC_V2.md)
 BT_HISTORY_DAYS: Final = 730  # chart history before the replay start
 BT_WARMUP_DAYS: Final = 3  # engine warm-up for the hidden 15m context (EMA50, ATR)

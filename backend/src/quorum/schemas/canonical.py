@@ -71,6 +71,9 @@ class CanonicalTrade(BaseModel):
     adds_underwater: int | None = Field(default=None, ge=0)
     first_entry_price: float | None = Field(default=None, gt=0)
     # post-path (simulator or candle-joined journals, D-028)
+    funding: float | None = (
+        None  # D-032: funding received (+) / paid (-) while open; in realized_pnl
+    )
     mfe_pct: float | None = Field(default=None, ge=0)  # best excursion while open, % of entry
     post_exit_move_pct: float | None = None  # best move in the trade's direction after exit, %
     # journal extras
@@ -211,6 +214,10 @@ class Execution(BaseModel):
     fee: float | None = None
     result: Literal["filled", "rejected", "liquidated"] | None = None
     reject_reason: str | None = None
+    # D-032: price the order referenced (last close / trigger) and the slippage paid, kept apart
+    reference_price: float | None = None
+    slippage: float | None = None  # price units, adverse (>= 0)
+    order_id: str | None = None
 
 
 STOP_ATR_OPTIONS: tuple[float, ...] = (0.5, 1.0, 2.0, 3.0)

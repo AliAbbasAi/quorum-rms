@@ -86,6 +86,7 @@ class Position(BaseModel):
     entry_decision_id: str
     opened_ms: int | None = None  # free play: filled at a bar's close, not at an open
     tpsl_from_bar: int = 0  # free play: TP/SL are checked from this bar on (D-030 rule 7)
+    funding: float = 0.0  # D-032: funding received (+) / paid (-) while open
 
 
 class DPState(BaseModel):
@@ -126,6 +127,54 @@ class PendingOrder(BaseModel):
     created_bar: int
     reason_tag: str | None = None
     confidence_1to5: int | None = None
+
+
+OrderStatus = Literal["NEW", "ACCEPTED", "FILLED", "CANCELLED", "REJECTED", "EXPIRED"]
+
+
+class OrderTransition(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: OrderStatus
+    at_ms: int  # replay time
+    reason: str | None = None
+
+
+class OrderRecord(BaseModel):
+    """Every order ever submitted in free play, with its lifecycle (D-032)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    client_order_id: str | None = None
+    side: Literal["buy", "sell"]
+    type: Literal["market", "limit", "stop_market"]
+    qty: float
+    price: float | None = None
+    reduce_only: bool = False
+    status: OrderStatus = "NEW"
+    history: list[OrderTransition] = Field(default_factory=list)
+
+
+class OutEvent(BaseModel):
+    """A session event waiting to be appended to `session_events` (D-032)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: str
+    at_ms: int
+    payload: dict[str, object] = Field(default_factory=dict)
+
+
+class OutLedger(BaseModel):
+    """An account ledger entry waiting to be appended to `account_ledger` (D-032)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["realized_pnl", "fee", "funding"]
+    amount: float
+    at_ms: int
+    ref: str | None = None
 
 
 class ObsPoint(BaseModel):
@@ -169,6 +218,13 @@ class SimState(BaseModel):
     leverage: float = 10.0  # free play (D-030)
     orders: list[PendingOrder] = Field(default_factory=list)
     order_seq: int = 0
+    # STE-1 (D-032)
+    now_ms: int = 0  # replay time of the last processed candle close
+    slippage: float = 0.0  # adverse fraction on market / stop fills (free play)
+    order_log: list[OrderRecord] = Field(default_factory=list)
+    client_ids: dict[str, str] = Field(default_factory=dict)  # client_order_id -> order id
+    outbox_events: list[OutEvent] = Field(default_factory=list)
+    outbox_ledger: list[OutLedger] = Field(default_factory=list)
     status: Status = "active"
     profile_id: str | None = None
     live: LiveState | None = None
@@ -213,12 +269,14 @@ def new_state(
     account_size: float,
     profile: RuleSet | None = None,
     mode: Literal["guided", "free"] = "guided",
+    slippage: float = 0.0,
 ) -> SimState:
     bar = spec.dp_bar(0)
     return SimState(
         run_id=run_id,
         spec=spec,
         mode=mode,
+        slippage=slippage,
         account_size=account_size,
         balance=account_size,
         bar=bar,
@@ -246,6 +304,19 @@ def _fee(qty: float, price: float) -> float:
     return rules.SIM_FEE_RATE * qty * price
 
 
+def emit(st: SimState, type_: str, payload: dict[str, object] | None = None) -> None:
+    """Queue a session event at the current replay time (written by the API, D-032)."""
+    st.outbox_events.append(OutEvent(type=type_, at_ms=st.now_ms, payload=payload or {}))
+
+
+def book(
+    st: SimState, kind: Literal["realized_pnl", "fee", "funding"], amount: float, ref: str | None
+) -> None:
+    """Queue a ledger entry; every change of `st.balance` goes through here (D-032)."""
+    if amount != 0.0:
+        st.outbox_ledger.append(OutLedger(kind=kind, amount=amount, at_ms=st.now_ms, ref=ref))
+
+
 def _close_qty(st: SimState, qty: float, price: float, fee_rate: float | None = None) -> None:
     pos = st.position
     assert pos is not None
@@ -253,6 +324,8 @@ def _close_qty(st: SimState, qty: float, price: float, fee_rate: float | None = 
     gross = _sign(pos.side) * qty * (price - pos.avg_entry)
     fee = _fee(qty, price) if fee_rate is None else fee_rate * qty * price
     st.balance += gross - fee
+    book(st, "realized_pnl", gross, pos.entry_decision_id)
+    book(st, "fee", -fee, pos.entry_decision_id)
     pos.realized_gross += gross
     pos.fees += fee
     pos.exit_qty += qty
@@ -274,7 +347,7 @@ def _finish_trade(
     n = len(st.trades)
     tid = f"{st.run_id[:8]}-t{n + 1:03d}"
     exit_price = pos.exit_value / pos.exit_qty
-    net = pos.realized_gross - pos.fees
+    net = pos.realized_gross - pos.fees + pos.funding
     notional = pos.first_entry * pos.max_qty if pos.adds == 0 else pos.avg_entry * pos.max_qty
     outcome = classify_outcome(net, pos.init_risk, notional)
     mfe = max(0.0, _sign(pos.side) * (pos.best_price - pos.avg_entry) / pos.avg_entry * 100)
@@ -312,6 +385,7 @@ def _finish_trade(
         exit_reason=reason,
         is_forced_close=forced,
         mfe_pct=mfe,
+        funding=pos.funding or None,
         field_provenance={
             f: "reported"
             for f in (
@@ -329,6 +403,17 @@ def _finish_trade(
         },
     )
     st.trades.append(trade)
+    emit(
+        st,
+        "position_closed",
+        {
+            "trade_id": tid,
+            "reason": reason,
+            "exit_price": exit_price,
+            "net_pnl": net,
+            "side": pos.side,
+        },
+    )
     st.exits.append(ExitInfo(trade_id=tid, bar=exit_bar, side=pos.side, price=exit_price))
     st.position = None
     if not forced and outcome != "scratch":
@@ -366,6 +451,7 @@ def _execute(st: SimState, bars: Bars, ctx: MarketContext, d: DecisionIn, dec_id
         qty = notional / price
         fee = _fee(qty, price)
         st.balance -= fee
+        book(st, "fee", -fee, dec_id)
         if st.position is None:
             stop = target = risk = None
             if d.stop_atr_mult is not None:
@@ -483,6 +569,7 @@ def _advance(
     hook: Callable[[SimState, int], None] | None = None,
     exit_fee: float | None = None,
     chunk_ms: int | None = None,
+    exit_slip: float = 0.0,
 ) -> None:
     """Process bars st.bar+1 .. until (inclusive); stop early on an exit or a breach.
 
@@ -497,6 +584,7 @@ def _advance(
     i = st.bar
     while i < until:
         i += 1
+        st.now_ms = int(bars.close_time[i])
         o, h, low, c = (
             float(bars.open[i]),
             float(bars.high[i]),
@@ -520,6 +608,8 @@ def _advance(
             eq_worst = st.balance + floating_worst
             if hit is not None:
                 reason, px = hit
+                if reason in ("stop", "target") and exit_slip:  # stop / take-profit market orders
+                    px -= _sign(pos.side) * px * exit_slip
                 _close_qty(st, pos.qty, px, exit_fee)
                 _finish_trade(st, bars, i, reason, int(bars.close_time[i]), None)
                 exited = True
@@ -569,6 +659,12 @@ def _advance(
                 weekend_open=mark.in_position and _weekend(int(bars.open_time[i])),
             )
             if st.live.breach is not None:
+                br = st.live.breach
+                emit(
+                    st,
+                    "risk_breach",
+                    {"rule": br.rule, "value_pct": br.value_pct, "limit": br.limit},
+                )
                 if st.position is not None:  # firms close everything on a hard breach
                     _close_qty(
                         st, st.position.qty, low if st.position.side == "long" else h, exit_fee
@@ -602,6 +698,7 @@ def decide(
     if d.target_r is not None and d.stop_atr_mult is None:
         raise SimError("a target needs a stop")
     st = st.model_copy(deep=True)
+    st.now_ms = int(bars.close_time[st.bar])
     dp = st.dp
     assert dp is not None
     b = st.bar
@@ -709,6 +806,7 @@ def _after_decision(
 def end_now(st: SimState, bars: Bars) -> SimState:
     """Finish early: close any open position at the current bar's close (forced)."""
     st = st.model_copy(deep=True)
+    st.now_ms = int(bars.close_time[st.bar])
     if st.position is not None:
         _close_qty(st, st.position.qty, float(bars.close[st.bar]))
         _finish_trade(

@@ -1,20 +1,25 @@
-"""Free-play replay trading (D-029, parity rules D-030 / docs/SIM_SPEC.md).
+"""Free-play replay trading (D-029, parity D-030 / SIM_SPEC.md, backtesting D-031, STE-1 D-032).
 
 Binance USD-M one-way mode on replayed candles:
 - one position; Buy adds to a long or reduces a short, Sell the reverse; past the size it flips;
-- Market fills at the close of the last visible candle (taker fee);
+- Market fills at the close of the last visible candle plus adverse slippage (taker fee);
 - Limit (GTC) and Stop-Market rest and fill inside later candles: limit on touch at its price or a
-  better open, stop at its trigger or a worse open (gap);
+  better open (maker fee, no slippage), stop at its trigger or a worse open, plus slippage (taker);
 - position TP / SL close the whole position; TP / SL attached to an entry start the next candle;
 - reduce-only orders never open or flip; when the position closes they are cancelled;
-- cross margin: total notional / leverage must stay within equity.
+- cross margin: total notional / leverage must stay within equity;
+- funding settles on the open position at each funding time (long pays when the rate is positive).
 
-Every fill and TP/SL change is a `user_initiated` DecisionEvent; observation snapshots every
-`dp_every` candles become `scheduled` events at the end (D-029).
+Every order has a lifecycle record (NEW, ACCEPTED, FILLED, CANCELLED, REJECTED, EXPIRED);
+a repeated `client_order_id` returns the state unchanged. Fills, fees, PnL and funding are queued
+as session events and ledger entries in the state's outbox; the API writes them append-only
+(D-032). Every fill and TP/SL change is also a `user_initiated` DecisionEvent; observation
+snapshots every `dp_every` candles become `scheduled` events at the end (D-029).
 """
 
 from __future__ import annotations
 
+import math
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -25,6 +30,9 @@ from quorum.schemas.canonical import Action, DecisionEvent, Execution, Intent
 from quorum.schemas.prop import RuleSet
 from quorum.sim.engine import (
     ObsPoint,
+    OrderRecord,
+    OrderStatus,
+    OrderTransition,
     PendingOrder,
     Position,
     SimError,
@@ -34,6 +42,8 @@ from quorum.sim.engine import (
     _dt,
     _finish_trade,
     _sign,
+    book,
+    emit,
     equity,
     snapshot,
 )
@@ -41,6 +51,15 @@ from quorum.sim.scenario import MarketContext
 
 EPS = 1e-12
 Side = Literal["buy", "sell"]
+Funding = dict[int, float]  # funding time (ms) -> rate
+
+
+class OrderRejectedError(SimError):
+    """An order failed validation; `state` holds the REJECTED record to persist (D-032)."""
+
+    def __init__(self, message: str, state: SimState) -> None:
+        super().__init__(message)
+        self.state = state
 
 
 class OrderIn(BaseModel):
@@ -56,6 +75,7 @@ class OrderIn(BaseModel):
     target_price: float | None = Field(default=None, gt=0)  # attached TP (entry orders)
     reason_tag: str | None = Field(default=None, max_length=40)
     confidence_1to5: int | None = Field(default=None, ge=1, le=5)
+    client_order_id: str | None = Field(default=None, max_length=64)  # idempotency key
 
 
 class TpSlIn(BaseModel):
@@ -70,6 +90,26 @@ class ModifyIn(BaseModel):
 
     price: float | None = Field(default=None, gt=0)
     qty: float | None = Field(default=None, gt=0)
+
+
+# --- instrument precision (D-032) ------------------------------------------------------------
+
+
+def instrument(st: SimState) -> dict[str, float]:
+    return rules.SIM_INSTRUMENTS.get(
+        st.spec.symbol, {"tick": 0.01, "step": 0.001, "min_qty": 0.001}
+    )
+
+
+def round_qty(st: SimState, qty: float) -> float:
+    """Down to the quantity step (an order never grows by rounding)."""
+    step = instrument(st)["step"]
+    return round(math.floor(qty / step + 1e-9) * step, 10)
+
+
+def round_price(st: SimState, price: float) -> float:
+    tick = instrument(st)["tick"]
+    return round(round(price / tick) * tick, 10)
 
 
 # --- helpers -------------------------------------------------------------------------------
@@ -127,6 +167,29 @@ def _check_levels(side: str, ref: float, stop: float | None, target: float | Non
         )
 
 
+def _record(st: SimState, rec: OrderRecord, status: OrderStatus, reason: str | None = None) -> None:
+    rec.status = status
+    rec.history.append(OrderTransition(status=status, at_ms=st.now_ms, reason=reason))
+    emit(
+        st,
+        f"order_{status.lower()}",
+        {
+            "order_id": rec.id,
+            "client_order_id": rec.client_order_id,
+            "side": rec.side,
+            "type": rec.type,
+            "qty": rec.qty,
+            "price": rec.price,
+            "reduce_only": rec.reduce_only,
+            **({"reason": reason} if reason else {}),
+        },
+    )
+
+
+def _log(st: SimState, order_id: str) -> OrderRecord | None:
+    return next((r for r in st.order_log if r.id == order_id), None)
+
+
 def _event(
     st: SimState,
     bars: Bars,
@@ -175,6 +238,7 @@ def _fill(
     side: Side,
     qty: float,
     price: float,
+    reference: float,
     fee_rate: float,
     at_bar: int,
     reduce_only: bool,
@@ -182,11 +246,24 @@ def _fill(
     target: float | None,
     intent: Intent,
     now_ms: int | None,
+    order_id: str,
 ) -> None:
     """Apply one fill in one-way mode: open, add, reduce, close or flip. Mutates st."""
     at_ms = int(bars.close_time[at_bar])
+    slip = abs(price - reference)
     pos = st.position
     s = 1.0 if side == "buy" else -1.0
+
+    def ex(fee: float) -> Execution:
+        return Execution(
+            fill_price=price,
+            fee=fee,
+            result="filled",
+            reference_price=reference,
+            slippage=slip,
+            order_id=order_id,
+        )
+
     if pos is not None and _sign(pos.side) != s:  # reduces (and maybe flips)
         closing = min(qty, pos.qty)
         full = closing >= pos.qty - EPS
@@ -197,10 +274,24 @@ def _fill(
             ctx,
             "EXIT" if full else "REDUCE",
             at_bar,
-            Execution(fill_price=price, fee=fee, result="filled"),
+            ex(fee),
             intent=intent,
             now_ms=now_ms,
             reduce=None if full else round(100 * closing / pos.qty),
+        )
+        emit(
+            st,
+            "fill",
+            {
+                "order_id": order_id,
+                "side": side,
+                "qty": closing,
+                "price": price,
+                "reference_price": reference,
+                "slippage": slip,
+                "fee": fee,
+                "effect": "close" if full else "reduce",
+            },
         )
         _close_qty(st, closing, price, fee_rate)
         if full:
@@ -221,12 +312,13 @@ def _fill(
             ctx,
             "ENTER_LONG" if s > 0 else "ENTER_SHORT",
             at_bar,
-            Execution(fill_price=price, fee=fee, result="filled"),
+            ex(fee),
             intent=intent.model_copy(update={"planned_stop": stop, "planned_target": target}),
             now_ms=now_ms,
         )
         eq_open = equity(st, price)
         st.balance -= fee
+        book(st, "fee", -fee, dec)
         st.position = Position(
             side=new_side,
             qty=qty,
@@ -245,25 +337,50 @@ def _fill(
             entry_decision_id=dec,
             tpsl_from_bar=at_bar + 1,  # S16
         )
+        emit(
+            st,
+            "fill",
+            {
+                "order_id": order_id,
+                "side": side,
+                "qty": qty,
+                "price": price,
+                "reference_price": reference,
+                "slippage": slip,
+                "fee": fee,
+                "effect": "open",
+            },
+        )
+        emit(
+            st,
+            "position_opened",
+            {"side": new_side, "qty": qty, "entry": price, "stop": stop, "target": target},
+        )
         return
-    _event(
-        st,
-        bars,
-        ctx,
-        "ADD",
-        at_bar,
-        Execution(fill_price=price, fee=fee, result="filled"),
-        intent=intent,
-        now_ms=now_ms,
-    )
+    dec = _event(st, bars, ctx, "ADD", at_bar, ex(fee), intent=intent, now_ms=now_ms)
     underwater = _sign(pos.side) * (price - pos.avg_entry) < 0
     st.balance -= fee
+    book(st, "fee", -fee, dec)
     pos.avg_entry = (pos.avg_entry * pos.qty + price * qty) / (pos.qty + qty)
     pos.qty += qty
     pos.max_qty = max(pos.max_qty, pos.qty)
     pos.adds += 1
     pos.adds_underwater += int(underwater)
     pos.fees += fee
+    emit(
+        st,
+        "fill",
+        {
+            "order_id": order_id,
+            "side": side,
+            "qty": qty,
+            "price": price,
+            "reference_price": reference,
+            "slippage": slip,
+            "fee": fee,
+            "effect": "add",
+        },
+    )
 
 
 def _margin_ok(
@@ -277,12 +394,9 @@ def _margin_ok(
     return after * price / st.leverage <= equity(st, price if mark is None else mark) + EPS
 
 
-def _order_qty(o: OrderIn, ref: float) -> float:
-    if o.qty is not None:
-        return o.qty
-    if o.notional is not None:
-        return o.notional / ref
-    raise SimError("enter a size")
+def _slipped(st: SimState, side: Side, price: float) -> float:
+    """Adverse slippage for market and stop fills (D-032); not rounded to the tick."""
+    return price * (1 + st.slippage) if side == "buy" else price * (1 - st.slippage)
 
 
 # --- user actions ---------------------------------------------------------------------------
@@ -294,16 +408,55 @@ def _start(st: SimState, bars: Bars, ctx: MarketContext) -> SimState:
     if not in_window(st):
         raise SimError("this session has ended")
     st = st.model_copy(deep=True)
+    st.now_ms = int(bars.close_time[st.bar])
     observe(st, bars, ctx)  # the snapshot is the state before this action
     return st
 
 
 def place_order(st: SimState, bars: Bars, ctx: MarketContext, o: OrderIn, now_ms: int) -> SimState:
+    if o.client_order_id and o.client_order_id in st.client_ids:
+        return st  # idempotent repeat: same state, no second order
     st = _start(st, bars, ctx)
+    st.order_seq += 1
+    rec = OrderRecord(
+        id=f"o{st.order_seq}",
+        client_order_id=o.client_order_id,
+        side=o.side,
+        type=o.type,
+        qty=o.qty or 0.0,
+        price=o.price,
+        reduce_only=o.reduce_only,
+    )
+    st.order_log.append(rec)
+    if o.client_order_id:
+        st.client_ids[o.client_order_id] = rec.id
+    _record(st, rec, "NEW")
+    try:
+        _place(st, bars, ctx, o, rec, now_ms)
+    except OrderRejectedError:
+        raise
+    except SimError as exc:
+        _record(st, rec, "REJECTED", str(exc))
+        raise OrderRejectedError(str(exc), st) from exc
+    return st
+
+
+def _place(
+    st: SimState, bars: Bars, ctx: MarketContext, o: OrderIn, rec: OrderRecord, now_ms: int
+) -> None:
     b = st.bar
     last = float(bars.close[b])
-    ref = o.price if (o.type != "market" and o.price is not None) else last
-    qty = _order_qty(o, ref)
+    price = round_price(st, o.price) if o.price is not None else None
+    ref = price if (o.type != "market" and price is not None) else last
+    if o.qty is not None:
+        qty = round_qty(st, o.qty)
+    elif o.notional is not None:
+        qty = round_qty(st, o.notional / ref)
+    else:
+        raise SimError("enter a size")
+    if qty < instrument(st)["min_qty"]:
+        raise SimError(f"size is below the minimum of {instrument(st)['min_qty']:g}")
+    rec.qty, rec.price = qty, price
     pos = st.position
     reduces = pos is not None and (pos.side == "long") != (o.side == "buy")
     if o.reduce_only:
@@ -313,56 +466,62 @@ def place_order(st: SimState, bars: Bars, ctx: MarketContext, o: OrderIn, now_ms
         if qty > pos.qty * (1 + 1e-9):
             raise SimError("reduce-only order is larger than the position")  # S04
     flips = reduces and pos is not None and qty > pos.qty * (1 + 1e-9)
-    if (not reduces or flips) and (o.stop_price is not None or o.target_price is not None):
-        _check_levels("long" if o.side == "buy" else "short", ref, o.stop_price, o.target_price)
+    stop = round_price(st, o.stop_price) if o.stop_price is not None else None
+    target = round_price(st, o.target_price) if o.target_price is not None else None
+    if (not reduces or flips) and (stop is not None or target is not None):
+        _check_levels("long" if o.side == "buy" else "short", ref, stop, target)
     intent = Intent(reason_tag=o.reason_tag, confidence_1to5=o.confidence_1to5)
 
     if o.type != "market":
-        if o.price is None:
+        if price is None:
             raise SimError("enter a price")
         up = o.side == "buy"
-        if o.type == "stop_market" and (o.price <= last if up else o.price >= last):
+        if o.type == "stop_market" and (price <= last if up else price >= last):
             raise SimError("a buy stop must be above the price, a sell stop below it")
-        marketable = o.type == "limit" and (o.price >= last if up else o.price <= last)
+        marketable = o.type == "limit" and (price >= last if up else price <= last)
         if not marketable:
-            if not o.reduce_only and not _margin_ok(st, o.side, qty, o.price, mark=last):
+            if not o.reduce_only and not _margin_ok(st, o.side, qty, price, mark=last):
                 raise SimError("insufficient margin")  # S19
-            st.order_seq += 1
             st.orders.append(
                 PendingOrder(
-                    id=f"o{st.order_seq}",
+                    id=rec.id,
                     side=o.side,
                     type=o.type,
-                    price=o.price,
+                    price=price,
                     qty=qty,
                     reduce_only=o.reduce_only,
-                    stop_price=o.stop_price,
-                    target_price=o.target_price,
+                    stop_price=stop,
+                    target_price=target,
                     created_bar=b,
                     reason_tag=o.reason_tag,
                     confidence_1to5=o.confidence_1to5,
                 )
             )
-            return st
-    # market, or a limit that would fill at once (taker, at the current price)
-    if not _margin_ok(st, o.side, qty, last):
+            _record(st, rec, "ACCEPTED")
+            return
+    # market, or a limit that would fill at once (taker, at the current price, with slippage)
+    fill = _slipped(st, o.side, last)
+    if not _margin_ok(st, o.side, qty, fill):
         raise SimError("insufficient margin")
+    _record(st, rec, "ACCEPTED")
     _fill(
         st,
         bars,
         ctx,
         side=o.side,
         qty=qty,
-        price=last,
+        price=fill,
+        reference=last,
         fee_rate=rules.SIM_TAKER_FEE,
         at_bar=b,
         reduce_only=o.reduce_only,
-        stop=o.stop_price,
-        target=o.target_price,
+        stop=stop,
+        target=target,
         intent=intent,
         now_ms=now_ms,
+        order_id=rec.id,
     )
-    return st
+    _record(st, rec, "FILLED")
 
 
 def close_position(st: SimState, bars: Bars, ctx: MarketContext, pct: int, now_ms: int) -> SimState:
@@ -371,7 +530,7 @@ def close_position(st: SimState, bars: Bars, ctx: MarketContext, pct: int, now_m
     if pct not in (25, 50, 75, 100):
         raise SimError("close 25, 50, 75 or 100%")
     pos = st.position
-    qty = pos.qty if pct == 100 else pos.qty * pct / 100
+    qty = pos.qty if pct == 100 else round_qty(st, pos.qty * pct / 100)
     side: Side = "sell" if pos.side == "long" else "buy"
     return place_order(st, bars, ctx, OrderIn(side=side, qty=qty, reduce_only=True), now_ms)
 
@@ -381,7 +540,9 @@ def set_tpsl(st: SimState, bars: Bars, ctx: MarketContext, t: TpSlIn, now_ms: in
     pos = st.position
     if pos is None:
         raise SimError("no open position")
-    _check_levels(pos.side, float(bars.close[st.bar]), t.stop_price, t.target_price)  # S12, S13
+    stop = round_price(st, t.stop_price) if t.stop_price is not None else None
+    target = round_price(st, t.target_price) if t.target_price is not None else None
+    _check_levels(pos.side, float(bars.close[st.bar]), stop, target)  # S12, S13
     _event(
         st,
         bars,
@@ -389,13 +550,18 @@ def set_tpsl(st: SimState, bars: Bars, ctx: MarketContext, t: TpSlIn, now_ms: in
         "MOVE_STOP",
         st.bar,
         Execution(result="filled"),
-        intent=Intent(planned_stop=t.stop_price, planned_target=t.target_price),
+        intent=Intent(planned_stop=stop, planned_target=target),
         now_ms=now_ms,
     )
-    pos.stop, pos.target = t.stop_price, t.target_price
-    if pos.init_stop is None and t.stop_price is not None:  # the first stop defines 1R
-        pos.init_stop = t.stop_price
-        pos.init_risk = abs(pos.avg_entry - t.stop_price) * pos.qty
+    emit(
+        st,
+        "tpsl_set",
+        {"stop": stop, "target": target, "previous_stop": pos.stop, "previous_target": pos.target},
+    )
+    pos.stop, pos.target = stop, target
+    if pos.init_stop is None and stop is not None:  # the first stop defines 1R
+        pos.init_stop = stop
+        pos.init_risk = abs(pos.avg_entry - stop) * pos.qty
     return st
 
 
@@ -406,6 +572,9 @@ def cancel_order(st: SimState, order_id: str) -> SimState:
         raise SimError("no such open order")
     st = st.model_copy(deep=True)
     st.orders = [o for o in st.orders if o.id != order_id]  # S14
+    rec = _log(st, order_id)
+    if rec is not None:
+        _record(st, rec, "CANCELLED", "cancelled by the trader")
     return st
 
 
@@ -413,19 +582,35 @@ def modify_order(st: SimState, bars: Bars, order_id: str, m: ModifyIn) -> SimSta
     if st.status != "active":
         raise SimError("this session has ended")
     st = st.model_copy(deep=True)
+    st.now_ms = int(bars.close_time[st.bar])
     o = next((x for x in st.orders if x.id == order_id), None)
     if o is None:
         raise SimError("no such open order")
     last = float(bars.close[st.bar])
-    price = m.price if m.price is not None else o.price
+    price = round_price(st, m.price) if m.price is not None else o.price
     up = o.side == "buy"
     if o.type == "stop_market" and (price <= last if up else price >= last):
         raise SimError("a buy stop must be above the price, a sell stop below it")
     if o.type == "limit" and (price >= last if up else price <= last):
         raise SimError("that limit price would fill now: use a market order")
-    o.price = price
-    if m.qty is not None:
-        o.qty = m.qty
+    qty = round_qty(st, m.qty) if m.qty is not None else o.qty
+    if qty < instrument(st)["min_qty"]:
+        raise SimError(f"size is below the minimum of {instrument(st)['min_qty']:g}")
+    emit(
+        st,
+        "order_modified",
+        {
+            "order_id": o.id,
+            "price": price,
+            "qty": qty,
+            "previous_price": o.price,
+            "previous_qty": o.qty,
+        },
+    )
+    o.price, o.qty = price, qty
+    rec = _log(st, order_id)
+    if rec is not None:
+        rec.price, rec.qty = price, qty
     return st
 
 
@@ -434,9 +619,11 @@ def set_leverage(st: SimState, bars: Bars, lev: float, rs: RuleSet | None) -> Si
     if not 1 <= lev <= cap:
         raise SimError(f"leverage must be between 1x and {cap:g}x")
     st = st.model_copy(deep=True)
+    st.now_ms = int(bars.close_time[st.bar])
     last = float(bars.close[st.bar])
     if st.position is not None and st.position.qty * last / lev > equity(st, last) + EPS:
         raise SimError("not enough margin for that leverage with the open position")
+    emit(st, "leverage_changed", {"leverage": lev, "previous": st.leverage})
     st.leverage = lev
     return st
 
@@ -459,8 +646,27 @@ def _fill_price(o: PendingOrder, op: float, hi: float, lo: float) -> float | Non
     return None
 
 
-def _pending(st: SimState, bars: Bars, ctx: MarketContext, i: int) -> None:
-    """Fill resting orders touched in bar i, nearest to the open first (hook of _advance)."""
+def _funding(st: SimState, bars: Bars, i: int, funding: Funding) -> None:
+    """Settle funding on the position open at a funding time (D-032)."""
+    rate = funding.get(int(bars.open_time[i]))
+    pos = st.position
+    if rate is None or pos is None:
+        return
+    px = float(bars.open[i])
+    pay = -_sign(pos.side) * pos.qty * px * rate  # long pays when the rate is positive
+    st.balance += pay
+    pos.funding += pay
+    book(st, "funding", pay, pos.entry_decision_id)
+    emit(
+        st,
+        "funding_settled",
+        {"rate": rate, "price": px, "qty": pos.qty, "side": pos.side, "amount": pay},
+    )
+
+
+def _pending(st: SimState, bars: Bars, ctx: MarketContext, i: int, funding: Funding) -> None:
+    """Funding, then resting orders touched in bar i, nearest to the open first (hook)."""
+    _funding(st, bars, i, funding)
     op, hi, lo = float(bars.open[i]), float(bars.high[i]), float(bars.low[i])
     for o in sorted(st.orders, key=lambda x: abs(x.price - op)):
         if o not in st.orders or o.created_bar >= i:
@@ -469,21 +675,28 @@ def _pending(st: SimState, bars: Bars, ctx: MarketContext, i: int) -> None:
         if px is None:
             continue
         st.orders.remove(o)
+        rec = _log(st, o.id)
         pos = st.position
         qty = o.qty
         if o.reduce_only:
             if pos is None or (pos.side == "long") == (o.side == "buy"):
-                continue  # nothing left to reduce
+                if rec is not None:
+                    _record(st, rec, "CANCELLED", "nothing left to reduce")
+                continue
             qty = min(qty, pos.qty)
         elif not _margin_ok(st, o.side, qty, px):
-            continue  # cancelled at fill time: not enough margin
+            if rec is not None:
+                _record(st, rec, "CANCELLED", "insufficient margin when triggered")
+            continue
+        fill = px if o.type == "limit" else _slipped(st, o.side, px)
         _fill(
             st,
             bars,
             ctx,
             side=o.side,
             qty=qty,
-            price=px,
+            price=fill,
+            reference=px,
             fee_rate=rules.SIM_MAKER_FEE if o.type == "limit" else rules.SIM_TAKER_FEE,
             at_bar=i,
             reduce_only=o.reduce_only,
@@ -491,16 +704,41 @@ def _pending(st: SimState, bars: Bars, ctx: MarketContext, i: int) -> None:
             target=o.target_price,
             intent=Intent(reason_tag=o.reason_tag, confidence_1to5=o.confidence_1to5),
             now_ms=None,
+            order_id=o.id,
         )
+        if rec is not None:
+            _record(st, rec, "FILLED")
+
+
+def _drop_reduce_only(st: SimState, reason: str) -> None:
+    for o in [o for o in st.orders if o.reduce_only]:
+        rec = _log(st, o.id)
+        if rec is not None and rec.status == "ACCEPTED":
+            _record(st, rec, "CANCELLED", reason)
+    st.orders = [o for o in st.orders if not o.reduce_only]
+
+
+def _expire_all(st: SimState, reason: str) -> None:
+    for o in st.orders:
+        rec = _log(st, o.id)
+        if rec is not None and rec.status == "ACCEPTED":
+            _record(st, rec, "EXPIRED", reason)
+    st.orders = []
 
 
 def advance(
-    st: SimState, bars: Bars, ctx: MarketContext, rs: RuleSet | None, n: int = 1
+    st: SimState,
+    bars: Bars,
+    ctx: MarketContext,
+    rs: RuleSet | None,
+    n: int = 1,
+    funding: Funding | None = None,
 ) -> SimState:
-    """Reveal up to n more candles: position exits first, then resting orders (D-030)."""
+    """Reveal up to n more candles: position exits first, then funding and resting orders."""
     if st.mode != "free":
         raise SimError("guided sessions advance by deciding")
     st = st.model_copy(deep=True)
+    rates = funding or {}
     for _ in range(n):
         if st.status != "active":
             break
@@ -516,14 +754,15 @@ def advance(
             st.bar + 1,
             free=True,
             maint_rate=maint_rate(st),
-            hook=lambda s, i: _pending(s, bars, ctx, i),
+            hook=lambda s, i: _pending(s, bars, ctx, i, rates),
             exit_fee=rules.SIM_TAKER_FEE,
             chunk_ms=900_000 if st.spec.ctx_scale > 1 else None,  # D-031: marks per 15 min
+            exit_slip=st.slippage,
         )
         if had and st.position is None:  # closed by SL / TP / liquidation / breach (S17)
-            st.orders = [o for o in st.orders if not o.reduce_only]
+            _drop_reduce_only(st, "position closed")
         if st.status != "active":
-            st.orders = []
+            _expire_all(st, "session stopped by a rule breach")
         elif st.bar >= st.spec.last_trade_bar:
             _end(st, bars)
     if st.status == "active":
@@ -533,10 +772,11 @@ def advance(
 
 def _end(st: SimState, bars: Bars) -> None:
     end = st.bar
+    st.now_ms = int(bars.close_time[end])
     if st.position is not None:
         _close_qty(st, st.position.qty, float(bars.close[end]), rules.SIM_TAKER_FEE)
         _finish_trade(st, bars, end, "forced_end", int(bars.close_time[end]), None, forced=True)
-    st.orders = []
+    _expire_all(st, "replay window ended")
     st.status = "finished"
 
 
