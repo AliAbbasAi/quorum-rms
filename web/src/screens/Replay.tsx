@@ -1,20 +1,38 @@
 /**
- * Free-play replay (D-029, parity D-030 / docs/SIM_SPEC.md): the chart keeps running; trade like
- * on a futures platform in one-way mode. Market / Limit / Stop orders, Buy-Long and Sell-Short
- * (selling a long reduces, closes or flips it), TP/SL as prices or by dragging their lines,
- * open orders with cancel and edit, leverage. The server reveals one candle per request, so the
- * browser never holds a candle ahead of the one on screen. Prototype polish until PD (D-027).
+ * Backtesting replay (D-029, parity D-030 / SIM_SPEC.md, backtesting D-031 / SIM_SPEC_V2.md).
+ * Study up to two years of history on 1m-1D, then replay one minute at a time from the chosen
+ * start: Play / Next candle / speed / jump to the next day or session. Trade like on a futures
+ * platform in one-way mode (Market / Limit / Stop, Buy-Long and Sell-Short, TP/SL by price or by
+ * dragging, open orders, leverage). Drawings, EMAs and volume on the chart. The server never sends
+ * a candle after the replay minute. Prototype polish until phase PD (D-027).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type OrderIn, type SimView } from "../api/client";
+import { api, type Candle, type OrderIn, type SimView } from "../api/client";
 import { Button } from "../components/Button";
-import { Panel, Row, TerminalLayout, mergeView, price } from "../components/TerminalParts";
+import { CandleChart, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
+import { loadDrawings, saveDrawings, type Drawing, type Tool } from "../components/drawings";
 import { money } from "../lib/format";
+import { TF_SECONDS } from "../lib/indicators";
 
-const SPEEDS = [1, 2, 5, 10];
+const TFS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
+const SPEEDS = [1, 2, 5, 10, 30, 60];
+const MAX_STEP = 60; // minutes revealed per playback request (rules.BT_MAX_STEP)
 const LEVERAGES = [1, 2, 3, 5, 10, 20];
 const PCTS = [25, 50, 75, 100];
+const EMA_CHOICES = [20, 50, 200];
+const JUMPS: ["day" | "asia" | "london" | "new_york", string][] = [
+  ["day", "Next day"],
+  ["asia", "Asia open"],
+  ["london", "London open"],
+  ["new_york", "New York open"],
+];
+const TOOLS: [Tool, string][] = [
+  ["none", "Cursor"],
+  ["hline", "Horizontal line"],
+  ["trend", "Trend line"],
+  ["rect", "Rectangle"],
+];
 type OrderType = OrderIn["type"];
 const TYPES: [OrderType, string][] = [
   ["market", "Market"],
@@ -25,6 +43,24 @@ const TYPES: [OrderType, string][] = [
 function num(s: string): number | null {
   const v = Number(s.replace(/,/g, "").trim());
   return s.trim() === "" || !Number.isFinite(v) || v <= 0 ? null : v;
+}
+
+/** Upsert the newest candles of the viewed timeframe; null when a gap needs a full reload. */
+export function mergeTail(prev: Candle[], tail: Candle[], tfSec: number): Candle[] | null {
+  if (tail.length === 0) return prev;
+  const first = tail[0] as Candle;
+  const idx = prev.findIndex((c) => c.time === first.time);
+  if (idx >= 0) return [...prev.slice(0, idx), ...tail];
+  const last = prev[prev.length - 1];
+  if (!last || first.time - last.time === tfSec) return [...prev, ...tail];
+  return null;
+}
+
+function clock(sec: number, hidden: boolean): string {
+  const d = new Date(sec * 1000);
+  const time = d.toISOString().slice(11, 16);
+  const wd = d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  return hidden ? `${wd} ${time} UTC (date hidden)` : `${d.toISOString().slice(0, 10)} ${wd} ${time} UTC`;
 }
 
 function Field({ label, value, onChange, unit }: { label: string; value: string; onChange: (v: string) => void; unit?: string }) {
@@ -45,16 +81,53 @@ function Field({ label, value, onChange, unit }: { label: string; value: string;
   );
 }
 
+function Seg<T extends string | number>({
+  label,
+  items,
+  value,
+  onPick,
+  fmt = String,
+}: {
+  label: string;
+  items: readonly T[];
+  value: T | null;
+  onPick: (v: T) => void;
+  fmt?: (v: T) => string;
+}) {
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
+      {items.map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          aria-pressed={value === v}
+          onClick={() => onPick(v)}
+          className={`num min-h-8 rounded-md border px-2 text-xs ${value === v ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
+        >
+          {fmt(v)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function ReplayTerminal({ initial }: { initial: SimView }) {
   const id = initial.run_id;
   const [view, setView] = useState<SimView>(initial);
+  const [tf, setTf] = useState<string>(initial.tf);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(5);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
+  const [emas, setEmas] = useState<number[]>([20, 50]);
+  const [volume, setVolume] = useState(true);
+  const [tool, setTool] = useState<Tool>("none");
+  const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(id));
   const viewRef = useRef(view);
+  const tfRef = useRef(tf);
   const inflight = useRef(false);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const older = useRef<{ loading: boolean; done: boolean }>({ loading: false, done: false });
 
   // order ticket
   const [type, setType] = useState<OrderType>("market");
@@ -63,69 +136,132 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
   const [reduceOnly, setReduceOnly] = useState(false);
-  // open position edits
   const [editSl, setEditSl] = useState("");
   const [editTp, setEditTp] = useState("");
 
-  const apply = useCallback((next: SimView) => {
+  const q = (tail: number) => `tf=${tfRef.current}&tail=${tail}`;
+
+  /** Show a response; false when its candles do not join the ones on screen (reload needed). */
+  const apply = useCallback((next: SimView, full = false): boolean => {
     const prev = viewRef.current;
-    const merged = mergeView(prev, next);
+    let candles = next.candles;
+    if (!full) {
+      const merged = mergeTail(prev.candles, next.candles, TF_SECONDS[next.tf] ?? 60);
+      if (merged === null) return false; // a jump skipped more candles than the tail holds
+      candles = merged;
+    }
+    const merged = { ...next, candles };
     viewRef.current = merged;
     setView(merged);
     const p = merged.position;
-    const changed = p?.stop !== prev.position?.stop || p?.target !== prev.position?.target || p?.side !== prev.position?.side;
-    if (changed) {
+    if (p?.stop !== prev.position?.stop || p?.target !== prev.position?.target || p?.side !== prev.position?.side) {
       setEditSl(p?.stop != null ? String(p.stop) : "");
       setEditTp(p?.target != null ? String(p.target) : "");
     }
     if (merged.status !== "active") setPlaying(false);
+    return true;
   }, []);
 
   /** Requests run one at a time, in order (ticks and actions share one queue). */
   const send = useCallback(
-    (call: (from: number) => Promise<SimView>, user = false, after?: () => void) => {
+    (call: (q: string) => Promise<SimView>, user = false, after?: () => void, full = false) => {
       inflight.current = true;
       if (user) setBusy(true);
       queue.current = queue.current
         .then(async () => {
-          apply(await call(viewRef.current.candles.length));
+          if (!apply(await call(q(full ? 500 : 3)), full)) apply(await api.simView(id, q(500)), true);
           if (user) setError(null);
           after?.();
         })
         .catch((e: Error) => {
           setError(e);
           if (!user) setPlaying(false);
-          // an invalid drag snaps back: redraw from the last good state
-          setView({ ...viewRef.current });
+          setView({ ...viewRef.current }); // an invalid drag snaps back
         })
         .finally(() => {
           inflight.current = false;
           if (user) setBusy(false);
         });
     },
-    [apply],
+    [apply, id],
   );
 
-  const step = useCallback(() => send((from) => api.simAdvance(id, 1, from)), [id, send]);
+  const tfMin = (TF_SECONDS[tf] ?? 60) / 60;
+
+  const step = useCallback(
+    (minutes: number) => send((qs) => api.simAdvance(id, Math.max(1, Math.round(minutes)), qs)),
+    [id, send],
+  );
+
+  const nextCandle = () => {
+    const into = Math.floor(viewRef.current.replay_time / 60) % tfMin;
+    step(tfMin - into);
+  };
 
   useEffect(() => {
     if (!playing) return;
-    const t = window.setInterval(() => {
-      if (!inflight.current && viewRef.current.status === "active") step();
-    }, 1000 / speed);
-    return () => window.clearInterval(t);
-  }, [playing, speed, step]);
+    const perSec = Math.min(10, speed);
+    const minutes = Math.min(MAX_STEP, Math.max(1, Math.round((tfMin * speed) / perSec)));
+    const timer = window.setInterval(() => {
+      if (!inflight.current && viewRef.current.status === "active") step(minutes);
+    }, 1000 / perSec);
+    return () => window.clearInterval(timer);
+  }, [playing, speed, step, tfMin]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (e.code !== "Space" || tag === "INPUT" || tag === "BUTTON" || tag === "SELECT") return;
-      e.preventDefault();
-      if (viewRef.current.status === "active") setPlaying((p) => !p);
+      if (tag === "INPUT" || tag === "BUTTON" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (viewRef.current.status === "active") setPlaying((p) => !p);
+      } else if (e.code === "Escape") {
+        setTool("none");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const switchTf = (next: string) => {
+    tfRef.current = next;
+    setTf(next);
+    older.current = { loading: false, done: false };
+    send((qs) => api.simView(id, qs), false, undefined, true); // same replay time, new candles
+  };
+
+  const loadOlder = useCallback(() => {
+    const o = older.current;
+    const first = viewRef.current.candles[0];
+    if (o.loading || o.done || !first) return;
+    o.loading = true;
+    const frame = tfRef.current;
+    api
+      .simCandles(id, frame, first.time, 500)
+      .then((page) => {
+        if (frame !== tfRef.current) return;
+        if (page.length === 0) o.done = true;
+        else {
+          const cur = viewRef.current;
+          const merged = { ...cur, candles: [...page.filter((c) => c.time < (cur.candles[0]?.time ?? Infinity)), ...cur.candles] };
+          viewRef.current = merged;
+          setView(merged);
+        }
+      })
+      .catch(setError)
+      .finally(() => {
+        o.loading = false;
+      });
+  }, [id]);
+
+  const addDrawing = (d: Drawing) => {
+    setDrawings((all) => {
+      const next = [...all, d];
+      saveDrawings(id, next);
+      return next;
+    });
+    setTool("none");
+  };
 
   const done = view.status !== "active";
   const pos = view.position;
@@ -135,19 +271,11 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
 
   const submit = (side: "buy" | "sell") =>
     send(
-      (from) =>
+      (qs) =>
         api.simOrder(
           id,
-          {
-            side,
-            type,
-            notional: sizeNum,
-            price: needsPrice ? num(px) : null,
-            reduce_only: reduceOnly,
-            stop_price: num(sl),
-            target_price: num(tp),
-          },
-          from,
+          { side, type, notional: sizeNum, price: needsPrice ? num(px) : null, reduce_only: reduceOnly, stop_price: num(sl), target_price: num(tp) },
+          qs,
         ),
       true,
       () => {
@@ -159,50 +287,102 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const onDrag = (key: string, p: number) => {
     const cur = viewRef.current.position;
     if (key === "sl" || key === "tp") {
-      send((from) => api.simTpsl(id, { stop_price: key === "sl" ? p : (cur?.stop ?? null), target_price: key === "tp" ? p : (cur?.target ?? null) }, from), true);
+      send((qs) => api.simTpsl(id, { stop_price: key === "sl" ? p : (cur?.stop ?? null), target_price: key === "tp" ? p : (cur?.target ?? null) }, qs), true);
     } else if (key.startsWith("order:")) {
-      send((from) => api.simModify(id, key.slice(6), { price: p, qty: null }, from), true);
+      send((qs) => api.simModify(id, key.slice(6), { price: p, qty: null }, qs), true);
     }
   };
 
   const controls = (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
-      <Button onClick={() => setPlaying((p) => !p)} disabled={done} sound={null} aria-keyshortcuts="Space">
-        {playing ? "Pause" : "Play"}
-      </Button>
-      <Button variant="secondary" onClick={step} disabled={done || playing} sound={null}>
-        Next candle
-      </Button>
-      <div className="flex gap-1" role="group" aria-label="Replay speed">
-        {SPEEDS.map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={speed === s}
-            onClick={() => setSpeed(s)}
-            className={`num min-h-9 rounded-md border px-2.5 text-sm ${speed === s ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
-          >
-            {s}×
-          </button>
-        ))}
+    <div className="grid gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button onClick={() => setPlaying((p) => !p)} disabled={done} sound={null} aria-keyshortcuts="Space">
+          {playing ? "Pause" : "Play"}
+        </Button>
+        <Button variant="secondary" onClick={nextCandle} disabled={done || playing} sound={null}>
+          Next candle
+        </Button>
+        <Seg label="Replay speed" items={SPEEDS} value={speed} onPick={setSpeed} fmt={(s) => `${s}×`} />
+        <span className="num ml-auto text-xs text-ink" aria-live="off">
+          {clock(view.replay_time, view.dates_hidden)}
+        </span>
       </div>
-      <span className="num ml-auto text-xs text-ink-dim" aria-live="off">
-        Candle {view.candles_shown} of {view.window_candles} · {speed} per second
-      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <Seg label="Timeframe" items={TFS} value={tf as (typeof TFS)[number]} onPick={switchTf} fmt={(v) => v.toUpperCase()} />
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Jump forward">
+          {JUMPS.map(([to, label]) => (
+            <button
+              key={to}
+              type="button"
+              disabled={done || playing || busy}
+              onClick={() => send((qs) => api.simJump(id, to, qs), true)}
+              className="min-h-8 rounded-md border border-line px-2 text-xs text-ink-dim hover:text-ink disabled:opacity-50"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="num ml-auto text-xs text-ink-dim">
+          {Math.floor(view.candles_shown / 60)} h of {Math.floor(view.window_candles / 60)} h replayed
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
+        <Seg label="Drawing tool" items={TOOLS.map(([k]) => k)} value={tool} onPick={setTool} fmt={(k) => TOOLS.find(([x]) => x === k)?.[1] ?? k} />
+        <button
+          type="button"
+          onClick={() => {
+            setDrawings([]);
+            saveDrawings(id, []);
+          }}
+          className="min-h-8 rounded-md border border-line px-2 text-xs text-ink-dim hover:text-ink"
+        >
+          Clear drawings
+        </button>
+        <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+        <Seg
+          label="EMA"
+          items={EMA_CHOICES}
+          value={null}
+          onPick={(n) => setEmas((e) => (e.includes(n) ? e.filter((x) => x !== n) : [...e, n].sort((a, b) => a - b)))}
+          fmt={(n) => `${emas.includes(n) ? "✓ " : ""}EMA ${n}`}
+        />
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={volume} onChange={(e) => setVolume(e.target.checked)} />
+          Volume
+        </label>
+        {tool !== "none" && <span className="text-amber">{tool === "hline" ? "Click a price" : "Click two points"} · Esc to cancel</span>}
+      </div>
     </div>
+  );
+
+  const chart = (
+    <Suspense fallback={<div className="h-[460px]" />}>
+      <CandleChart
+        view={view}
+        tf={tf}
+        emas={emas}
+        volume={volume}
+        drawings={drawings}
+        tool={tool}
+        onDraw={addDrawing}
+        onReachLeft={loadOlder}
+        onDrag={done ? undefined : onDrag}
+      />
+    </Suspense>
   );
 
   const maxNotional = view.available * view.leverage;
   const ticket = done ? null : (
     <Panel title="Order">
       <div className="flex gap-1" role="group" aria-label="Order type">
-        {TYPES.map(([t, label]) => (
+        {TYPES.map(([tp_, label]) => (
           <button
-            key={t}
+            key={tp_}
             type="button"
-            aria-pressed={type === t}
-            onClick={() => setType(t)}
-            className={`min-h-9 flex-1 rounded-md border text-sm ${type === t ? "border-cyan bg-surface-2 text-ink" : "border-line text-ink-dim hover:text-ink"}`}
+            aria-pressed={type === tp_}
+            onClick={() => setType(tp_)}
+            className={`min-h-9 flex-1 rounded-md border text-sm ${type === tp_ ? "border-cyan bg-surface-2 text-ink" : "border-line text-ink-dim hover:text-ink"}`}
           >
             {label}
           </button>
@@ -210,20 +390,13 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
       </div>
       <fieldset className="mt-3">
         <legend className="mb-1.5 text-xs text-ink-dim">Leverage (cross, max {view.max_leverage}×)</legend>
-        <div className="flex flex-wrap gap-1">
-          {LEVERAGES.filter((l) => l <= view.max_leverage).map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={view.leverage === l}
-              disabled={busy}
-              onClick={() => send((from) => api.simLeverage(id, l, from), true)}
-              className={`num min-h-8 rounded-md border px-2 text-xs ${view.leverage === l ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
-            >
-              {l}×
-            </button>
-          ))}
-        </div>
+        <Seg
+          label="Leverage"
+          items={LEVERAGES.filter((l) => l <= view.max_leverage)}
+          value={view.leverage}
+          onPick={(l) => send((qs) => api.simLeverage(id, l, qs), true)}
+          fmt={(l) => `${l}×`}
+        />
       </fieldset>
       {needsPrice && (
         <div className="mt-3">
@@ -244,7 +417,11 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
             </button>
           ))}
         </div>
-        {sizeNum && last && <p className="num mt-1 text-xs text-ink-dim">≈ {(sizeNum / (num(px) ?? last.close)).toFixed(4)} {view.symbol.replace("USDT", "")} · margin {money(sizeNum / view.leverage)}</p>}
+        {sizeNum && last && (
+          <p className="num mt-1 text-xs text-ink-dim">
+            ≈ {(sizeNum / (num(px) ?? last.close)).toFixed(4)} {view.symbol.replace("USDT", "")} · margin {money(sizeNum / view.leverage)}
+          </p>
+        )}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <Field label="Take profit" value={tp} onChange={setTp} />
@@ -290,7 +467,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
                 <div className="mt-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
                   <Field label="Take profit" value={editTp} onChange={setEditTp} />
                   <Field label="Stop loss" value={editSl} onChange={setEditSl} />
-                  <Button variant="secondary" disabled={busy} sound="tick" onClick={() => send((from) => api.simTpsl(id, { stop_price: num(editSl), target_price: num(editTp) }, from), true)}>
+                  <Button variant="secondary" disabled={busy} sound="tick" onClick={() => send((qs) => api.simTpsl(id, { stop_price: num(editSl), target_price: num(editTp) }, qs), true)}>
                     Update
                   </Button>
                 </div>
@@ -302,7 +479,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
                       key={p}
                       type="button"
                       disabled={busy}
-                      onClick={() => send((from) => api.simClose(id, p, from), true)}
+                      onClick={() => send((qs) => api.simClose(id, p, qs), true)}
                       className="num min-h-9 rounded-md border border-line px-2.5 text-sm text-ink-dim hover:text-ink disabled:opacity-50"
                     >
                       {p === 100 ? "All" : `${p}%`}
@@ -324,16 +501,15 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
             {orders.map((o) => (
               <li key={o.id} className="flex items-center justify-between gap-2">
                 <span>
-                  <span className={o.side === "buy" ? "text-green" : "text-red"}>{o.side === "buy" ? "Buy" : "Sell"}</span>{" "}
-                  {o.type === "limit" ? "limit" : "stop"} <span className="num">{price(o.price)}</span>{" "}
-                  <span className="num text-ink-dim">× {o.qty.toFixed(4)}</span>
+                  <span className={o.side === "buy" ? "text-green" : "text-red"}>{o.side === "buy" ? "Buy" : "Sell"}</span> {o.type === "limit" ? "limit" : "stop"}{" "}
+                  <span className="num">{price(o.price)}</span> <span className="num text-ink-dim">× {o.qty.toFixed(4)}</span>
                   {o.reduce_only && <span className="text-xs text-ink-dim"> · reduce-only</span>}
                 </span>
                 {!done && (
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => send((from) => api.simCancel(id, o.id, from), true)}
+                    onClick={() => send((qs) => api.simCancel(id, o.id, qs), true)}
                     className="min-h-8 rounded-md border border-line px-2 text-xs text-ink-dim hover:text-ink"
                     aria-label={`Cancel ${o.side} ${o.type === "limit" ? "limit" : "stop"} at ${price(o.price)}`}
                   >
@@ -356,13 +532,12 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
       error={error}
       onEnd={() => {
         setPlaying(false);
-        send((from) => api.simEnd(id, from), true);
+        send((qs) => api.simEnd(id, qs), true);
       }}
-      onDrag={done ? undefined : onDrag}
+      chart={chart}
       controls={controls}
       side={ticket}
       position={position}
     />
   );
 }
-

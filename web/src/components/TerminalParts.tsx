@@ -8,7 +8,7 @@ import { Link } from "../lib/router";
 import { Button } from "./Button";
 import { ErrorNote } from "./Shell";
 
-const CandleChart = lazy(() => import("./CandleChart").then((m) => ({ default: m.CandleChart })));
+export const CandleChart = lazy(() => import("./CandleChart").then((m) => ({ default: m.CandleChart })));
 
 export function Panel({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
   return (
@@ -77,6 +77,7 @@ export function TerminalLayout({
   error,
   onEnd,
   onDrag,
+  chart,
   controls,
   side,
   position,
@@ -86,6 +87,7 @@ export function TerminalLayout({
   error: Error | null;
   onEnd: () => void;
   onDrag?: DragHandler;
+  chart?: ReactNode; // replaces the default chart (replay mode brings its own)
   controls?: ReactNode;
   side: ReactNode;
   position: ReactNode;
@@ -100,12 +102,12 @@ export function TerminalLayout({
     <div className="grid gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="text-xl font-medium">
-          {view.symbol} <span className="text-ink-dim">perpetual · {view.interval}</span>
+          {view.symbol} <span className="text-ink-dim">perpetual · {view.mode === "free" ? view.tf.toUpperCase() : view.interval}</span>
           {last && <span className="num ml-3 text-ink">{last.close.toLocaleString()}</span>}
         </h1>
         <div className="flex items-center gap-3 text-xs text-ink-dim">
           {view.data_origin === "synthetic" && <span className="rounded border border-amber px-2 py-0.5 text-amber">Scripted session</span>}
-          <span>Dates shifted to hide the period</span>
+          <span>{view.dates_hidden ? "Dates shifted to hide the period" : "Real dates shown"}</span>
           {!done && (
             <Button variant="secondary" onClick={onEnd} disabled={busy} sound="tick">
               End session
@@ -135,7 +137,7 @@ export function TerminalLayout({
           {controls}
           <div className="rounded-lg border border-line bg-surface-1 p-2">
             <Suspense fallback={<div className="h-[420px]" />}>
-              <CandleChart view={view} onDrag={onDrag} />
+              {chart ?? <CandleChart view={view} onDrag={onDrag} />}
             </Suspense>
           </div>
         </div>

@@ -22,3 +22,16 @@ describe("mergeView", () => {
     expect(mergeView(view(0, [1, 2]), view(0, [9])).candles.map((c) => c.time)).toEqual([9]);
   });
 });
+
+describe("mergeTail (backtest candles)", () => {
+  const c = (time: number, close = 1) => ({ time, open: 1, high: 1, low: 1, close, volume: 0 });
+  it("replaces the forming candle and appends new ones", async () => {
+    const { mergeTail } = await import("../screens/Replay");
+    const merged = mergeTail([c(0), c(60), c(120, 1)], [c(120, 2), c(180)], 60);
+    expect(merged?.map((k) => [k.time, k.close])).toEqual([[0, 1], [60, 1], [120, 2], [180, 1]]);
+  });
+  it("asks for a reload when a jump left a gap", async () => {
+    const { mergeTail } = await import("../screens/Replay");
+    expect(mergeTail([c(0), c(60)], [c(600)], 60)).toBeNull();
+  });
+});

@@ -67,6 +67,14 @@ TP/SL (attached ones from the next candle), draggable SL / TP / order lines with
 maker 0.02% / taker 0.05% (unverified, conservative), tier-1 maintenance margin, liquidation price shown.
 Acceptance cases S01-S20 pass; one bug found and fixed while testing (margin for resting orders was valued at
 the order price instead of the current price). Backend 266 passed, web 33, e2e 6 with zero axe violations.
+Addendum 3 (2026-11-26, D-031): backtesting mode per `docs/SIM_SPEC_V2.md`. Replay on a 1-minute clock from a chosen
+date (or random) with two years of chart history (checked live: 730 daily candles back to 2022-09-03 for a 2024-09-02
+start), timeframes 1m-1D with the forming candle, speeds 1x-60x, jump to next day / Asia / London / New York open
+with every skipped minute checked, dates shown or hidden, EMA 20/50/200, volume, horizontal line / trend line /
+rectangle. Hidden context on 15m mapped per minute; equity marks stored per 15 minutes and shown to reproduce the
+per-minute breach exactly. Real fixture: 7,200 Binance 1m candles. Bugs found by hand and fixed: chart jumped
+after a timeframe switch; one click counted twice collapsed a trend line. Backend 276 passed, web 36, e2e 6 with
+zero axe violations. Not built: click-on-chart start picker.
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

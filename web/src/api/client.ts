@@ -17,6 +17,7 @@ export type PropIn = S["PropIn"];
 export type RowError = S["RowError"];
 export type EquityOut = S["EquityOut"];
 export type SimView = S["SimView"];
+export type Candle = S["Candle"];
 export type SimStartIn = S["SimStartIn"];
 export type DecisionIn = S["DecisionIn"];
 export type OrderIn = S["OrderIn"];
@@ -88,37 +89,44 @@ export const api = {
   profiles(): Promise<RuleSet[]> {
     return request("/profiles");
   },
-  simStart(body: Partial<SimStartIn>): Promise<SimView> {
-    return request("/sim", json(body));
+  // Simulator: `q` is the view query, e.g. "tf=1h&tail=3" (replay) or "from_bar=96" (guided)
+  simStart(body: Partial<SimStartIn>, q = ""): Promise<SimView> {
+    return request(`/sim?${q}`, json(body));
   },
-  simView(id: string): Promise<SimView> {
-    return request(`/sim/${id}`);
+  simView(id: string, q = ""): Promise<SimView> {
+    return request(`/sim/${id}?${q}`);
   },
-  simDecide(id: string, body: Partial<DecisionIn> & Pick<DecisionIn, "action">): Promise<SimView> {
-    return request(`/sim/${id}/decide`, json(body));
+  simCandles(id: string, tf: string, before: number, limit = 500): Promise<Candle[]> {
+    return request(`/sim/${id}/candles?tf=${tf}&before=${before}&limit=${limit}`);
   },
-  simEnd(id: string, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/end?from_bar=${from}`, { method: "POST" });
+  simDecide(id: string, body: Partial<DecisionIn> & Pick<DecisionIn, "action">, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/decide?${q}`, json(body));
   },
-  simAdvance(id: string, bars = 1, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/advance?from_bar=${from}`, json({ bars }));
+  simEnd(id: string, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/end?${q}`, { method: "POST" });
   },
-  simOrder(id: string, body: Partial<OrderIn> & Pick<OrderIn, "side">, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/order?from_bar=${from}`, json(body));
+  simAdvance(id: string, bars = 1, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/advance?${q}`, json({ bars }));
   },
-  simTpsl(id: string, body: TpSlIn, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/tpsl?from_bar=${from}`, json(body));
+  simJump(id: string, to: "day" | "asia" | "london" | "new_york", q = ""): Promise<SimView> {
+    return request(`/sim/${id}/jump?${q}`, json({ to }));
   },
-  simClose(id: string, pct: 25 | 50 | 75 | 100, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/close?from_bar=${from}`, json({ pct }));
+  simOrder(id: string, body: Partial<OrderIn> & Pick<OrderIn, "side">, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/order?${q}`, json(body));
   },
-  simCancel(id: string, orderId: string, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/orders/${orderId}?from_bar=${from}`, { method: "DELETE" });
+  simTpsl(id: string, body: TpSlIn, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/tpsl?${q}`, json(body));
   },
-  simModify(id: string, orderId: string, body: ModifyIn, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/orders/${orderId}?from_bar=${from}`, { ...json(body), method: "PATCH" });
+  simClose(id: string, pct: 25 | 50 | 75 | 100, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/close?${q}`, json({ pct }));
   },
-  simLeverage(id: string, leverage: number, from = 0): Promise<SimView> {
-    return request(`/sim/${id}/leverage?from_bar=${from}`, json({ leverage }));
+  simCancel(id: string, orderId: string, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/orders/${orderId}?${q}`, { method: "DELETE" });
+  },
+  simModify(id: string, orderId: string, body: ModifyIn, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/orders/${orderId}?${q}`, { ...json(body), method: "PATCH" });
+  },
+  simLeverage(id: string, leverage: number, q = ""): Promise<SimView> {
+    return request(`/sim/${id}/leverage?${q}`, json({ leverage }));
   },
 };

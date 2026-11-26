@@ -149,14 +149,19 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByText("Time taken to decide")).toBeAttached();
 });
 
-test("replay simulator: buy, sell to flip short, limit order, cancel, close, report", async ({ page }) => {
+test("backtest: history, timeframes, buy, flip short, limit order, cancel, close, report", async ({ page }) => {
   await page.goto("/sim");
-  await page.getByRole("button", { name: "Start session" }).click(); // Replay is the default mode
-  await expect(page.getByText(/Candle 0 of \d+/)).toBeVisible();
-  await noAxeViolations(page, "replay terminal");
+  await page.getByRole("button", { name: "Start session" }).click(); // Backtest is the default mode
+  await expect(page.getByText(/0 h of \d+ h replayed/)).toBeVisible();
+  await expect(page.getByText("2024-03-14 Thu 00:00 UTC")).toBeVisible(); // real dates shown
+  await noAxeViolations(page, "backtest terminal");
 
-  await page.getByRole("button", { name: "Next candle" }).click();
-  await expect(page.getByText(/Candle 1 of \d+/)).toBeVisible();
+  await page.getByRole("button", { name: "Next candle" }).click(); // one 15m candle
+  await expect(page.getByText("2024-03-14 Thu 00:15 UTC")).toBeVisible();
+  await page.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: "1H" }).click();
+  await expect(page.getByText(/perpetual · 1H/)).toBeVisible();
+  await page.getByRole("button", { name: "Next candle" }).click(); // to the next full hour
+  await expect(page.getByText("2024-03-14 Thu 01:00 UTC")).toBeVisible();
 
   const order = page.getByRole("region", { name: "Order" });
   const position = page.getByRole("region", { name: "Position" });
@@ -185,7 +190,7 @@ test("replay simulator: buy, sell to flip short, limit order, cancel, close, rep
   await expect(page.getByRole("region", { name: /Open orders · 0/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Play" }).click();
-  await expect(page.getByText(/Candle ([3-9]|\d\d+) of \d+/)).toBeVisible();
+  await expect(page.getByText(/([2-9]|\d\d+) h of \d+ h replayed/)).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
 
   await position.getByRole("button", { name: "All" }).click();

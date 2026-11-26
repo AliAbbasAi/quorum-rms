@@ -90,7 +90,8 @@ class SimStartIn(BaseModel):
 class AdvanceIn(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
-    bars: int = Field(default=1, ge=1, le=rules.BT_MAX_STEP)
+    # playback sends up to BT_MAX_STEP minutes per tick; "next candle" on 4h / 1D needs a day
+    bars: int = Field(default=1, ge=1, le=1440)
 
 
 class JumpIn(BaseModel):

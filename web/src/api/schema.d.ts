@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/{run_id}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Candles
+         * @description Older candles for scrolling back (B05); never anything after the replay minute.
+         */
+        get: operations["candles_api_sim__run_id__candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/{run_id}/decide": {
         parameters: {
             query?: never;
@@ -66,6 +86,26 @@ export interface paths {
         put?: never;
         /** Step */
         post: operations["step_api_sim__run_id__advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/jump": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Jump
+         * @description Move to the next day or session open; every minute in between is checked (B07).
+         */
+        post: operations["jump_api_sim__run_id__jump_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -422,6 +462,8 @@ export interface components {
             low: number;
             /** Close */
             close: number;
+            /** Volume */
+            volume: number;
         };
         /** CloseIn */
         CloseIn: {
@@ -603,6 +645,14 @@ export interface components {
             row_errors: components["schemas"]["RowError"][];
             /** Row Warnings */
             row_warnings: components["schemas"]["RowError"][];
+        };
+        /** JumpIn */
+        JumpIn: {
+            /**
+             * To
+             * @enum {string}
+             */
+            to: "day" | "asia" | "london" | "new_york";
         };
         /** LeverageIn */
         LeverageIn: {
@@ -1179,6 +1229,15 @@ export interface components {
              * @enum {string}
              */
             mode: "free" | "guided";
+            /** Start */
+            start?: string | null;
+            /**
+             * Window Days
+             * @default 30
+             */
+            window_days: number;
+            /** Dates */
+            dates?: ("shown" | "hidden") | null;
         };
         /** SimView */
         SimView: {
@@ -1204,6 +1263,12 @@ export interface components {
             candles: components["schemas"]["Candle"][];
             /** First Index */
             first_index: number;
+            /** Tf */
+            tf: string;
+            /** Replay Time */
+            replay_time: number;
+            /** Dates Hidden */
+            dates_hidden: boolean;
             /** Candles Shown */
             candles_shown: number;
             /** Window Candles */
@@ -1362,7 +1427,14 @@ export type $defs = Record<string, never>;
 export interface operations {
     start_api_sim_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description guided: return candles from this index */
+                from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1396,8 +1468,12 @@ export interface operations {
     view_api_sim__run_id__get: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1427,11 +1503,51 @@ export interface operations {
             };
         };
     };
+    candles_api_sim__run_id__candles_get: {
+        parameters: {
+            query?: {
+                tf?: string;
+                /** @description shifted epoch seconds */
+                before?: number | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candle"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     act_api_sim__run_id__decide_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1468,8 +1584,12 @@ export interface operations {
     step_api_sim__run_id__advance_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1503,11 +1623,57 @@ export interface operations {
             };
         };
     };
+    jump_api_sim__run_id__jump_post: {
+        parameters: {
+            query?: {
+                /** @description guided: return candles from this index */
+                from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JumpIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     order_api_sim__run_id__order_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1544,8 +1710,12 @@ export interface operations {
     tpsl_api_sim__run_id__tpsl_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1582,8 +1752,12 @@ export interface operations {
     close_api_sim__run_id__close_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1620,8 +1794,12 @@ export interface operations {
     cancel_api_sim__run_id__orders__order_id__delete: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1655,8 +1833,12 @@ export interface operations {
     modify_api_sim__run_id__orders__order_id__patch: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1694,8 +1876,12 @@ export interface operations {
     leverage_api_sim__run_id__leverage_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {
@@ -1732,8 +1918,12 @@ export interface operations {
     end_api_sim__run_id__end_post: {
         parameters: {
             query?: {
-                /** @description return candles from this index on */
+                /** @description guided: return candles from this index */
                 from_bar?: number;
+                /** @description free play: timeframe of the candles returned */
+                tf?: string;
+                /** @description free play: how many candles */
+                tail?: number;
             };
             header?: never;
             path: {

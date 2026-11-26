@@ -66,3 +66,13 @@ describe("guessMapping", () => {
     expect(m.entry_price).toBe("entry_price");
   });
 });
+
+describe("ema (B11: only from candles on screen)", () => {
+  it("seeds with the simple average, then smooths", async () => {
+    const { ema, snap } = await import("./indicators");
+    // n = 3, k = 0.5: seed (1+2+3)/3 = 2; then 4*0.5 + 2*0.5 = 3; 5*0.5 + 3*0.5 = 4
+    expect(ema([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
+    expect(ema([1, 2], 3)).toEqual([null, null]);
+    expect(snap(3_725, "1h")).toBe(3_600);
+  });
+});

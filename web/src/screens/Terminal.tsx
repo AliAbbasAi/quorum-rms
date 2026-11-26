@@ -39,6 +39,9 @@ export function SimStartScreen() {
   const [size, setSize] = useState("10000");
   const [symbol, setSymbol] = useState("");
   const [mode, setMode] = useState<"free" | "guided">("free");
+  const [startAt, setStartAt] = useState(""); // empty = random
+  const [windowDays, setWindowDays] = useState(30);
+  const [dates, setDates] = useState<"shown" | "hidden">("shown");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -51,6 +54,7 @@ export function SimStartScreen() {
         account_size: Number(size) || 10000,
         symbol: symbol ? (symbol as "BTCUSDT" | "ETHUSDT") : null,
         mode,
+        ...(mode === "free" ? { start: startAt ? `${startAt}:00Z` : null, window_days: windowDays, dates } : {}),
       });
       navigate(`/sim/${v.run_id}`);
     } catch (e) {
@@ -63,8 +67,8 @@ export function SimStartScreen() {
     <div className="max-w-xl">
       <h1 className="text-3xl font-medium">Practice on replayed market data</h1>
       <p className="mt-3 text-ink-dim">
-        A random window of real 15-minute futures candles, with the dates hidden. At the end you get the
-        same report as for an uploaded history, plus the patterns only a replay can show.
+        Real Binance futures candles. At the end you get the same report as for an uploaded history, plus
+        the patterns only a replay can show.
       </p>
       <div className="mt-8 grid gap-5">
         <fieldset>
@@ -72,7 +76,7 @@ export function SimStartScreen() {
           <div className="grid gap-2 sm:grid-cols-2">
             {(
               [
-                ["free", "Replay", "The chart keeps running. Buy, sell, set take profit and stop loss whenever you want."],
+                ["free", "Backtest", "History on 1m to 1D, replay from a start you pick, trade like on a futures platform."],
                 ["guided", "Guided", "The chart stops every 4 candles and asks what you want to do."],
               ] as const
             ).map(([value, title, text]) => (
@@ -87,6 +91,48 @@ export function SimStartScreen() {
             ))}
           </div>
         </fieldset>
+        {mode === "free" && (
+          <div className="grid gap-4 rounded-md border border-line p-4">
+            <label className="grid gap-2" htmlFor={`${ids}-start`}>
+              <span className="text-sm text-ink-dim">Replay starts at (UTC, empty = random from 2023 to 2025)</span>
+              <input
+                id={`${ids}-start`}
+                type="datetime-local"
+                value={startAt}
+                min="2021-01-01T00:00"
+                onChange={(e) => setStartAt(e.target.value)}
+                className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
+              />
+            </label>
+            <label className="grid gap-2" htmlFor={`${ids}-window`}>
+              <span className="text-sm text-ink-dim">Replay window</span>
+              <select
+                id={`${ids}-window`}
+                value={windowDays}
+                onChange={(e) => setWindowDays(Number(e.target.value))}
+                className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
+              >
+                {[1, 3, 7, 14, 30, 60, 90].map((d) => (
+                  <option key={d} value={d}>
+                    {d} {d === 1 ? "day" : "days"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <fieldset>
+              <legend className="mb-2 text-sm text-ink-dim">Dates</legend>
+              <div className="flex gap-4 text-sm">
+                {(["shown", "hidden"] as const).map((d) => (
+                  <label key={d} className="flex items-center gap-2">
+                    <input type="radio" name="dates" checked={dates === d} onChange={() => setDates(d)} />
+                    {d === "shown" ? "Show real dates" : "Hide dates (for studies)"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <p className="text-xs text-ink-dim">The chart opens with up to two years of history before the start. Study it, then press Play.</p>
+          </div>
+        )}
         <label className="grid gap-2" htmlFor={`${ids}-profile`}>
           <span className="text-sm text-ink-dim">Play under prop rules (optional)</span>
           <select
