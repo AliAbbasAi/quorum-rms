@@ -93,6 +93,25 @@ class TradesOut(BaseModel):
     trades: list[TradeOut]
 
 
+class EquityPoint(BaseModel):
+    """Closed-trade account path, in close order (D-024 chart series)."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    trade_id: str
+    outcome: str
+    balance: float  # whitelisted chart series: start + cumulative net PnL
+
+
+class EquityOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    session_id: str
+    currency: str
+    start_balance: float | None  # user input; None -> the path starts at 0
+    points: list[EquityPoint]
+
+
 class PropIn(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 

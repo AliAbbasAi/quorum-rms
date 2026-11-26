@@ -1,6 +1,6 @@
 import type { Measured } from "../api/client";
 
-const PROVENANCE: Record<Measured["provenance"], string> = {
+export const PROVENANCE_LABEL: Record<Measured["provenance"], string> = {
   literature: "Literature",
   engineering_rule: "Rule-based",
   synthetic_dev: "Synthetic dev",
@@ -14,12 +14,10 @@ const KIND: Partial<Record<Measured["kind"], string>> = { model_prediction: "Mod
 export function ProvenanceBadge({ m }: { m: Pick<Measured, "provenance" | "kind" | "data_origin"> }) {
   const kind = KIND[m.kind];
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-ink-dim">
-      <span className="rounded-sm border border-line px-1.5 py-0.5">{PROVENANCE[m.provenance]}</span>
-      {kind && <span className="rounded-sm border border-line px-1.5 py-0.5">{kind}</span>}
-      {m.data_origin === "synthetic" && (
-        <span className="rounded-sm border border-amber px-1.5 py-0.5 text-amber">Synthetic data</span>
-      )}
+    <span className="text-xs text-ink-dim">
+      {PROVENANCE_LABEL[m.provenance]}
+      {kind ? ` · ${kind}` : ""}
+      {m.data_origin === "synthetic" && <span className="text-amber"> · Synthetic data</span>}
     </span>
   );
 }

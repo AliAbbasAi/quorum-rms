@@ -31,13 +31,13 @@ export function UploadDropzone({ onFile, busy = false }: Props) {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`flex min-h-56 w-full flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-6 text-center transition-colors ${
+        className={`flex min-h-96 w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-8 text-center transition-colors ${
           over ? "border-cyan bg-surface-2" : "border-line bg-surface-1 hover:border-ink-dim"
         } ${busy ? "opacity-60" : ""}`}
       >
-        <span className="text-lg">{busy ? "Reading your file…" : "Drop your trade history here"}</span>
+        <span className="text-xl text-ink">{busy ? "Reading your file…" : "Drop your trade history here"}</span>
         <span className="text-sm text-ink-dim">
-          or press to choose a file · CSV or Excel (.xlsx) · Binance, Bybit, MT5 or any export
+          or press to choose a file. CSV or Excel, from Binance, Bybit, MT5 or any platform
         </span>
       </button>
       <input

@@ -4,14 +4,15 @@ import { Suspense, lazy } from "react";
 import type { PropResult } from "../api/client";
 import { formatValue, money } from "../lib/format";
 import { Measured } from "./Measured";
+import { TradeStrip } from "./TradeStrip";
 
 // Chart library is large: load it only when a full prop result is shown.
 const PropChart = lazy(() => import("./PropChart").then((m) => ({ default: m.PropChart })));
 
 const VERDICT: Record<PropResult["status"], { text: string; cls: string }> = {
-  passed: { text: "Would have passed", cls: "border-green text-green" },
-  failed: { text: "Would have failed", cls: "border-red text-red" },
-  incomplete: { text: "Not resolved: no pass, no breach", cls: "border-line text-ink" },
+  passed: { text: "Would have passed", cls: "text-green" },
+  failed: { text: "Would have failed", cls: "text-red" },
+  incomplete: { text: "Not resolved: no pass, no breach", cls: "text-ink" },
 };
 
 const RULE_TEXT: Record<string, string> = {
@@ -29,16 +30,16 @@ const RULE_TEXT: Record<string, string> = {
   news_trading: "News trading",
 };
 
-export function PropResultView({ r, compact = false }: { r: PropResult; compact?: boolean }) {
+export function PropResultView({ r, compact = false, order }: { r: PropResult; compact?: boolean; order?: string[] }) {
   const v = VERDICT[r.status];
   const pp = r.pass_probability;
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`rounded-full border px-4 py-1.5 text-sm font-medium ${v.cls}`} role="status">{v.text}</span>
-        <span className="text-sm text-ink-dim">
+      <div>
+        <p className={`text-2xl font-medium ${v.cls}`} role="status">{v.text}</p>
+        <p className="mt-1 text-sm text-ink-dim">
           {r.ruleset_display_name} · <span className="num">{money(r.account_size)}</span> account
-        </span>
+        </p>
       </div>
 
       <ol className="grid gap-3 sm:grid-cols-2" aria-label="Phases">
@@ -78,6 +79,16 @@ export function PropResultView({ r, compact = false }: { r: PropResult; compact?
           {r.attribution && (
             <>
               <p className="mt-3 text-sm">{r.attribution.finding}</p>
+              {order && order.length > 0 && (
+                <div className="mt-4">
+                  <TradeStrip
+                    order={order}
+                    lit={r.attribution.trades.filter((t) => t.flags.length > 0).map((t) => t.trade_id)}
+                    breach={r.breach.trade_id}
+                    label="flagged trades before the breach (red: the breach)"
+                  />
+                </div>
+              )}
               {!compact && (
                 <table className="num mt-3 w-full text-sm">
                   <caption className="sr-only">Trades in the window before the breach</caption>

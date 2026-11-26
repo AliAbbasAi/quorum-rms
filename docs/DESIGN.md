@@ -49,7 +49,7 @@ No purple gradients, no glassmorphism blobs, no default shadcn look, no emoji as
 1. **Upload** — drop zone, auto-detected preset chip, mapping step only if needed, live row-validation counter
 2. **Preview** — first 20 canonical trades, field provenance shown as dot colors (reported / derived / missing)
 3. **Reveal** — the report as a stepped sequence: headline finding → 3 strongest patterns → systematic verdict → prop check → "see everything"
-4. **Report** — full grid of `<Measured/>` cards, filters by lens, evidence drawer lists the actual trades
+4. **Report** — ranked sections (patterns as bars; behavior and edge & risk as aligned rows; not-measurable grouped once with reasons), every row a `<Measured/>` that opens the evidence drawer listing the actual trades (D-026)
 5. **Prop check** — timeline of the account vs limits, breach marker, attributed trades highlighted
 6. **Simulator** — chart (lightweight-charts), decision panel with option chips (size / stop / target), intent capture at entry (reason tag, confidence)
 7. **Ensemble** — 8 persona tiles react to the event in parallel, meta synthesis, "you vs benchmark"
@@ -63,4 +63,5 @@ P3–P5: static SVG + simple Motion states (idle, react, alert). Later: Rive sta
 ## 7. Components to build first
 
 `Button` (tactile), `Measured`, `EvidenceDrawer`, `StrengthDots`, `ProvenanceBadge`, `RevealSequence`, `UploadDropzone`, `ToastFeedback`, `SoundProvider`, `HapticProvider`.
+Added in the P3 design pass (D-026): `TradeStrip` (signature: one tick per trade, evidence lit), `EquityLine` (closed-trade account path), `IntervalLine` (estimate and 95% range against zero), `MetricRow`, `PatternBars`.
 Storybook-lite: a `/dev/components` route listing every component state.

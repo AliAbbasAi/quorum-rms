@@ -10,7 +10,7 @@ import { useAsync } from "../lib/useAsync";
 
 export function PropScreen({ id }: { id: string }) {
   useTitle("Prop check");
-  const session = useAsync(() => api.session(id), [id]);
+  const session = useAsync(() => Promise.all([api.session(id), api.equity(id)]), [id]);
   const [result, setResult] = useState<PropResult | null>(null);
   if (session.status === "loading") return <Loading what="your session" />;
   if (session.status === "error") return <ErrorNote error={session.error} />;
@@ -24,8 +24,8 @@ export function PropScreen({ id }: { id: string }) {
           and what behavior came before it. Practice simulation only: no account here is funded.
         </p>
       </div>
-      <PropRunner sessionId={id} defaultSize={session.data.starting_balance ?? null} onResult={setResult} />
-      {result && <PropResultView r={result} />}
+      <PropRunner sessionId={id} defaultSize={session.data[0].starting_balance ?? null} onResult={setResult} />
+      {result && <PropResultView r={result} order={session.data[1].points.map((p) => p.trade_id)} />}
     </div>
   );
 }

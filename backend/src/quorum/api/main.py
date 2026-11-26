@@ -21,6 +21,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from quorum.api.schemas import (
+    EquityOut,
+    EquityPoint,
     IngestFailure,
     IngestIn,
     PropIn,
@@ -31,8 +33,10 @@ from quorum.api.schemas import (
 )
 from quorum.db.models import PropRunRow, ReportRow, SessionRow, UploadRow, new_id
 from quorum.db.session import PRIVATE_DIR, REPO_ROOT, Database
+from quorum.engine.context import build_context
 from quorum.engine.prop.evaluator import evaluate
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
+from quorum.engine.systematic.metrics import equity_curve
 from quorum.ingestion.errors import IngestError
 from quorum.ingestion.ingest import ingest_bytes, read_table
 from quorum.ingestion.mapping import ALL_FIELDS, REQUIRED_FIELDS
@@ -251,6 +255,20 @@ def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> Fa
             session_id=session_id,
             n_trades=len(canonical.trades),
             trades=[_trade_out(t) for t in rows[:limit]],
+        )
+
+    @app.get("/api/sessions/{session_id}/equity", response_model=EquityOut)
+    def equity(session_id: str, s: DB) -> EquityOut:
+        canonical = CanonicalSession.model_validate_json(_session_row(s, session_id).session_json)
+        curve, by_close = equity_curve(build_context(canonical))
+        return EquityOut(
+            session_id=session_id,
+            currency=canonical.account.currency,
+            start_balance=canonical.account.starting_balance,
+            points=[
+                EquityPoint(trade_id=t.trade_id, outcome=t.outcome, balance=float(b))
+                for t, b in zip(by_close, curve[1:], strict=True)
+            ],
         )
 
     @app.get("/api/sessions/{session_id}/report", response_model=Report)

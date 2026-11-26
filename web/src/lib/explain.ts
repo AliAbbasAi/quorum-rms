@@ -30,3 +30,17 @@ export function rankedIndices(indices: MetricResult[]): MetricResult[] {
     .filter((r) => r.measured.status === "computed" && r.measured.value !== null && r.measured.value !== undefined)
     .sort((a, b) => (b.measured.value ?? 0) - (a.measured.value ?? 0));
 }
+
+/** All trade ids behind a result: its own refs plus those of its components (indices). */
+export function refsOf(r: MetricResult): string[] {
+  const all = [r.measured.evidence_refs, ...Object.values(r.components).map((c) => c.evidence_refs)].flat();
+  return [...new Set(all.filter((x) => !x.includes(":")))];
+}
+
+/** Backend notes arrive in lowercase sentence fragments; start them with a capital. */
+export function sentence(s: string): string {
+  return s ? s[0]!.toUpperCase() + s.slice(1) : s;
+}
+
+export const isComputed = (r: MetricResult) =>
+  r.measured.status === "computed" && r.measured.value !== null && r.measured.value !== undefined;

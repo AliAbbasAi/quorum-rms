@@ -15,7 +15,7 @@ describe("Measured", () => {
     expect(screen.getByLabelText("Post-loss re-entry: 55.0%")).toHaveTextContent("55.0%");
     expect(screen.getByText(/95% range 41.0% to 68.0%/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Evidence: strong" })).toBeInTheDocument();
-    expect(screen.getByText("Synthetic data")).toBeInTheDocument();
+    expect(screen.getByText(/Synthetic data/)).toBeInTheDocument();
   });
 
   it("makes insufficient data look intentional, with the reason", () => {
@@ -41,7 +41,7 @@ describe("Measured", () => {
 
   it("labels model estimates", () => {
     render(<Measured label="Risk of ruin" m={SAMPLES.model!} />);
-    expect(screen.getByText("Model estimate")).toBeInTheDocument();
+    expect(screen.getByText(/Model estimate/)).toBeInTheDocument();
     expect(screen.getByLabelText("Risk of ruin: 22.9%")).toBeInTheDocument();
   });
 });
@@ -54,8 +54,8 @@ describe("StrengthDots and ProvenanceBadge", () => {
 
   it("does not flag real data as synthetic", () => {
     render(<ProvenanceBadge m={{ provenance: "observed_finding", kind: "metric", data_origin: "real" }} />);
-    expect(screen.getByText("Observed")).toBeInTheDocument();
-    expect(screen.queryByText("Synthetic data")).not.toBeInTheDocument();
+    expect(screen.getByText(/Observed/)).toBeInTheDocument();
+    expect(screen.queryByText(/Synthetic data/)).not.toBeInTheDocument();
   });
 });
 

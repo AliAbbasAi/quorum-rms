@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/equity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Equity */
+        get: operations["equity_api_sessions__session_id__equity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/report": {
         parameters: {
             query?: never;
@@ -255,6 +272,29 @@ export interface components {
             limit: number | null;
             /** Detail */
             detail: string;
+        };
+        /** EquityOut */
+        EquityOut: {
+            /** Session Id */
+            session_id: string;
+            /** Currency */
+            currency: string;
+            /** Start Balance */
+            start_balance: number | null;
+            /** Points */
+            points: components["schemas"]["EquityPoint"][];
+        };
+        /**
+         * EquityPoint
+         * @description Closed-trade account path, in close order (D-024 chart series).
+         */
+        EquityPoint: {
+            /** Trade Id */
+            trade_id: string;
+            /** Outcome */
+            outcome: string;
+            /** Balance */
+            balance: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -982,6 +1022,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TradesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    equity_api_sessions__session_id__equity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EquityOut"];
                 };
             };
             /** @description Validation Error */

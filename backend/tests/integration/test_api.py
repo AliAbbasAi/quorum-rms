@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from quorum.api.main import create_app
-from quorum.api.schemas import SessionOut, TradesOut, UploadOut
+from quorum.api.schemas import EquityOut, SessionOut, TradesOut, UploadOut
 from quorum.schemas.prop import PropResult, RuleSet
 from quorum.schemas.report import Report
 from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
@@ -51,6 +51,12 @@ def test_full_flow_on_detected_csv(client: TestClient) -> None:
     some = ",".join(t.trade_id for t in trades.trades[:3])
     picked = client.get(f"/api/sessions/{sess.session_id}/trades", params={"ids": some}).json()
     assert len(picked["trades"]) == 3
+
+    eq = EquityOut.model_validate(client.get(f"/api/sessions/{sess.session_id}/equity").json())
+    assert len(eq.points) == 60 and eq.start_balance == 10000
+    all_trades = client.get(f"/api/sessions/{sess.session_id}/trades", params={"limit": 500})
+    total = sum(t.net_pnl for t in TradesOut.model_validate(all_trades.json()).trades)
+    assert eq.points[-1].balance == pytest.approx(10000 + total)
 
     rep = Report.model_validate(client.get(f"/api/sessions/{sess.session_id}/report").json())
     assert rep.n_trades == 60 and rep.data_origin == "synthetic"
@@ -157,6 +163,8 @@ def test_api_responses_have_no_bare_metrics() -> None:
         "TimelinePoint.balance",
         "TimelinePoint.daily_floor",
         "TimelinePoint.max_loss_floor",
+        "EquityPoint.balance",
+        "EquityOut.start_balance",
     }
-    for model in (UploadOut, SessionOut, TradesOut, Report, PropResult):
+    for model in (UploadOut, SessionOut, TradesOut, Report, PropResult, EquityOut):
         assert [v for v in numeric_violations(model) if v not in allowed] == [], model.__name__

@@ -1,75 +1,108 @@
-/** Screen 4: Report (DESIGN §5). Every result as a Measured card, filter by lens, evidence drawer. */
+/**
+ * Screen 4: Report (DESIGN §5, revised D-026). Three ranked sections instead of a card grid:
+ * patterns as bars, behavior and edge & risk as aligned rows. Everything that cannot be measured
+ * from this data is grouped once, with its reason. Every row opens the evidence drawer.
+ */
 import { useState } from "react";
 
 import { api, type MetricResult } from "../api/client";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
-import { Measured } from "../components/Measured";
+import { MetricRow } from "../components/MetricRow";
+import { PatternBars } from "../components/PatternBars";
 import { ErrorNote, Loading } from "../components/Shell";
-import { INDEX_TEXT, LENS_LABEL } from "../lib/explain";
+import { INDEX_TEXT, isComputed, rankedIndices, sentence } from "../lib/explain";
 import { useTitle } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
 
-type Lens = "all" | MetricResult["lens"];
-const LENSES: Lens[] = ["all", "index", "behavioral", "systematic"];
+function Section({ id, title, lead, children }: { id: string; title: string; lead: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="border-t border-line pt-8">
+      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+        <header>
+          <h2 id={id} className="text-lg font-medium">{title}</h2>
+          <p className="mt-2 text-sm text-ink-dim">{lead}</p>
+        </header>
+        <div>{children}</div>
+      </div>
+    </section>
+  );
+}
 
 export function ReportScreen({ id }: { id: string }) {
   useTitle("Report");
   const state = useAsync(() => api.report(id), [id]);
-  const [lens, setLens] = useState<Lens>("all");
-  const [onlyMeasured, setOnlyMeasured] = useState(false);
   const [drawer, setDrawer] = useState<MetricResult | null>(null);
 
   if (state.status === "loading") return <Loading what="the report" />;
   if (state.status === "error") return <ErrorNote error={state.error} />;
   const r = state.data;
   const all = [...r.indices, ...r.behavioral, ...r.systematic];
-  const shown = all
-    .filter((m) => lens === "all" || m.lens === lens)
-    .filter((m) => !onlyMeasured || m.measured.status === "computed");
-  const computed = all.filter((m) => m.measured.status === "computed").length;
+  const measured = all.filter(isComputed).length;
+  const ranked = rankedIndices(r.indices);
+  const behavior = r.behavioral.filter(isComputed);
+  const edge = r.systematic.filter(isComputed);
+  const missing = all.filter((m) => !isComputed(m));
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-10">
+      <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="text-3xl font-medium">Full report</h1>
+          <h1 className="text-3xl font-medium">Report</h1>
           <p className="mt-2 text-ink-dim">
-            <span className="num">{r.n_trades}</span> trades · <span className="num">{computed}</span> of{" "}
-            <span className="num">{all.length}</span> results measurable from this data · rules {r.rules_version}
+            <span className="num text-ink">{r.n_trades}</span> trades ·{" "}
+            <span className="num text-ink">{measured}</span> of <span className="num">{all.length}</span> results measurable from this data
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by lens">
-          {LENSES.map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={lens === l}
-              onClick={() => setLens(l)}
-              className={`min-h-11 rounded-md px-3 text-sm ${lens === l ? "bg-surface-2 text-ink" : "text-ink-dim hover:text-ink"}`}
-            >
-              {l === "all" ? "All" : LENS_LABEL[l]}
-            </button>
-          ))}
-          <label className="ml-2 flex min-h-11 items-center gap-2 text-sm text-ink-dim">
-            <input type="checkbox" checked={onlyMeasured} onChange={(e) => setOnlyMeasured(e.target.checked)} className="h-4 w-4 accent-cyan" />
-            Only measured
-          </label>
-        </div>
-      </div>
+        <p className="num text-xs text-ink-dim">{r.rules_version}</p>
+      </header>
 
       {r.warnings.length > 0 && (
-        <ul className="mt-6 space-y-2" aria-label="Report notes">
-          {r.warnings.map((w) => (
-            <li key={w} className="rounded-md border border-line border-l-4 border-l-amber bg-surface-1 px-4 py-2 text-sm">{w}</li>
-          ))}
+        <ul className="space-y-1 text-sm text-amber" aria-label="Report notes">
+          {r.warnings.map((w) => <li key={w}>{sentence(w)}</li>)}
         </ul>
       )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.map((m) => (
-          <Measured key={m.id} label={`${m.label}`} m={m.measured} hint={INDEX_TEXT[m.id]} onEvidence={() => setDrawer(m)} />
-        ))}
-      </div>
+      <Section id="patterns" title="Patterns" lead="Each index runs from 0 (no sign of it in your data) to 1 (the strongest the rules can show). Select one to see the trades behind it.">
+        {ranked.length ? (
+          <PatternBars ranked={ranked} onOpen={setDrawer} explain={INDEX_TEXT} emphasise={ranked.length} />
+        ) : (
+          <p className="text-sm text-ink-dim">No pattern index can be measured from this data.</p>
+        )}
+      </Section>
+
+      <Section id="behavior" title="Behavior" lead="The measurements the patterns are built from, with their 95% range and how much evidence stands behind each.">
+        <ul className="divide-y divide-line rounded-lg border border-line">
+          {behavior.map((m) => <MetricRow key={m.id} r={m} onOpen={setDrawer} />)}
+        </ul>
+      </Section>
+
+      <Section id="edge" title="Edge and risk" lead="Whether your results show an edge, and what your risk looks like.">
+        <ul className="divide-y divide-line rounded-lg border border-line">
+          {edge.map((m) => <MetricRow key={m.id} r={m} onOpen={setDrawer} />)}
+        </ul>
+      </Section>
+
+      {missing.length > 0 && (
+        <section aria-labelledby="missing" className="border-t border-line pt-8">
+          <details className="group">
+            <summary className="cursor-pointer list-none">
+              <h2 id="missing" className="inline text-lg font-medium">Not measurable from this data</h2>
+              <span className="ml-3 num text-sm text-ink-dim">{missing.length}</span>
+              <span className="ml-3 text-sm text-cyan group-open:hidden">Show</span>
+              <span className="ml-3 hidden text-sm text-cyan group-open:inline">Hide</span>
+            </summary>
+            <ul className="mt-4 grid gap-x-8 gap-y-3 md:grid-cols-2">
+              {missing.map((m) => (
+                <li key={m.id} className="text-sm">
+                  <span className="text-ink">{m.label}</span>
+                  <span className="block text-xs text-ink-dim">{sentence(m.measured.reason ?? "not computable")}</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
+
       <EvidenceDrawer sessionId={id} result={drawer} onClose={() => setDrawer(null)} />
     </div>
   );

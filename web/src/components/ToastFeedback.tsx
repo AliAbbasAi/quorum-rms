@@ -26,7 +26,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div role="status" aria-live="polite" className="fixed bottom-6 right-6 z-50 flex w-80 flex-col gap-2">
+      <div role="status" aria-live="polite" className="fixed bottom-6 left-6 z-50 flex w-80 flex-col gap-2">
         <AnimatePresence>
           {items.map((t) => (
             <motion.div

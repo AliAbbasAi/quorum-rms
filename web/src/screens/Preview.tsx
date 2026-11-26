@@ -5,6 +5,7 @@ import { ErrorNote, Loading } from "../components/Shell";
 import { money } from "../lib/format";
 import { navigate, useTitle } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
+import { sentence } from "../lib/explain";
 import { PRESET_LABELS } from "./Upload";
 
 const DOT: Record<string, { cls: string; label: string }> = {
@@ -52,16 +53,16 @@ export function PreviewScreen({ id }: { id: string }) {
       </div>
 
       {session.data_origin === "synthetic" && (
-        <p role="note" className="mt-6 rounded-md border border-amber bg-surface-1 px-4 py-3 text-sm text-amber">
+        <p role="note" className="mt-6 text-sm text-amber">
           Synthetic data: these trades were generated for testing, not recorded by a trader. Results describe the
           generator, not a person.
         </p>
       )}
 
       {session.warnings.length > 0 && (
-        <ul className="mt-6 space-y-2" aria-label="Import notes">
+        <ul className="mt-4 space-y-1 text-sm text-ink-dim" aria-label="Import notes">
           {session.warnings.map((w) => (
-            <li key={w} className="rounded-md border border-line border-l-4 border-l-amber bg-surface-1 px-4 py-2 text-sm">{w}</li>
+            <li key={w}>{sentence(w)}</li>
           ))}
         </ul>
       )}

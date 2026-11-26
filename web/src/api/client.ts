@@ -15,6 +15,7 @@ export type ColumnMapping = S["ColumnMapping"];
 export type IngestIn = S["IngestIn"];
 export type PropIn = S["PropIn"];
 export type RowError = S["RowError"];
+export type EquityOut = S["EquityOut"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -71,6 +72,9 @@ export const api = {
     if (opts.ids?.length) q.set("ids", opts.ids.join(","));
     q.set("limit", String(opts.limit ?? 20));
     return request(`/sessions/${id}/trades?${q.toString()}`);
+  },
+  equity(id: string): Promise<EquityOut> {
+    return request(`/sessions/${id}/equity`);
   },
   prop(id: string, body: PropIn): Promise<PropResult> {
     return request(`/sessions/${id}/prop`, json(body));

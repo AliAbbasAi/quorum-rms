@@ -21,7 +21,10 @@ export function EvidenceDrawer({ sessionId, result, onClose }: Props) {
   const [trades, setTrades] = useState<TradeOut[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const refs = result?.measured.evidence_refs ?? [];
+  // Indices carry their trades on their components, so gather from both.
+  const refs = result
+    ? [...new Set([result.measured.evidence_refs, ...Object.values(result.components).map((c) => c.evidence_refs)].flat())]
+    : [];
   const tradeIds = refs.filter((r) => !r.includes(":")).slice(0, MAX_TRADES);
   const otherRefs = refs.filter((r) => r.includes(":"));
 
