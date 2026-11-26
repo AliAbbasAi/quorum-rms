@@ -393,6 +393,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Session Analytics */
+        get: operations["session_analytics_api_sessions__session_id__analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Account Analytics */
+        get: operations["account_analytics_api_accounts__account_id__analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -585,6 +619,29 @@ export interface components {
              */
             bars: number;
         };
+        /** AnalyticsOut */
+        AnalyticsOut: {
+            /** Scope */
+            scope: string;
+            /** Currency */
+            currency: string;
+            /** Start Balance */
+            start_balance: number | null;
+            /** Trades */
+            trades: number;
+            net_pnl: components["schemas"]["Measured"];
+            return_pct: components["schemas"]["Measured"];
+            max_drawdown_pct: components["schemas"]["Measured"];
+            /** Equity */
+            equity: components["schemas"]["EquityPointOut"][];
+            /** Daily */
+            daily: components["schemas"]["DayOut"][];
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
+            costs: components["schemas"]["CostsOut"];
+            /** Notes */
+            notes: string[];
+        };
         /** AttributedTrade */
         AttributedTrade: {
             /** Trade Id */
@@ -743,6 +800,14 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** CostsOut */
+        CostsOut: {
+            gross_pnl: components["schemas"]["Measured"];
+            fees: components["schemas"]["Measured"];
+            funding: components["schemas"]["Measured"];
+            slippage: components["schemas"]["Measured"];
+            net_pnl: components["schemas"]["Measured"];
+        };
         /** DataStatusOut */
         DataStatusOut: {
             /** Source */
@@ -756,6 +821,15 @@ export interface components {
             funding: "available" | "unavailable";
             /** Price Basis */
             price_basis: string;
+        };
+        /** DayOut */
+        DayOut: {
+            /** Day */
+            day: string;
+            /** Net Pnl */
+            net_pnl: number;
+            /** Trades */
+            trades: number;
         };
         /** DecisionIn */
         DecisionIn: {
@@ -815,6 +889,30 @@ export interface components {
             outcome: string;
             /** Balance */
             balance: number;
+        };
+        /** EquityPointOut */
+        EquityPointOut: {
+            /** Time */
+            time: number;
+            /** Trade Id */
+            trade_id: string;
+            /** Balance */
+            balance: number;
+            /** Drawdown Pct */
+            drawdown_pct: number;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** By */
+            by: string;
+            /** Key */
+            key: string;
+            /** Trades */
+            trades: number;
+            net_pnl: components["schemas"]["Measured"];
+            win_rate: components["schemas"]["MetricResult"];
+            expectancy: components["schemas"]["MetricResult"];
+            profit_factor: components["schemas"]["MetricResult"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1738,6 +1836,8 @@ export interface components {
             outcome: string;
             /** Setup Tag */
             setup_tag: string | null;
+            /** Exit Reason */
+            exit_reason: string | null;
             /** Field Provenance */
             field_provenance: {
                 [key: string]: string;
@@ -2703,6 +2803,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerEntryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_analytics_api_sessions__session_id__analytics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    account_analytics_api_accounts__account_id__analytics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOut"];
                 };
             };
             /** @description Validation Error */

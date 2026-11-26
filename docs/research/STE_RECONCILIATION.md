@@ -58,7 +58,7 @@ P2 (defer, per your own spec): order book, DOM, footprint, CVD, tick replay, soc
 
 ## 4. Proposed phases (one at a time, each with tests and your go)
 
-Status: answers approved 2026-11-27 (D-032). **STE-1 and STE-2 done** (see BUILD_PLAN P4 addenda).
+Status: answers approved 2026-11-27 (D-032). **STE-1, STE-2 and STE-3 done** (see BUILD_PLAN P4 addenda).
 
 - **STE-1 Account and ledger core:** `trading_accounts`, `account_ledger`, append-only `session_events`, order
   lifecycle states, idempotency keys, slippage, funding settlements. Tests: ledger reconciles to the cent, fees

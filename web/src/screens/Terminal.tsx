@@ -12,7 +12,7 @@ import { Chips, Panel, Row, TerminalLayout, price } from "../components/Terminal
 import { ReplayTerminal } from "./Replay";
 
 const StartPicker = lazy(() => import("../components/StartPicker").then((m) => ({ default: m.StartPicker })));
-import { navigate, useTitle } from "../lib/router";
+import { Link, navigate, useTitle } from "../lib/router";
 import { money } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 
@@ -254,7 +254,10 @@ export function SimStartScreen() {
         {chosen ? (
           <div className="flex flex-wrap items-center gap-3 text-xs text-ink-dim">
             <span>
-              Started with <span className="num text-ink">{money(chosen.starting_balance)}</span> · {chosen.sessions} sessions ·
+              <Link href={`/accounts/${chosen.id}`} className="text-cyan underline">
+                Account analytics
+              </Link>{" "}
+              · Started with <span className="num text-ink">{money(chosen.starting_balance)}</span> · {chosen.sessions} sessions ·
               fees <span className="num">{money(chosen.fees)}</span> · funding <span className="num">{money(chosen.funding)}</span>
             </span>
             {(chosen.status !== "active" || Math.abs(chosen.balance - chosen.starting_balance) > 0.005) && !chosen.active_session_id && (

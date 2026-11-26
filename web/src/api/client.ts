@@ -24,6 +24,7 @@ export type OrderRecordOut = S["OrderRecordOut"];
 export type SessionEventOut = S["SessionEventOut"];
 export type LedgerLineOut = S["LedgerLineOut"];
 export type RiskLimits = S["RiskLimits"];
+export type AnalyticsOut = S["AnalyticsOut"];
 export type SimStartIn = S["SimStartIn"];
 export type DecisionIn = S["DecisionIn"];
 export type OrderIn = S["OrderIn"];
@@ -98,6 +99,15 @@ export const api = {
   // Simulator: `q` is the view query, e.g. "tf=1h&tail=3" (replay) or "from_bar=96" (guided)
   simStart(body: Partial<SimStartIn>, q = ""): Promise<SimView> {
     return request(`/sim?${q}`, json(body));
+  },
+  sessionAnalytics(id: string): Promise<AnalyticsOut> {
+    return request(`/sessions/${id}/analytics`);
+  },
+  accountAnalytics(id: string): Promise<AnalyticsOut> {
+    return request(`/accounts/${id}/analytics`);
+  },
+  account(id: string): Promise<TradingAccountOut> {
+    return request(`/accounts/${id}`);
   },
   accounts(): Promise<TradingAccountOut[]> {
     return request("/accounts");

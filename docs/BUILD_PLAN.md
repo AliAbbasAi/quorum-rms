@@ -93,6 +93,14 @@ $4.66 (0.05%), all equal to the hand calculation, and the sell side was refused.
 floors were empty before the first candle; history times lost their UTC zone through SQLite and showed in local
 time; hidden-date sessions leaked the real date through event times and the scenario id. Backend 300 passed,
 web 36, e2e 7 with zero axe violations.
+STE-3 (2026-11-27, D-034): analytics for a session (`/s/{id}/analytics`) and an account since its last reset
+(`/accounts/{id}`): net P&L, return and max drawdown as `Measured`, equity with drawdown by trade number, daily
+P&L, a calendar, breakdowns by side / market / exit reason reusing S01, S03, S05, costs (gross, fees, funding,
+slippage, net) and a filterable trade list. Checked live on a 9-trade practice account: the account curve equals
+the ledger balance after every session and ends at it; gross 197.73 - fees 140.07 + funding 1.22 = net 58.89.
+Bugs found and fixed while testing: the account curve interleaved two sessions that replayed the same day (now in
+session order, by trade number); USDT values showed without a currency; a calendar cell failed contrast.
+Backend 306 passed, web 38, e2e 7 with zero axe violations.
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

@@ -16,6 +16,7 @@ export function formatValue(value: number, unit: string): string {
     const cur = inner.split(" ")[0] ?? "";
     return `${signed(value, 3)} ${cur === "r" ? "R" : cur.toUpperCase()} / trade`;
   }
+  if (u === "usdt" || u === "usd") return money(value, unit);
   if (u === "spearman rho") return value.toFixed(2);
   if (u.startsWith("index") || u.startsWith("score") || u.startsWith("concentration")) {
     return value.toFixed(2);

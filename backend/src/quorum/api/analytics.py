@@ -102,7 +102,7 @@ def analytics_router() -> APIRouter:
                 continue
             c = _shown(CanonicalSession.model_validate_json(sess.session_json), r)
             first = first or c
-            trades.extend(c.trades)
+            trades.extend(sorted(c.trades, key=lambda t: (t.closed_at, t.trade_id)))
             origins.add(c.data_origin)
             slip += _slippage(s, r.id)
         base = first or CanonicalSession(
@@ -126,7 +126,9 @@ def analytics_router() -> APIRouter:
                 "data_origin": "synthetic" if "synthetic" in origins else "real",
             }
         )
-        out = analytics(merged, scope="account", slippage_cost=slip if runs else None)
+        out = analytics(
+            merged, scope="account", slippage_cost=slip if runs else None, keep_order=True
+        )
         out.notes.append(
             f"{len(runs)} finished sessions since "
             + ("the account was opened" if since is None else "the last reset")

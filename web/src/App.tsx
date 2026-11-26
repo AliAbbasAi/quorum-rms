@@ -3,6 +3,7 @@ import { Shell } from "./components/Shell";
 import { SoundProvider } from "./components/SoundProvider";
 import { ToastProvider } from "./components/ToastFeedback";
 import { match, usePath } from "./lib/router";
+import { AccountScreen, SessionAnalyticsScreen } from "./screens/Analytics";
 import { DevComponents } from "./screens/DevComponents";
 import { PreviewScreen } from "./screens/Preview";
 import { PropScreen } from "./screens/PropCheck";
@@ -19,6 +20,8 @@ function Routes() {
   if ((p = match("/s/:id/reveal", path))) return <RevealScreen id={p.id as string} />;
   if ((p = match("/s/:id/report", path))) return <ReportScreen id={p.id as string} />;
   if ((p = match("/s/:id/prop", path))) return <PropScreen id={p.id as string} />;
+  if ((p = match("/s/:id/analytics", path))) return <SessionAnalyticsScreen id={p.id as string} />;
+  if ((p = match("/accounts/:id", path))) return <AccountScreen id={p.id as string} />;
   if (path === "/sim") return <SimStartScreen />;
   if ((p = match("/sim/:id", path))) return <TerminalScreen id={p.id as string} />;
   if (path === "/dev/components") return <DevComponents />;

@@ -298,3 +298,21 @@ def test_ste3_session_and_account_analytics(client: TestClient) -> None:
     }
     for m in (AnalyticsOut, CostsOut, DayOut, EquityPointOut, GroupOut):
         assert [x for x in numeric_violations(m) if x not in allowed] == [], m.__name__
+
+
+def test_account_equity_follows_session_order(client: TestClient) -> None:
+    from quorum.engine.analytics import AnalyticsOut
+
+    acc = account(client)
+    balances = []
+    for side in ("buy", "sell"):  # both sessions replay the same day
+        v = post(
+            client, "/api/sim", {"seed": 1, "data_origin": "synthetic", "account_id": acc["id"]}
+        )
+        post(client, f"/api/sim/{v.run_id}/order", {"side": side, "notional": 20_000})
+        post(client, f"/api/sim/{v.run_id}/advance", {"bars": 30})
+        post(client, f"/api/sim/{v.run_id}/close", {"pct": 100})
+        post(client, f"/api/sim/{v.run_id}/end")
+        balances.append(client.get(f"/api/accounts/{acc['id']}").json()["balance"])
+    a = AnalyticsOut.model_validate(client.get(f"/api/accounts/{acc['id']}/analytics").json())
+    assert [round(p.balance, 6) for p in a.equity] == [round(b, 6) for b in balances]  # ledger path

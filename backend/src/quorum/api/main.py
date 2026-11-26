@@ -259,6 +259,7 @@ def create_app(
             r_multiple=t.r_multiple,
             outcome=t.outcome,
             setup_tag=t.setup_tag,
+            exit_reason=t.exit_reason,
             field_provenance=dict(t.field_provenance),
         )
 

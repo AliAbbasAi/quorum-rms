@@ -131,6 +131,10 @@ export function TerminalLayout({
             <p className="mt-2 flex gap-4 text-sm">
               <Link className="text-cyan underline" href={`/s/${view.session_id}/report`}>Open the report</Link>
               <Link className="text-cyan underline" href={`/s/${view.session_id}/prop`}>Run a prop check</Link>
+              <Link className="text-cyan underline" href={`/s/${view.session_id}/analytics`}>Analytics</Link>
+              {view.account_id && (
+                <Link className="text-cyan underline" href={`/accounts/${view.account_id}`}>Account</Link>
+              )}
             </p>
           )}
         </div>

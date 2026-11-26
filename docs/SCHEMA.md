@@ -120,6 +120,12 @@ reference_price, notional, fee, margin, liquidation_price, risk_amount, risk_pct
 `GET /api/sim/{id}/ledger` lists the session's ledger lines. All history times are UTC; hidden-date sessions shift
 them like every other time.
 
+### Analytics (D-034)
+`GET /api/sessions/{id}/analytics` and `GET /api/accounts/{id}/analytics` return `AnalyticsOut {scope, currency,
+start_balance, trades, net_pnl, return_pct, max_drawdown_pct (Measured), equity [{time, trade_id, balance,
+drawdown_pct}], daily [{day, net_pnl, trades}], groups [{by, key, trades, net_pnl, win_rate, expectancy,
+profit_factor}], costs {gross_pnl, fees, funding, slippage, net_pnl}, notes}`. `TradeOut` adds `exit_reason`.
+
 ### Simulator runs (D-028)
 `simulation_runs(id, scenario_id, profile_id?, account_size, status, data_origin, state_json, session_id?)`.
 `state_json` is the engine's `SimState` (spec, decisions, trades, per-candle marks, live limit state). A

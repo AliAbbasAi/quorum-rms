@@ -207,7 +207,13 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await page.getByRole("button", { name: "End session" }).click();
   await expect(page.getByText("Session finished.")).toBeVisible();
   await noAxeViolations(page, "replay finished");
-  await page.getByRole("link", { name: "Open the report" }).click();
+  await page.getByRole("link", { name: "Analytics" }).click(); // STE-3
+  await expect(page.getByRole("heading", { name: "Session analytics" })).toBeVisible();
+  await expect(page.getByText("2 of 2 trades")).toBeVisible();
+  await page.getByLabel("Side").selectOption("short");
+  await expect(page.getByText("1 of 2 trades")).toBeVisible();
+  await noAxeViolations(page, "analytics");
+  await page.getByRole("link", { name: "Report" }).click();
   await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
 });
 

@@ -82,6 +82,7 @@ class TradeOut(BaseModel):
     r_multiple: float | None
     outcome: str
     setup_tag: str | None
+    exit_reason: str | None = None  # manual / stop / target / liquidation / forced_end
     field_provenance: dict[str, str]
 
 

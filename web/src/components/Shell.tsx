@@ -8,6 +8,7 @@ const TABS: [string, string][] = [
   ["reveal", "Reveal"],
   ["report", "Report"],
   ["prop", "Prop check"],
+  ["analytics", "Analytics"],
 ];
 
 export function Shell({ children }: { children: ReactNode }) {

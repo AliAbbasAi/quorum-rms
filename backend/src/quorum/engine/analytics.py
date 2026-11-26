@@ -90,13 +90,20 @@ def analytics(
     scope: str = "session",
     slippage_cost: float | None = None,
     shift: TimeFn | None = None,
+    keep_order: bool = False,
 ) -> AnalyticsOut:
+    """`keep_order`: the trades are already in balance order (an account chains its sessions,
+    which may replay overlapping periods), so do not re-sort them by close time."""
     ctx = build_context(session)
     f = ctx.factory
     cur = session.account.currency
     start = session.account.starting_balance
     show = shift or (lambda t: t)
-    trades = sorted(session.trades, key=lambda t: (t.closed_at, t.trade_id))
+    trades = (
+        list(session.trades)
+        if keep_order
+        else sorted(session.trades, key=lambda t: (t.closed_at, t.trade_id))
+    )
     n = len(trades)
     nets = np.asarray([t.net_pnl for t in trades], dtype=float)
     ids = [t.trade_id for t in trades]
