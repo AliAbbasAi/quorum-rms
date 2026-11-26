@@ -8,10 +8,11 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P0 | Constitution (these docs) + repo reset | ☑ |
 | P1 | Foundation + ingestion + behavioral/systematic engine | ☑ |
 | P2 | Prop rule evaluator | ☑ |
-| P3 | API + web: upload → reveal → report (final-quality UI for this flow) | ☑ |
-| P4 | Market data + replay simulator (BTC/ETH) | ☐ |
+| P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
+| P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☐ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
+| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
 
@@ -51,6 +52,7 @@ timestamped export.
 Scope: FastAPI routes (`/uploads`, `/sessions/{id}/report`, `/sessions/{id}/prop`), SQLite persistence, web app with screens 1–5 from DESIGN.md, component set from DESIGN.md §7.
 Tests: API integration tests; frontend component tests; one Playwright e2e (upload sample → reveal completes).
 DoD: Ali uploads his own CSV in the browser and gets the reveal + report + prop check without errors; Lighthouse accessibility ≥ 90.
+Note (2026-11-26, D-027): P3's UI is a working prototype, not final quality. A design pass (D-026) fixed two wrong numbers and replaced the card grid; final design waits for phase PD.
 Result (2026-11-26): DoD met. Backend `make test` 204 passed, web 23 passed, `make lint` clean (ruff, mypy --strict, tsc, eslint). Playwright e2e 4 passed with zero axe (WCAG 2.1 AA) violations on every screen. Lighthouse accessibility 100 on all six screens. Ali's own workbook (.xlsx, no dates) driven through the real UI: upload, mapping, preview 72/72, reveal, report and prop check with no browser errors (private screenshots in `data/private/screens/`). Decisions: D-024, D-025.
 
 ## P4 — Replay simulator
@@ -66,6 +68,11 @@ DoD: one historical event → 3 persona reactions + meta synthesis rendered in t
 ## P6 — Full ensemble + audit
 Scope: remaining 5 personas; FTX Nov 2022, spot ETF Jan 2024, one CPI print as scenarios; persona audit suite (PERSONAS.md §7); comparator (user vs personas).
 DoD: audit report generated from code; all 8 personas pass their direction tests (or failures documented honestly).
+
+## PD — Design phase (after P6, before P7; D-027)
+Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.
+Tests: e2e and axe on every screen; Lighthouse accessibility ≥ 90; existing behaviour unchanged unless a feature is deliberately removed (logged in DECISIONS).
+DoD: Ali signs off the design from screenshots and a live walkthrough before the face-validity study starts.
 
 ## P7 — Report + validation
 Scope: WeasyPrint PDF; `research/PROVENANCE.md` (archetype → bias → source → rule); historical replay comparison write-up (facts vs model output vs interpretation, separated); face-validity study protocol, consent form, survey, results analysis script.

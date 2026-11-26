@@ -1,5 +1,7 @@
 # Design system & interaction model
 
+> **Status (D-027):** screens built before phase PD are prototypes. PD redesigns the product as a trading terminal (the simulator as the main screen, analysis and prop check as its panels) and updates this document first.
+
 Goal: the feel of a well-made learning app (instant feedback, small steps, visible progress) with an
 institutional, cinematic trading identity. Not a generic dashboard.
 
