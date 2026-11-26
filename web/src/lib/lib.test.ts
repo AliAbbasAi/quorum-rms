@@ -15,6 +15,12 @@ describe("formatValue", () => {
     [0.289, "R per trade", "+0.29 R"],
     [7, "trades", "7"],
     [0.229, "probability", "22.9%"],
+    // regressions from the design audit (Ali's report showed "0.5%" and "-0.05 CHANGE")
+    [0.478, "ratio (% of notional)", "0.48×"],
+    [1.699, "ratio (R)", "1.70×"],
+    [-0.0548, "change in rolling-20 expectancy (USDT per trade) per trade", "-0.055 USDT / trade"],
+    [0.0012, "change in rolling-20 expectancy (R per trade) per trade", "+0.001 R / trade"],
+    [0.278, "x equity", "0.28×"],
   ])("%s %s -> %s", (v, unit, out) => {
     expect(formatValue(v, unit)).toBe(out);
   });

@@ -4,9 +4,17 @@ export function formatValue(value: number, unit: string): string {
   const u = unit.toLowerCase();
   if (u === "share" || u.startsWith("share ") || u === "probability") return pct(value * 100);
   if (u === "difference of shares") return `${value >= 0 ? "+" : ""}${(value * 100).toFixed(1)} pts`;
-  if (u.startsWith("%") || u.includes("% of")) return pct(value);
+  // Ratios first: "ratio (% of notional)" is a ratio whose inputs were in % of notional.
   if (u.startsWith("ratio") || u === "coefficient of variation" || u.startsWith("fees /")) {
     return `${value.toFixed(2)}×`;
+  }
+  if (u === "x equity" || u === "x") return `${value.toFixed(2)}×`;
+  if (u.startsWith("%") || u.includes("% of")) return pct(value);
+  // Slope of rolling expectancy: a small signed change per trade, in the unit in brackets.
+  if (u.startsWith("change in")) {
+    const inner = /\(([^)]+)\)/.exec(u)?.[1] ?? "";
+    const cur = inner.split(" ")[0] ?? "";
+    return `${signed(value, 3)} ${cur === "r" ? "R" : cur.toUpperCase()} / trade`;
   }
   if (u === "spearman rho") return value.toFixed(2);
   if (u.startsWith("index") || u.startsWith("score") || u.startsWith("concentration")) {
