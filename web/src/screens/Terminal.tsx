@@ -49,6 +49,9 @@ export function SimStartScreen() {
   const [pickerTf, setPickerTf] = useState<"1d" | "4h">("1d");
   const [windowDays, setWindowDays] = useState(30);
   const [dates, setDates] = useState<"shown" | "hidden">("shown");
+  const [maxNotional, setMaxNotional] = useState("");
+  const [maxTrades, setMaxTrades] = useState("");
+  const [maxRisk, setMaxRisk] = useState("");
   const preview = useAsync(
     () => (mode === "free" && symbol ? api.simPreview(symbol, pickerTf, windowDays) : Promise.resolve(null)),
     [mode, symbol, pickerTf, windowDays],
@@ -66,7 +69,21 @@ export function SimStartScreen() {
         account_id: accountId || null,
         symbol: symbol ? (symbol as "BTCUSDT" | "ETHUSDT") : null,
         mode,
-        ...(mode === "free" ? { start: startAt ? `${startAt}:00Z` : null, window_days: windowDays, dates } : {}),
+        ...(mode === "free"
+          ? {
+              start: startAt ? `${startAt}:00Z` : null,
+              window_days: windowDays,
+              dates,
+              risk_limits:
+                maxNotional || maxTrades || maxRisk
+                  ? {
+                      max_notional: Number(maxNotional) || null,
+                      max_trades_per_day: Math.round(Number(maxTrades)) || null,
+                      max_risk_pct: Number(maxRisk) || null,
+                    }
+                  : null,
+            }
+          : {}),
       });
       navigate(`/sim/${v.run_id}`);
     } catch (e) {
@@ -169,6 +186,29 @@ export function SimStartScreen() {
                   <label key={d} className="flex items-center gap-2">
                     <input type="radio" name="dates" checked={dates === d} onChange={() => setDates(d)} />
                     {d === "shown" ? "Show real dates" : "Hide dates (for studies)"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-2 text-sm text-ink-dim">Your practice limits (optional, refused orders show why)</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    ["Max position (USDT)", maxNotional, setMaxNotional],
+                    ["Max trades per day", maxTrades, setMaxTrades],
+                    ["Max risk per trade (%)", maxRisk, setMaxRisk],
+                  ] as [string, string, (v: string) => void][]
+                ).map(([label, value, set]) => (
+                  <label key={label} className="grid gap-1 text-xs text-ink-dim">
+                    {label}
+                    <input
+                      inputMode="decimal"
+                      value={value}
+                      onChange={(e) => set(e.target.value)}
+                      placeholder="none"
+                      className="num min-h-10 rounded-md border border-line bg-surface-2 px-2 text-sm text-ink"
+                    />
                   </label>
                 ))}
               </div>

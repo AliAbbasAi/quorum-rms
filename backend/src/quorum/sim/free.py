@@ -167,7 +167,13 @@ def _check_levels(side: str, ref: float, stop: float | None, target: float | Non
         )
 
 
-def _record(st: SimState, rec: OrderRecord, status: OrderStatus, reason: str | None = None) -> None:
+def _record(
+    st: SimState,
+    rec: OrderRecord,
+    status: OrderStatus,
+    reason: str | None = None,
+    extra: dict[str, object] | None = None,
+) -> None:
     rec.status = status
     rec.history.append(OrderTransition(status=status, at_ms=st.now_ms, reason=reason))
     emit(
@@ -182,6 +188,7 @@ def _record(st: SimState, rec: OrderRecord, status: OrderStatus, reason: str | N
             "price": rec.price,
             "reduce_only": rec.reduce_only,
             **({"reason": reason} if reason else {}),
+            **(extra or {}),
         },
     )
 
@@ -589,7 +596,7 @@ def place_order(st: SimState, bars: Bars, ctx: MarketContext, o: OrderIn, now_ms
     st.order_log.append(rec)
     if o.client_order_id:
         st.client_ids[o.client_order_id] = rec.id
-    _record(st, rec, "NEW")
+    _record(st, rec, "NEW", extra={"notional": o.notional} if o.notional else None)
     try:
         _place(st, bars, ctx, o, rec, now_ms)
     except OrderRejectedError:

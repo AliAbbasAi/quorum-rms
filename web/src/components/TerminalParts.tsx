@@ -81,6 +81,7 @@ export function TerminalLayout({
   controls,
   side,
   position,
+  below,
 }: {
   view: SimView;
   busy: boolean;
@@ -91,6 +92,7 @@ export function TerminalLayout({
   controls?: ReactNode;
   side: ReactNode;
   position: ReactNode;
+  below?: ReactNode;
 }) {
   const last = view.candles[view.candles.length - 1];
   const acc = view.account;
@@ -107,7 +109,9 @@ export function TerminalLayout({
         </h1>
         <div className="flex items-center gap-3 text-xs text-ink-dim">
           {view.data_origin === "synthetic" && <span className="rounded border border-amber px-2 py-0.5 text-amber">Scripted session</span>}
-          <span>{view.dates_hidden ? "Dates shifted to hide the period" : "Real dates shown"}</span>
+          <span title={`${view.data.source}. Triggers use the ${view.data.price_basis}.`}>
+            {view.data.mode} · Binance USD-M · funding {view.data.funding} · {view.dates_hidden ? "dates hidden" : "real dates"}
+          </span>
           {!done && (
             <Button variant="secondary" onClick={onEnd} disabled={busy} sound="tick">
               End session
@@ -154,6 +158,12 @@ export function TerminalLayout({
               {lim.daily_floor != null && <Row k="Daily floor" v={money(lim.daily_floor)} />}
               {lim.max_loss_floor != null && <Row k="Max-loss floor" v={money(lim.max_loss_floor)} />}
               {lim.open_risk_floor != null && <Row k="Open-loss floor" v={money(lim.open_risk_floor)} />}
+              {lim.daily_buffer != null && (
+                <Row k="Room to daily floor" v={`${money(lim.daily_buffer)} · ${lim.daily_buffer_pct?.toFixed(2)}%`} tone={lim.daily_buffer < 0 ? "red" : undefined} />
+              )}
+              {lim.max_loss_buffer != null && (
+                <Row k="Room to max-loss floor" v={`${money(lim.max_loss_buffer)} · ${lim.max_loss_buffer_pct?.toFixed(2)}%`} tone={lim.max_loss_buffer < 0 ? "red" : undefined} />
+              )}
               <p className="mt-2 text-xs text-ink-dim">Checked on every candle at its worst price, open positions included.</p>
             </Panel>
           )}
@@ -191,6 +201,7 @@ export function TerminalLayout({
           )}
         </Panel>
       </div>
+      {below}
     </div>
   );
 }

@@ -149,8 +149,8 @@ def _out(s: Session, a: TradingAccountRow) -> TradingAccountOut:
         status=a.status,
         sessions=int(runs or 0),
         active_session_id=act.id if act else None,
-        created_at=a.created_at.replace(tzinfo=a.created_at.tzinfo or UTC),
-        reset_at=a.reset_at,
+        created_at=utc(a.created_at) or a.created_at,
+        reset_at=utc(a.reset_at),
     )
 
 
@@ -203,13 +203,18 @@ def accounts_router() -> APIRouter:
                 amount=r.amount,
                 balance_after=r.balance_after,
                 ref=r.ref,
-                event_time=r.event_time,
-                created_at=r.created_at,
+                event_time=utc(r.event_time),
+                created_at=utc(r.created_at) or r.created_at,
             )
             for r in rows
         ]
 
     return router
+
+
+def utc(t: datetime | None) -> datetime | None:
+    """SQLite returns naive datetimes; every stored time is UTC, so say so on the way out."""
+    return t.replace(tzinfo=UTC) if t is not None and t.tzinfo is None else t
 
 
 def ms_to_dt(ms: int) -> datetime | None:

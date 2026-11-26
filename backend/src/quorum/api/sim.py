@@ -24,7 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from quorum import rules
-from quorum.api.accounts import active_run, append_ledger, balance, create_account, ms_to_dt
+from quorum.api.accounts import active_run, append_ledger, balance, create_account, ms_to_dt, utc
 from quorum.api.sim_market import BinanceMarket, SimMarket
 from quorum.db.models import (
     LedgerRow,
@@ -1017,10 +1017,31 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         _ended(st)
         return preview_order(st, bars, ctx, body)
 
+    def hide(st: SimState) -> Callable[[datetime | None], datetime | None]:
+        """Hidden-date sessions: shift stored real times like every other time shown (B09)."""
+        sh = shift_ms(st.spec)
+
+        def f(t: datetime | None) -> datetime | None:
+            t = utc(t)  # stored as UTC; SQLite drops the zone
+            if t is None or not sh:
+                return t
+            return datetime.fromtimestamp(t.timestamp() - sh / 1000, tz=UTC)
+
+        return f
+
+    def hide_payload(st: SimState, p: dict[str, object]) -> dict[str, object]:
+        sh = shift_ms(st.spec)
+        if not sh:
+            return p
+        out = {k: (v - sh if k.endswith("_ms") and isinstance(v, int) else v) for k, v in p.items()}
+        if "scenario_id" in out:  # it names the real start date
+            out["scenario_id"] = "hidden"
+        return out
+
     @router.get("/{run_id}/ledger", response_model=list[LedgerLineOut])
     def run_ledger(run_id: str, s: DB) -> list[LedgerLineOut]:
-        if s.get(SimulationRunRow, run_id) is None:
-            raise HTTPException(404, "simulation not found")
+        _, st, _, _ = load(s, run_id)
+        ht = hide(st)
         rows = s.scalars(select(LedgerRow).where(LedgerRow.run_id == run_id).order_by(LedgerRow.id))
         return [
             LedgerLineOut(
@@ -1028,15 +1049,15 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
                 amount=e.amount,
                 balance_after=e.balance_after,
                 ref=e.ref,
-                event_time=e.event_time,
+                event_time=ht(e.event_time),
             )
             for e in rows
         ]
 
     @router.get("/{run_id}/events", response_model=list[SessionEventOut])
     def events(run_id: str, s: DB) -> list[SessionEventOut]:
-        if s.get(SimulationRunRow, run_id) is None:
-            raise HTTPException(404, "simulation not found")
+        _, st, _, _ = load(s, run_id)
+        ht = hide(st)
         rows = s.scalars(
             select(SessionEventRow)
             .where(SessionEventRow.run_id == run_id)
@@ -1046,10 +1067,10 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
             SessionEventOut(
                 seq=e.seq,
                 event_type=e.event_type,
-                event_time=e.event_time,
-                ingested_at=e.ingested_at,
+                event_time=ht(e.event_time),
+                ingested_at=utc(e.ingested_at) or e.ingested_at,
                 schema_version=e.schema_version,
-                payload=json.loads(e.payload_json),
+                payload=hide_payload(st, json.loads(e.payload_json)),
             )
             for e in rows
         ]

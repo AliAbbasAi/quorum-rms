@@ -236,6 +236,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/{run_id}/order/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Order Preview
+         * @description Dry run of an order on a copy of the session: nothing is stored (D-033).
+         */
+        post: operations["order_preview_api_sim__run_id__order_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Ledger */
+        get: operations["run_ledger_api_sim__run_id__ledger_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/{run_id}/events": {
         parameters: {
             query?: never;
@@ -706,6 +743,20 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** DataStatusOut */
+        DataStatusOut: {
+            /** Source */
+            source: string;
+            /** Mode */
+            mode: string;
+            /**
+             * Funding
+             * @enum {string}
+             */
+            funding: "available" | "unavailable";
+            /** Price Basis */
+            price_basis: string;
+        };
         /** DecisionIn */
         DecisionIn: {
             /**
@@ -830,6 +881,19 @@ export interface components {
              */
             created_at: string;
         };
+        /** LedgerLineOut */
+        LedgerLineOut: {
+            /** Kind */
+            kind: string;
+            /** Amount */
+            amount: number;
+            /** Balance After */
+            balance_after: number;
+            /** Ref */
+            ref: string | null;
+            /** Event Time */
+            event_time: string | null;
+        };
         /** LeverageIn */
         LeverageIn: {
             /** Leverage */
@@ -915,6 +979,14 @@ export interface components {
             breach_value_pct: number | null;
             /** Breach Limit Pct */
             breach_limit_pct: number | null;
+            /** Daily Buffer */
+            daily_buffer: number | null;
+            /** Daily Buffer Pct */
+            daily_buffer_pct: number | null;
+            /** Max Loss Buffer */
+            max_loss_buffer: number | null;
+            /** Max Loss Buffer Pct */
+            max_loss_buffer_pct: number | null;
         };
         /** Marker */
         Marker: {
@@ -1070,6 +1142,34 @@ export interface components {
             confidence_1to5?: number | null;
             /** Client Order Id */
             client_order_id?: string | null;
+        };
+        /**
+         * OrderPreview
+         * @description What an order would do, computed by dry-running it on a copy (nothing is stored).
+         */
+        OrderPreview: {
+            /** Ok */
+            ok: boolean;
+            /** Reason */
+            reason: string | null;
+            /** Qty */
+            qty: number | null;
+            /** Reference Price */
+            reference_price: number | null;
+            /** Notional */
+            notional: number | null;
+            /** Fee */
+            fee: number | null;
+            /** Margin */
+            margin: number | null;
+            /** Liquidation Price */
+            liquidation_price: number | null;
+            /** Risk Amount */
+            risk_amount: number | null;
+            /** Risk Pct */
+            risk_pct: number | null;
+            /** Fills Now */
+            fills_now: boolean;
         };
         /** OrderRecordOut */
         OrderRecordOut: {
@@ -1331,6 +1431,36 @@ export interface components {
             /** Sha256 */
             sha256: string;
         };
+        /**
+         * RiskLimits
+         * @description Practice risk limits chosen at session start (D-033); None = no limit.
+         */
+        RiskLimits: {
+            /** Max Notional */
+            max_notional?: number | null;
+            /** Max Trades Per Day */
+            max_trades_per_day?: number | null;
+            /** Max Risk Pct */
+            max_risk_pct?: number | null;
+        };
+        /**
+         * RiskStatusOut
+         * @description Practice limits and how much of each is used (D-033).
+         */
+        RiskStatusOut: {
+            /** Max Positions */
+            max_positions: number;
+            /** Max Notional */
+            max_notional: number | null;
+            /** Notional Used */
+            notional_used: number;
+            /** Max Trades Per Day */
+            max_trades_per_day: number | null;
+            /** Trades Today */
+            trades_today: number;
+            /** Max Risk Pct */
+            max_risk_pct: number | null;
+        };
         /** RowError */
         RowError: {
             /** Row */
@@ -1475,6 +1605,7 @@ export interface components {
              * @default 0.0001
              */
             slippage: number;
+            risk_limits?: components["schemas"]["RiskLimits"] | null;
         };
         /** SimView */
         SimView: {
@@ -1535,6 +1666,8 @@ export interface components {
             session_id: string | null;
             /** Account Id */
             account_id: string | null;
+            risk: components["schemas"]["RiskStatusOut"] | null;
+            data: components["schemas"]["DataStatusOut"];
         };
         /** SourceRef */
         SourceRef: {
@@ -2256,6 +2389,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderRecordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_preview_api_sim__run_id__order_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_ledger_api_sim__run_id__ledger_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerLineOut"][];
                 };
             };
             /** @description Validation Error */

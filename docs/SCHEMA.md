@@ -112,6 +112,14 @@ position_closed, tpsl_set, leverage_changed, funding_settled, risk_breach, and w
 `Execution` adds `reference_price`, `slippage` (price units, adverse) and `order_id`; `CanonicalTrade` adds `funding`
 (received +, paid -; included in `realized_pnl`).
 
+### Order review and practice limits (D-033)
+`POST /api/sim/{id}/order/preview` dry-runs an `OrderIn` on a copy and returns `OrderPreview {ok, reason, qty,
+reference_price, notional, fee, margin, liquidation_price, risk_amount, risk_pct, fills_now}`; nothing is stored.
+`SimStartIn.risk_limits = RiskLimits {max_notional?, max_trades_per_day?, max_risk_pct?}`. `SimView` adds `risk`
+(limits and usage), `data` (source, mode, funding available, price basis) and floor buffers on `limits`.
+`GET /api/sim/{id}/ledger` lists the session's ledger lines. All history times are UTC; hidden-date sessions shift
+them like every other time.
+
 ### Simulator runs (D-028)
 `simulation_runs(id, scenario_id, profile_id?, account_size, status, data_origin, state_json, session_id?)`.
 `state_json` is the engine's `SimState` (spec, decisions, trades, per-candle marks, live limit state). A

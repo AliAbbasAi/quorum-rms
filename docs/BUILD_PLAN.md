@@ -83,6 +83,16 @@ account ledger and session events (database triggers), order lifecycle with reas
 Checked live on 2024-09-02 BTC: entry 57,273.83 = 57,268.10 x 1.0001; a repeated order key placed one order; two
 funding settlements matched Binance's rates for that day; ledger summed exactly to the account balance, equal to the
 session's final balance. Backend 292 passed, web 36, e2e 7 with zero axe violations.
+STE-2 (2026-11-27, D-033): server-computed order review for both sides (size, fee, margin, liquidation after the
+fill, risk to the stop, refusal reason), practice risk limits (max position value, trades per day, risk per trade
+with a required stop) enforced at acceptance and at trigger, buffers to the daily and max-loss floors (shown from
+the first screen), data status badge, history tabs (orders with reasons, fills with reference / fill / slippage,
+ledger, event timeline). Checked live on 2024-09-02 BTC with FTMO rules and a 1% risk limit: without a stop both
+sides were refused with the reason; with SL 57,000 the buy review showed 0.017 BTC, fee $0.49, margin $97.37, risk
+$4.66 (0.05%), all equal to the hand calculation, and the sell side was refused. Bugs found and fixed while testing:
+floors were empty before the first candle; history times lost their UTC zone through SQLite and showed in local
+time; hidden-date sessions leaked the real date through event times and the scenario id. Backend 300 passed,
+web 36, e2e 7 with zero axe violations.
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

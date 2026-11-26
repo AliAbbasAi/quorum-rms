@@ -235,3 +235,24 @@ def test_ste2_preview_limits_buffers_ledger_and_data_status(client: TestClient) 
     }
     for m in (LedgerLineOut, OrderPreview):
         assert [x for x in numeric_violations(m) if x not in allowed] == [], m.__name__
+
+
+def test_hidden_dates_also_hide_history_times(client: TestClient) -> None:
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic", "dates": "hidden"})
+    post(client, f"/api/sim/{v.run_id}/order", {"side": "buy", "notional": 1000})
+    raw = (
+        client.get(f"/api/sim/{v.run_id}/events").text
+        + client.get(f"/api/sim/{v.run_id}/ledger").text
+    )
+    assert "2024" not in raw and "17103" not in raw  # no real year, no real epoch ms
+
+
+def test_history_times_are_marked_utc(client: TestClient) -> None:
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic"})
+    post(client, f"/api/sim/{v.run_id}/order", {"side": "buy", "notional": 1000})
+    ev = client.get(f"/api/sim/{v.run_id}/events").json()
+    led = client.get(f"/api/sim/{v.run_id}/ledger").json()
+    stamps = [e["event_time"] for e in ev] + [x["event_time"] for x in led]
+    assert stamps and all(s.endswith(("Z", "+00:00")) for s in stamps)  # browsers must not guess
+    fill = next(e for e in ev if e["event_type"] == "fill")
+    assert fill["event_time"].startswith("2024-03-13T23:59")  # the close the market order used

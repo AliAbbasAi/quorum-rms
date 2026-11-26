@@ -165,8 +165,15 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
 
   const order = page.getByRole("region", { name: "Order" });
   const position = page.getByRole("region", { name: "Position" });
+  await expect(page.getByRole("table", { name: "Order review" })).toContainText("Margin"); // D-033
   await order.getByRole("button", { name: "Buy / Long" }).click(); // 1,000 USDT market
   await expect(position.getByText(/Long · 10×/)).toBeVisible();
+  const history = page.getByRole("region", { name: "Session history" });
+  await expect(history.getByRole("tabpanel")).toContainText("filled");
+  await history.getByRole("tab", { name: "Fills" }).click();
+  await expect(history.getByRole("tabpanel")).toContainText("open");
+  await history.getByRole("tab", { name: "Events" }).click();
+  await expect(history.getByRole("tabpanel")).toContainText("session started");
 
   // one-way mode: selling twice the size closes the long and opens a short
   await order.getByLabel("Size").fill("2000");

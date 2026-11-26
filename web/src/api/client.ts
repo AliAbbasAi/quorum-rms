@@ -19,6 +19,11 @@ export type EquityOut = S["EquityOut"];
 export type SimView = S["SimView"];
 export type Candle = S["Candle"];
 export type TradingAccountOut = S["TradingAccountOut"];
+export type OrderPreview = S["OrderPreview"];
+export type OrderRecordOut = S["OrderRecordOut"];
+export type SessionEventOut = S["SessionEventOut"];
+export type LedgerLineOut = S["LedgerLineOut"];
+export type RiskLimits = S["RiskLimits"];
 export type SimStartIn = S["SimStartIn"];
 export type DecisionIn = S["DecisionIn"];
 export type OrderIn = S["OrderIn"];
@@ -106,6 +111,18 @@ export const api = {
   simUiEvent(id: string, type: "replay_played" | "replay_paused" | "timeframe_changed", detail?: string): void {
     // research event (D-032); best effort, never blocks the screen
     void fetch(`/api/sim/${id}/ui-event`, json({ type, detail: detail ?? null })).catch(() => undefined);
+  },
+  simOrderPreview(id: string, body: Partial<OrderIn> & Pick<OrderIn, "side">): Promise<OrderPreview> {
+    return request(`/sim/${id}/order/preview`, json(body));
+  },
+  simOrders(id: string): Promise<OrderRecordOut[]> {
+    return request(`/sim/${id}/orders`);
+  },
+  simEvents(id: string): Promise<SessionEventOut[]> {
+    return request(`/sim/${id}/events`);
+  },
+  simLedger(id: string): Promise<LedgerLineOut[]> {
+    return request(`/sim/${id}/ledger`);
   },
   simPreview(symbol: string, tf: "4h" | "1d", windowDays: number): Promise<Candle[]> {
     return request(`/sim/preview?symbol=${symbol}&tf=${tf}&window_days=${windowDays}`);

@@ -8,7 +8,8 @@
  */
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import { api, type Candle, type OrderIn, type SimView } from "../api/client";
+import { api, type Candle, type OrderIn, type OrderPreview, type SimView } from "../api/client";
+import { HistoryTabs } from "../components/HistoryTabs";
 import { Button } from "../components/Button";
 import { CandleChart, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
 import { loadDrawings, saveDrawings, type Drawing, type Tool } from "../components/drawings";
@@ -137,6 +138,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const [tp, setTp] = useState("");
   const [reduceOnly, setReduceOnly] = useState(false);
   const [editSl, setEditSl] = useState("");
+  const [review, setReview] = useState<{ buy?: OrderPreview; sell?: OrderPreview }>({});
   const [editTp, setEditTp] = useState("");
 
   const q = (tail: number) => `tf=${tfRef.current}&tail=${tail}`;
@@ -279,6 +281,31 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const last = view.candles[view.candles.length - 1];
   const sizeNum = num(size);
   const needsPrice = type !== "market";
+
+  // order review (D-033): the server dry-runs both sides; values are informational
+  const lastClose = last?.close;
+  useEffect(() => {
+    if (done || !sizeNum || (needsPrice && !num(px))) return;
+    let live = true;
+    const t = window.setTimeout(() => {
+      const body = {
+        type,
+        notional: sizeNum,
+        price: needsPrice ? num(px) : null,
+        reduce_only: reduceOnly,
+        stop_price: num(sl),
+        target_price: num(tp),
+      };
+      void Promise.all([
+        api.simOrderPreview(id, { side: "buy", ...body }),
+        api.simOrderPreview(id, { side: "sell", ...body }),
+      ]).then(([buy, sell]) => live && setReview({ buy, sell }), () => undefined);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [id, done, type, sizeNum, px, sl, tp, reduceOnly, needsPrice, lastClose]);
 
   const submit = (side: "buy" | "sell") =>
     send(
@@ -467,8 +494,58 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
             : "Triggers when price reaches it, then fills at market · taker 0.05%."}{" "}
         {pos ? "Opposite side reduces, closes or flips the position." : ""}
       </p>
+      {review.buy && review.sell && (
+        <table className="mt-3 w-full text-xs" aria-label="Order review">
+          <thead className="text-ink-dim">
+            <tr>
+              <th className="pb-1 text-left font-normal">If you</th>
+              <th className="pb-1 text-right font-normal">Buy</th>
+              <th className="pb-1 text-right font-normal">Sell</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["Size", (p: OrderPreview) => (p.qty != null ? p.qty.toFixed(3) : "")],
+                ["Fee", (p: OrderPreview) => (p.fee != null ? money(p.fee) : "")],
+                ["Margin", (p: OrderPreview) => (p.margin != null ? money(p.margin) : "")],
+                ["Liquidation", (p: OrderPreview) => (p.liquidation_price != null ? price(p.liquidation_price) : "none")],
+                ["Risk to stop", (p: OrderPreview) => (p.risk_amount != null ? `${money(p.risk_amount)} · ${p.risk_pct?.toFixed(2)}%` : "no stop")],
+              ] as [string, (p: OrderPreview) => string][]
+            ).map(([label, f]) => (
+              <tr key={label}>
+                <td className="py-0.5 text-ink-dim">{label}</td>
+                {[review.buy as OrderPreview, review.sell as OrderPreview].map((p, i) => (
+                  <td key={i} className="num py-0.5 text-right">
+                    {p.ok ? f(p) : label === "Size" ? <span className="text-red">refused</span> : ""}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            {[review.buy, review.sell].some((p) => p && !p.ok) && (
+              <tr>
+                <td colSpan={3} className="pt-1 text-red">
+                  {review.buy && !review.buy.ok ? `Buy: ${review.buy.reason}. ` : ""}
+                  {review.sell && !review.sell.ok ? `Sell: ${review.sell.reason}.` : ""}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      )}
     </Panel>
   );
+
+  const rk = view.risk;
+  const limitsPanel =
+    rk && (rk.max_notional != null || rk.max_trades_per_day != null || rk.max_risk_pct != null) ? (
+      <Panel title="Your practice limits">
+        <Row k="Open positions" v={`${pos ? 1 : 0} of ${rk.max_positions}`} />
+        {rk.max_notional != null && <Row k="Position value" v={`${money(rk.notional_used)} of ${money(rk.max_notional)}`} />}
+        {rk.max_trades_per_day != null && <Row k="Trades today" v={`${rk.trades_today} of ${rk.max_trades_per_day}`} />}
+        {rk.max_risk_pct != null && <Row k="Max risk per trade" v={`${rk.max_risk_pct}% of equity, stop required`} />}
+      </Panel>
+    ) : null;
 
   const orders = view.open_orders;
   const position = (
@@ -556,8 +633,20 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
       }}
       chart={chart}
       controls={controls}
-      side={ticket}
+      side={
+        <>
+          {ticket}
+          {limitsPanel}
+        </>
+      }
       position={position}
+      below={
+        <HistoryTabs
+          runId={id}
+          hidden={view.dates_hidden}
+          version={`${view.status}-${view.decisions_made}-${view.trades.length}-${view.open_orders.length}-${Math.floor(view.replay_time / 3600)}`}
+        />
+      }
     />
   );
 }
