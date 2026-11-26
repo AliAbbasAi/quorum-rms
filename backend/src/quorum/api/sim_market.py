@@ -14,6 +14,7 @@ import pandas as pd
 from quorum import rules
 from quorum.market.bars import INTERVAL_MS, Bars
 from quorum.market.cache import from_frame, load_bars
+from quorum.market.funding import load_funding
 from quorum.market.timeframes import aggregate
 from quorum.sim.scenario import ScenarioSpec, backtest_spec, pick_scenario
 
@@ -35,6 +36,8 @@ class SimMarket(Protocol):
     ) -> ScenarioSpec: ...
 
     def history(self, symbol: str, tf: str, from_ms: int, to_ms: int) -> Bars: ...
+
+    def funding(self, symbol: str, from_ms: int, to_ms: int) -> dict[int, float]: ...
 
 
 class BinanceMarket:
@@ -60,12 +63,16 @@ class BinanceMarket:
         # native Binance candles of that timeframe (equal to 1m aggregation, SIM_SPEC_V2 B14)
         return load_bars(symbol, tf, from_ms, to_ms, market="futures")
 
+    def funding(self, symbol: str, from_ms: int, to_ms: int) -> dict[int, float]:
+        return load_funding(symbol, from_ms, to_ms)
+
 
 class FileMarket:
     """Saved candle files (`SYMBOL-INTERVAL-...csv`), e.g. the test fixtures. Guided mode uses the
     15m file from its first bar; backtests use the 1m file, starting after the engine warm-up."""
 
-    def __init__(self, paths: list[str]) -> None:
+    def __init__(self, paths: list[str], funding: dict[int, float] | None = None) -> None:
+        self.rates = funding or {}  # no funding file offline unless a test supplies rates
         self.files: dict[str, Bars] = {}
         for p in paths:
             symbol, interval = Path(p).stem.split("-")[:2]
@@ -108,3 +115,6 @@ class FileMarket:
 
     def history(self, symbol: str, tf: str, from_ms: int, to_ms: int) -> Bars:
         return aggregate(self._file("1m"), tf).between(from_ms, to_ms)
+
+    def funding(self, symbol: str, from_ms: int, to_ms: int) -> dict[int, float]:
+        return {k: v for k, v in self.rates.items() if from_ms <= k < to_ms}

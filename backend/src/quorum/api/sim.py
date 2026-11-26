@@ -20,11 +20,21 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from quorum import rules
+from quorum.api.accounts import active_run, append_ledger, balance, create_account, ms_to_dt
 from quorum.api.sim_market import BinanceMarket, SimMarket
-from quorum.db.models import ReportRow, SessionRow, SimulationRunRow, new_id, utcnow
+from quorum.db.models import (
+    ReportRow,
+    SessionEventRow,
+    SessionRow,
+    SimulationRunRow,
+    TradingAccountRow,
+    new_id,
+    utcnow,
+)
 from quorum.db.session import Database
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
 from quorum.market.bars import INTERVAL_MS, Bars
@@ -48,6 +58,7 @@ from quorum.sim.finalize import finalize
 from quorum.sim.free import (
     ModifyIn,
     OrderIn,
+    OrderRejectedError,
     TpSlIn,
     advance,
     cancel_order,
@@ -85,6 +96,50 @@ class SimStartIn(BaseModel):
     start: datetime | None = None
     window_days: int = Field(default=rules.BT_WINDOW_DAYS, ge=1, le=rules.BT_MAX_WINDOW_DAYS)
     dates: Literal["shown", "hidden"] | None = None  # default: shown (free), hidden (guided)
+    # STE-1 (D-032): trade on a persistent account; without one, a new account of
+    # `account_size` is opened for this session
+    account_id: str | None = None
+    slippage: float = Field(default=rules.SIM_SLIPPAGE, ge=0, le=0.005)
+
+
+class UiEventIn(BaseModel):
+    """Interface events worth keeping for research (SIM_SPEC / STE §11.1); whitelisted."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    type: Literal[
+        "replay_played",
+        "replay_paused",
+        "timeframe_changed",
+        "order_ticket_opened",
+        "drawing_added",
+    ]
+    detail: str | None = Field(default=None, max_length=40)  # e.g. the timeframe chosen
+
+
+class OrderRecordOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    id: str
+    client_order_id: str | None
+    side: Literal["buy", "sell"]
+    type: Literal["market", "limit", "stop_market"]
+    qty: float
+    price: float | None
+    reduce_only: bool
+    status: Literal["NEW", "ACCEPTED", "FILLED", "CANCELLED", "REJECTED", "EXPIRED"]
+    history: list[dict[str, object]]
+
+
+class SessionEventOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    seq: int
+    event_type: str
+    event_time: datetime | None
+    ingested_at: datetime
+    schema_version: int
+    payload: dict[str, object]
 
 
 class AdvanceIn(BaseModel):
@@ -245,6 +300,7 @@ class SimView(BaseModel):
     max_leverage: float
     available: float  # equity less position margin (free play)
     session_id: str | None  # set once the run is finished: report and prop check live there
+    account_id: str | None
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -462,6 +518,7 @@ def _view(
             for t in st.trades
         ],
         decisions_made=len(st.decisions),
+        account_id=row.account_id,
         open_orders=[
             OpenOrderOut(
                 id=o.id,
@@ -539,6 +596,66 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         bars = bars.slice(0, spec.total_bars)
         return bars, build_context_for(spec, bars)
 
+    @lru_cache(maxsize=16)
+    def funding(spec_json: str) -> dict[int, float]:
+        spec = ScenarioSpec.model_validate_json(spec_json)
+        try:
+            return source.funding(spec.symbol, spec.start_ms, spec.end_ms)
+        except Exception:  # funding is optional data: the replay works without it
+            return {}
+
+    def rates(st: SimState) -> dict[int, float]:
+        return funding(st.spec.model_dump_json()) if st.mode == "free" else {}
+
+    def drain(s: Session, row: SimulationRunRow, st: SimState) -> None:
+        """Append the engine's queued events and ledger entries (same transaction as the state)."""
+        seq = s.scalar(
+            select(func.max(SessionEventRow.seq)).where(SessionEventRow.run_id == row.id)
+        )
+        n = int(seq) if seq is not None else 0
+        for e in st.outbox_events:
+            n += 1
+            s.add(
+                SessionEventRow(
+                    run_id=row.id,
+                    account_id=row.account_id,
+                    seq=n,
+                    event_type=e.type,
+                    event_time=ms_to_dt(e.at_ms),
+                    payload_json=json.dumps(e.payload, default=str),
+                )
+            )
+        if row.account_id:
+            for led in st.outbox_ledger:
+                append_ledger(
+                    s,
+                    row.account_id,
+                    led.kind,
+                    led.amount,
+                    run_id=row.id,
+                    ref=led.ref,
+                    event_time=ms_to_dt(led.at_ms),
+                )
+        st.outbox_events = []
+        st.outbox_ledger = []
+
+    def record(
+        s: Session, row: SimulationRunRow, type_: str, at_ms: int, payload: dict[str, object]
+    ) -> None:
+        seq = s.scalar(
+            select(func.max(SessionEventRow.seq)).where(SessionEventRow.run_id == row.id)
+        )
+        s.add(
+            SessionEventRow(
+                run_id=row.id,
+                account_id=row.account_id,
+                seq=(int(seq) if seq is not None else 0) + 1,
+                event_type=type_,
+                event_time=ms_to_dt(at_ms),
+                payload_json=json.dumps(payload, default=str),
+            )
+        )
+
     def load(s: Session, run_id: str) -> tuple[SimulationRunRow, SimState, Bars, MarketContext]:
         row = s.get(SimulationRunRow, run_id)
         if row is None:
@@ -551,6 +668,7 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         return _view(row, st, bars, o.from_bar, source, o.tf, o.tail)
 
     def save(s: Session, row: SimulationRunRow, st: SimState, bars: Bars) -> None:
+        drain(s, row, st)
         row.state_json = st.model_dump_json()
         row.status = st.status
         row.updated_at = utcnow()
@@ -582,6 +700,11 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
                 )
             )
             row.session_id = sess.id
+            record(s, row, "session_ended", st.now_ms, {"status": st.status, "trades": n})
+            if st.status == "breached" and row.account_id and st.profile_id:
+                acc = s.get(TradingAccountRow, row.account_id)
+                if acc is not None:
+                    acc.status = "breached"
         s.commit()
 
     @router.post("", response_model=SimView)
@@ -608,24 +731,55 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         except OSError as exc:
             raise HTTPException(503, f"market data unavailable: {exc}") from exc
         bars, _ = market(spec.model_dump_json())
-        rs = (
-            load_ruleset(body.profile_id, account_size=body.account_size)
-            if body.profile_id
-            else None
-        )
+        if body.account_id is not None:
+            acc = s.get(TradingAccountRow, body.account_id)
+            if acc is None:
+                raise HTTPException(404, "account not found")
+            if acc.status != "active":
+                raise HTTPException(409, f"this account is {acc.status}: reset it first")
+            if active_run(s, acc.id) is not None:
+                raise HTTPException(409, "this account already has a running session")
+            size = balance(s, acc.id)
+            if size <= 0:
+                raise HTTPException(409, "this account has no balance left: reset it first")
+        else:
+            acc = create_account(s, "Session account", body.account_size)
+            size = body.account_size
+        rs = load_ruleset(body.profile_id, account_size=size) if body.profile_id else None
         run_id = new_id()
-        st = new_state(run_id, spec, body.account_size, rs, mode=body.mode)
+        slip = body.slippage if body.mode == "free" else 0.0
+        st = new_state(run_id, spec, size, rs, mode=body.mode, slippage=slip)
         st = mark_shown(st, _now_ms())
         row = SimulationRunRow(
             id=run_id,
             scenario_id=spec.scenario_id,
             profile_id=body.profile_id,
-            account_size=body.account_size,
+            account_size=size,
             status=st.status,
             data_origin=body.data_origin,
             state_json=st.model_dump_json(),
+            account_id=acc.id,
         )
         s.add(row)
+        s.flush()
+        record(
+            s,
+            row,
+            "session_started",
+            int(bars.close_time[st.bar]),
+            {
+                "mode": body.mode,
+                "symbol": spec.symbol,
+                "scenario_id": spec.scenario_id,
+                "dataset": f"binance-usdm-klines-{spec.interval}",
+                "replay_start_ms": spec.replay_start_ms,
+                "dates_hidden": spec.dates_hidden,
+                "account_size": size,
+                "profile_id": body.profile_id,
+                "slippage": slip,
+                "rules_version": rules.RULES_VERSION,
+            },
+        )
         s.commit()
         return show(row, st, bars, o)
 
@@ -697,6 +851,9 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         _ended(st)
         try:
             st = f(st, bars, ctx)
+        except OrderRejectedError as exc:  # keep the REJECTED record, then report it
+            save(s, row, exc.state, bars)
+            raise HTTPException(400, str(exc)) from exc
         except SimError as exc:
             raise HTTPException(400, str(exc)) from exc
         save(s, row, st, bars)
@@ -704,7 +861,9 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
 
     @router.post("/{run_id}/advance", response_model=SimView)
     def step(run_id: str, body: AdvanceIn, s: DB, o: Opts) -> SimView:
-        return _act(s, run_id, o, lambda st, b, c: advance(st, b, c, _ruleset(st), n=body.bars))
+        return _act(
+            s, run_id, o, lambda st, b, c: advance(st, b, c, _ruleset(st), body.bars, rates(st))
+        )
 
     @router.post("/{run_id}/jump", response_model=SimView)
     def jump(run_id: str, body: JumpIn, s: DB, o: Opts) -> SimView:
@@ -716,7 +875,7 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
             hour = SESSION_OPENS.get(body.to, 0) * 3_600_000
             target = (now - hour) // day * day + day + hour
             n = max(1, (target - now) // INTERVAL_MS[st.spec.interval])
-            return advance(st, b, c, _ruleset(st), n=int(n))
+            return advance(st, b, c, _ruleset(st), int(n), rates(st))
 
         return _act(s, run_id, o, go)
 
@@ -743,6 +902,51 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
     @router.post("/{run_id}/leverage", response_model=SimView)
     def leverage(run_id: str, body: LeverageIn, s: DB, o: Opts) -> SimView:
         return _act(s, run_id, o, lambda st, b, c: set_leverage(st, b, body.leverage, _ruleset(st)))
+
+    @router.get("/{run_id}/orders", response_model=list[OrderRecordOut])
+    def orders(run_id: str, s: DB) -> list[OrderRecordOut]:
+        _, st, _, _ = load(s, run_id)
+        return [
+            OrderRecordOut(
+                id=r.id,
+                client_order_id=r.client_order_id,
+                side=r.side,
+                type=r.type,
+                qty=r.qty,
+                price=r.price,
+                reduce_only=r.reduce_only,
+                status=r.status,
+                history=[h.model_dump() for h in r.history],
+            )
+            for r in st.order_log
+        ]
+
+    @router.get("/{run_id}/events", response_model=list[SessionEventOut])
+    def events(run_id: str, s: DB) -> list[SessionEventOut]:
+        if s.get(SimulationRunRow, run_id) is None:
+            raise HTTPException(404, "simulation not found")
+        rows = s.scalars(
+            select(SessionEventRow)
+            .where(SessionEventRow.run_id == run_id)
+            .order_by(SessionEventRow.seq)
+        )
+        return [
+            SessionEventOut(
+                seq=e.seq,
+                event_type=e.event_type,
+                event_time=e.event_time,
+                ingested_at=e.ingested_at,
+                schema_version=e.schema_version,
+                payload=json.loads(e.payload_json),
+            )
+            for e in rows
+        ]
+
+    @router.post("/{run_id}/ui-event", status_code=204)
+    def ui_event(run_id: str, body: UiEventIn, s: DB) -> None:
+        row, st, _, _ = load(s, run_id)
+        record(s, row, body.type, st.now_ms or 0, {"detail": body.detail} if body.detail else {})
+        s.commit()
 
     @router.post("/{run_id}/end", response_model=SimView)
     def end(run_id: str, s: DB, o: Opts) -> SimView:

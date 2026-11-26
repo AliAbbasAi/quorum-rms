@@ -151,3 +151,19 @@ def test_fetch_retries_network_errors_and_rate_limits(monkeypatch: pytest.Monkey
             row[0] + 60_000,
             client=httpx.Client(transport=httpx.MockTransport(down)),
         )
+
+
+def test_funding_cache_keeps_complete_months(tmp_path: Path) -> None:
+    from quorum.market.funding import load_funding
+
+    calls: list[tuple[int, int]] = []
+    t = int(datetime(2024, 3, 1, tzinfo=UTC).timestamp() * 1000)
+
+    def fake(symbol: str, s: int, e: int) -> dict[int, float]:
+        calls.append((s, e))
+        return {t + k * 8 * 3_600_000: 0.0001 for k in range(3)}
+
+    a = load_funding("BTCUSDT", t, t + 86_400_000, fetcher=fake, cache_dir=tmp_path)
+    b = load_funding("BTCUSDT", t, t + 86_400_000, fetcher=fake, cache_dir=tmp_path)
+    assert a == b and len(a) == 3 and len(calls) == 1  # second read from the cache
+    assert (tmp_path / "futures" / "BTCUSDT" / "funding" / "2024-03.json").exists()

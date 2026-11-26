@@ -241,7 +241,7 @@ def test_b02_b03_b04_partial_candles_switching_and_no_look_ahead(client: TestCli
     for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):  # B03 same state, B04 nothing later
         w = SimView.model_validate(client.get(f"/api/sim/{run}?tf={tf}&tail=50").json())
         assert w.replay_time == v.replay_time and w.position is not None
-        assert w.position.avg_entry == pytest.approx(price)
+        assert w.position.avg_entry == pytest.approx(price * 1.0001)  # 0.01% slippage (D-032)
         assert all(c.time < w.replay_time for c in w.candles)
     older = client.get(f"/api/sim/{run}/candles?tf=1m&before={REPLAY_START}&limit=5").json()
     assert [c["time"] for c in older] == [REPLAY_START - k * MIN for k in (5, 4, 3, 2, 1)]

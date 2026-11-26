@@ -1,0 +1,178 @@
+"""STE-1 (D-032) through the API, on real 1m candles: accounts, ledger, events, lifecycle."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from quorum.api.sim import SimView
+from quorum.api.sim_market import FileMarket
+from tests.integration.test_sim_api import make_client
+from tests.market_fixture import FIXTURE, FIXTURE_1M
+
+START_MS = int(datetime(2024, 3, 14, tzinfo=UTC).timestamp() * 1000)
+FUNDING = {START_MS + 8 * 3_600_000: 0.0001}  # 08:00 UTC on the replay day
+
+
+@pytest.fixture()
+def client(tmp_path: Path) -> TestClient:
+    return make_client(tmp_path, "ste", FileMarket([str(FIXTURE), str(FIXTURE_1M)], FUNDING))
+
+
+def db_url(tmp_path: Path) -> str:
+    return f"sqlite:///{(tmp_path / 'ste.sqlite').as_posix()}"
+
+
+def post(c: TestClient, url: str, body: object | None = None) -> SimView:
+    r = c.post(url, json=body)
+    assert r.status_code == 200, r.text
+    return SimView.model_validate(r.json())
+
+
+def account(c: TestClient, size: float = 10_000) -> dict:  # type: ignore[type-arg]
+    r = c.post("/api/accounts", json={"name": "Test", "starting_balance": size})
+    assert r.status_code == 200, r.text
+    return r.json()  # type: ignore[no-any-return]
+
+
+def test_session_on_an_account_reconciles_through_the_ledger(client: TestClient) -> None:
+    acc = account(client)
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic", "account_id": acc["id"]})
+    run = v.run_id
+    assert v.account_id == acc["id"] and v.account.balance == 10_000
+    v = post(client, f"/api/sim/{run}/order", {"side": "buy", "notional": 20_000})
+    v = post(client, f"/api/sim/{run}/advance", {"bars": 600})  # past 08:00: funding settles
+    v = post(client, f"/api/sim/{run}/close", {"pct": 100})
+    v = post(client, f"/api/sim/{run}/end")
+    a = client.get(f"/api/accounts/{acc['id']}").json()
+    assert a["balance"] == pytest.approx(v.account.balance, abs=1e-6)  # account == session
+    ledger = client.get(f"/api/accounts/{acc['id']}/ledger").json()
+    kinds = [e["kind"] for e in ledger]
+    assert kinds[0] == "deposit" and kinds.count("fee") == 2 and "funding" in kinds
+    total = sum(e["amount"] for e in ledger)
+    assert total == pytest.approx(a["balance"], abs=1e-6)
+    assert all(
+        abs(e["balance_after"] - sum(x["amount"] for x in ledger[: i + 1])) < 1e-6
+        for i, e in enumerate(ledger)
+    )
+    fund = next(e for e in ledger if e["kind"] == "funding")
+    assert fund["amount"] < 0  # a long pays a positive rate
+
+
+def test_reset_keeps_history_and_restores_the_balance(client: TestClient) -> None:
+    acc = account(client)
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic", "account_id": acc["id"]})
+    assert (
+        client.post("/api/sim", json={"account_id": acc["id"]}).status_code == 409
+    )  # one at a time
+    assert client.post(f"/api/accounts/{acc['id']}/reset").status_code == 409  # session running
+    post(client, f"/api/sim/{v.run_id}/order", {"side": "sell", "notional": 5000})
+    post(client, f"/api/sim/{v.run_id}/end")
+    before = client.get(f"/api/accounts/{acc['id']}/ledger").json()
+    r = client.post(f"/api/accounts/{acc['id']}/reset").json()
+    assert r["balance"] == pytest.approx(10_000) and r["reset_at"]
+    after = client.get(f"/api/accounts/{acc['id']}/ledger").json()
+    assert after[: len(before)] == before and after[-1]["kind"] == "reset"
+
+
+def test_idempotency_and_recorded_rejections(client: TestClient) -> None:
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic"})
+    run = v.run_id
+    body = {"side": "buy", "notional": 1000, "client_order_id": "abc-1"}
+    post(client, f"/api/sim/{run}/order", body)
+    post(client, f"/api/sim/{run}/order", body)  # the same click twice
+    bad = client.post(
+        f"/api/sim/{run}/order", json={"side": "buy", "type": "limit", "qty": 0.01, "price": 1e9}
+    )
+    assert bad.status_code == 200  # a buy limit above the price fills at once (taker)
+    rej = client.post(f"/api/sim/{run}/order", json={"side": "sell", "qty": 1, "stop_price": 1})
+    assert rej.status_code == 400 and "stop loss must be above" in rej.json()["detail"]
+    orders = client.get(f"/api/sim/{run}/orders").json()
+    assert [o["client_order_id"] for o in orders].count("abc-1") == 1
+    last = orders[-1]
+    assert last["status"] == "REJECTED"
+    assert last["history"][-1]["reason"] == "stop loss must be above the price for a short"
+    types = [e["event_type"] for e in client.get(f"/api/sim/{run}/events").json()]
+    assert types[0] == "session_started" and "order_rejected" in types
+
+
+def test_events_are_sequenced_and_append_only(client: TestClient, tmp_path: Path) -> None:
+    v = post(client, "/api/sim", {"seed": 1, "data_origin": "synthetic"})
+    run = v.run_id
+    post(client, f"/api/sim/{run}/order", {"side": "buy", "notional": 1000, "stop_price": 1})
+    assert (
+        client.post(
+            f"/api/sim/{run}/ui-event", json={"type": "timeframe_changed", "detail": "1h"}
+        ).status_code
+        == 204
+    )
+    assert client.post(f"/api/sim/{run}/ui-event", json={"type": "keystroke"}).status_code == 422
+    post(client, f"/api/sim/{run}/advance", {"bars": 30})
+    post(client, f"/api/sim/{run}/end")
+    ev = client.get(f"/api/sim/{run}/events").json()
+    assert [e["seq"] for e in ev] == list(range(1, len(ev) + 1))
+    assert ev[-1]["event_type"] == "session_ended"
+    assert any(
+        e["event_type"] == "timeframe_changed" and e["payload"] == {"detail": "1h"} for e in ev
+    )
+    times = [e["event_time"] for e in ev if e["event_time"]]
+    assert times == sorted(times)  # replay time never goes back
+    eng = create_engine(db_url(tmp_path))
+    with eng.connect() as c:
+        for q in ("UPDATE session_events SET event_type='x'", "DELETE FROM account_ledger"):
+            with pytest.raises(Exception, match="append-only"):
+                c.execute(text(q))
+
+
+def test_prop_breach_marks_the_account_until_reset(client: TestClient) -> None:
+    acc = account(client)
+    v = post(
+        client,
+        "/api/sim",
+        {
+            "seed": 1,
+            "data_origin": "synthetic",
+            "account_id": acc["id"],
+            "profile_id": "breakout_turbo",
+        },
+    )
+    run = v.run_id
+    post(client, f"/api/sim/{run}/order", {"side": "buy", "notional": 100_000})  # 10x
+    while v.status == "active":
+        v = post(client, f"/api/sim/{run}/advance", {"bars": 60})
+    assert v.status == "breached"
+    a = client.get(f"/api/accounts/{acc['id']}").json()
+    assert a["status"] == "breached"
+    assert client.post("/api/sim", json={"account_id": acc["id"]}).status_code == 409
+    assert client.post(f"/api/accounts/{acc['id']}/reset").json()["status"] == "active"
+    types = [e["event_type"] for e in client.get(f"/api/sim/{run}/events").json()]
+    assert "risk_breach" in types
+
+
+def test_new_response_numbers_are_whitelisted_bookkeeping() -> None:
+    from quorum.api.accounts import AccountOut, LedgerEntryOut
+    from quorum.api.sim import OrderRecordOut, SessionEventOut
+    from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
+
+    # D-032: account and ledger state is bookkeeping (like a broker statement), not a metric
+    allowed = WHITELIST | {
+        "AccountOut.starting_balance",
+        "AccountOut.balance",
+        "AccountOut.realized_pnl",
+        "AccountOut.fees",
+        "AccountOut.funding",
+        "AccountOut.sessions",
+        "LedgerEntryOut.id",
+        "LedgerEntryOut.amount",
+        "LedgerEntryOut.balance_after",
+        "OrderRecordOut.qty",
+        "OrderRecordOut.price",
+        "SessionEventOut.seq",
+        "SessionEventOut.schema_version",
+    }
+    for m in (AccountOut, LedgerEntryOut, OrderRecordOut, SessionEventOut):
+        assert [v for v in numeric_violations(m) if v not in allowed] == [], m.__name__
