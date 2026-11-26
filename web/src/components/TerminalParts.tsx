@@ -2,6 +2,7 @@
 import { Suspense, lazy, type ReactNode } from "react";
 
 import type { SimView } from "../api/client";
+import type { DragHandler } from "./CandleChart";
 import { money } from "../lib/format";
 import { Link } from "../lib/router";
 import { Button } from "./Button";
@@ -75,6 +76,7 @@ export function TerminalLayout({
   busy,
   error,
   onEnd,
+  onDrag,
   controls,
   side,
   position,
@@ -83,6 +85,7 @@ export function TerminalLayout({
   busy: boolean;
   error: Error | null;
   onEnd: () => void;
+  onDrag?: DragHandler;
   controls?: ReactNode;
   side: ReactNode;
   position: ReactNode;
@@ -132,7 +135,7 @@ export function TerminalLayout({
           {controls}
           <div className="rounded-lg border border-line bg-surface-1 p-2">
             <Suspense fallback={<div className="h-[420px]" />}>
-              <CandleChart view={view} />
+              <CandleChart view={view} onDrag={onDrag} />
             </Suspense>
           </div>
         </div>

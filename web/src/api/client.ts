@@ -20,6 +20,8 @@ export type SimView = S["SimView"];
 export type SimStartIn = S["SimStartIn"];
 export type DecisionIn = S["DecisionIn"];
 export type OrderIn = S["OrderIn"];
+export type TpSlIn = S["TpSlIn"];
+export type ModifyIn = S["ModifyIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -101,7 +103,22 @@ export const api = {
   simAdvance(id: string, bars = 1, from = 0): Promise<SimView> {
     return request(`/sim/${id}/advance?from_bar=${from}`, json({ bars }));
   },
-  simOrder(id: string, body: OrderIn, from = 0): Promise<SimView> {
+  simOrder(id: string, body: Partial<OrderIn> & Pick<OrderIn, "side">, from = 0): Promise<SimView> {
     return request(`/sim/${id}/order?from_bar=${from}`, json(body));
+  },
+  simTpsl(id: string, body: TpSlIn, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/tpsl?from_bar=${from}`, json(body));
+  },
+  simClose(id: string, pct: 25 | 50 | 75 | 100, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/close?from_bar=${from}`, json({ pct }));
+  },
+  simCancel(id: string, orderId: string, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/orders/${orderId}?from_bar=${from}`, { method: "DELETE" });
+  },
+  simModify(id: string, orderId: string, body: ModifyIn, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/orders/${orderId}?from_bar=${from}`, { ...json(body), method: "PATCH" });
+  },
+  simLeverage(id: string, leverage: number, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/leverage?from_bar=${from}`, json({ leverage }));
   },
 };

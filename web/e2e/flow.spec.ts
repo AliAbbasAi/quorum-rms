@@ -149,7 +149,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByText("Time taken to decide")).toBeAttached();
 });
 
-test("replay simulator: play, buy with a stop, close, end, open the report", async ({ page }) => {
+test("replay simulator: buy, sell to flip short, limit order, cancel, close, report", async ({ page }) => {
   await page.goto("/sim");
   await page.getByRole("button", { name: "Start session" }).click(); // Replay is the default mode
   await expect(page.getByText(/Candle 0 of \d+/)).toBeVisible();
@@ -159,19 +159,37 @@ test("replay simulator: play, buy with a stop, close, end, open the report", asy
   await expect(page.getByText(/Candle 1 of \d+/)).toBeVisible();
 
   const order = page.getByRole("region", { name: "Order" });
-  await order.getByRole("button", { name: "25%" }).click(); // 50% is preselected
-  await order.getByLabel("Stop loss (price)").fill("1"); // far below: will not trigger
-  await order.getByRole("button", { name: "Buy" }).click();
   const position = page.getByRole("region", { name: "Position" });
-  await expect(position.getByText("Long")).toBeVisible();
-  await expect(order.getByRole("button", { name: "Sell" })).toBeDisabled(); // no hedging
+  await order.getByRole("button", { name: "Buy / Long" }).click(); // 1,000 USDT market
+  await expect(position.getByText(/Long · 10×/)).toBeVisible();
+
+  // one-way mode: selling twice the size closes the long and opens a short
+  await order.getByLabel("Size").fill("2000");
+  await order.getByRole("button", { name: "Sell / Short" }).click();
+  await expect(position.getByText(/Short · 10×/)).toBeVisible();
+  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+
+  // a wrong-side stop is refused with the reason
+  await position.getByLabel("Stop loss").fill("1");
+  await position.getByRole("button", { name: "Update" }).click();
+  await expect(page.getByRole("alert")).toContainText("stop loss must be above the price for a short");
+
+  // resting limit: placed, listed, cancelled
+  await order.getByRole("button", { name: "Limit" }).click();
+  await order.getByLabel("Limit price").fill("999999");
+  await order.getByLabel("Size").fill("100");
+  await order.getByRole("button", { name: "Sell / Short" }).click();
+  const open = page.getByRole("region", { name: /Open orders · 1/ });
+  await expect(open).toBeVisible();
+  await open.getByRole("button", { name: /Cancel sell limit/ }).click();
+  await expect(page.getByRole("region", { name: /Open orders · 0/ })).toBeVisible();
 
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByText(/Candle ([3-9]|\d\d+) of \d+/)).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
 
   await position.getByRole("button", { name: "All" }).click();
-  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: /Closed trades · 2/ })).toBeVisible();
   await expect(position.getByText("Flat")).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();

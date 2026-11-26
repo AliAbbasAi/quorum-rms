@@ -1,6 +1,10 @@
 # SIM_SPEC — Replay trading must behave like a real futures platform
 
-Status: **Approved 2026-11-26 with the default answers (D-030).** Build target: every case in §9 is an automated test, and "parity" means all of them pass.
+Status: **Approved 2026-11-26 (D-030) and built.** Cases S01-S20 are automated tests in
+`backend/tests/unit/sim/test_free.py` (all pass); S21 (state persisted between requests) and S22 (no candle
+after the current one is sent) are covered by `tests/integration/test_sim_api.py`; flip, refused wrong-side
+stop, limit place/cancel run end to end in `web/e2e/flow.spec.ts`; dragging SL checked by hand in the browser
+(moved, and refused + snapped back on the wrong side). Build target: every case in §9 is an automated test, and "parity" means all of them pass.
 
 Reference platform: **Binance USD-M perpetual futures, one-way position mode**, standard (VIP 0)
 account. Values marked **[verify]** are from memory of Binance's public rules and must be checked

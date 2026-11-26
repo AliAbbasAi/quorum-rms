@@ -89,6 +89,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/{run_id}/tpsl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tpsl */
+        post: operations["tpsl_api_sim__run_id__tpsl_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close */
+        post: operations["close_api_sim__run_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/orders/{order_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel */
+        delete: operations["cancel_api_sim__run_id__orders__order_id__delete"];
+        options?: never;
+        head?: never;
+        /** Modify */
+        patch: operations["modify_api_sim__run_id__orders__order_id__patch"];
+        trace?: never;
+    };
+    "/api/sim/{run_id}/leverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leverage */
+        post: operations["leverage_api_sim__run_id__leverage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/{run_id}/end": {
         parameters: {
             query?: never;
@@ -354,6 +423,15 @@ export interface components {
             /** Close */
             close: number;
         };
+        /** CloseIn */
+        CloseIn: {
+            /**
+             * Pct
+             * @default 100
+             * @enum {integer}
+             */
+            pct: 25 | 50 | 75 | 100;
+        };
         /** ClosedTradeOut */
         ClosedTradeOut: {
             /** Trade Id */
@@ -526,6 +604,11 @@ export interface components {
             /** Row Warnings */
             row_warnings: components["schemas"]["RowError"][];
         };
+        /** LeverageIn */
+        LeverageIn: {
+            /** Leverage */
+            leverage: number;
+        };
         /** Limits */
         Limits: {
             /** Daily Loss Pct */
@@ -684,6 +767,38 @@ export interface components {
             /** Notes */
             notes: string[];
         };
+        /** ModifyIn */
+        ModifyIn: {
+            /** Price */
+            price?: number | null;
+            /** Qty */
+            qty?: number | null;
+        };
+        /** OpenOrderOut */
+        OpenOrderOut: {
+            /** Id */
+            id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "limit" | "stop_market";
+            /** Price */
+            price: number;
+            /** Qty */
+            qty: number;
+            /** Reduce Only */
+            reduce_only: boolean;
+            /** Stop Price */
+            stop_price: number | null;
+            /** Target Price */
+            target_price: number | null;
+        };
         /** OptionsOut */
         OptionsOut: {
             /** Size Pct Equity */
@@ -698,18 +813,31 @@ export interface components {
         /** OrderIn */
         OrderIn: {
             /**
-             * Kind
+             * Side
              * @enum {string}
              */
-            kind: "BUY" | "SELL" | "CLOSE" | "SET_TPSL";
-            /** Size Pct Equity */
-            size_pct_equity?: (25 | 50 | 100 | 200 | 400) | null;
+            side: "buy" | "sell";
+            /**
+             * Type
+             * @default market
+             * @enum {string}
+             */
+            type: "market" | "limit" | "stop_market";
+            /** Qty */
+            qty?: number | null;
+            /** Notional */
+            notional?: number | null;
+            /** Price */
+            price?: number | null;
+            /**
+             * Reduce Only
+             * @default false
+             */
+            reduce_only: boolean;
             /** Stop Price */
             stop_price?: number | null;
             /** Target Price */
             target_price?: number | null;
-            /** Close Pct */
-            close_pct?: (25 | 50 | 75 | 100) | null;
             /** Reason Tag */
             reason_tag?: string | null;
             /** Confidence 1To5 */
@@ -780,6 +908,10 @@ export interface components {
             unrealized: number;
             /** Adds */
             adds: number;
+            /** Liquidation Price */
+            liquidation_price: number | null;
+            /** Margin */
+            margin: number;
         };
         /**
          * ProfileProvenance
@@ -1089,6 +1221,14 @@ export interface components {
             trades: components["schemas"]["ClosedTradeOut"][];
             /** Decisions Made */
             decisions_made: number;
+            /** Open Orders */
+            open_orders: components["schemas"]["OpenOrderOut"][];
+            /** Leverage */
+            leverage: number;
+            /** Max Leverage */
+            max_leverage: number;
+            /** Available */
+            available: number;
             /** Session Id */
             session_id: string | null;
         };
@@ -1120,6 +1260,13 @@ export interface components {
             daily_floor: number | null;
             /** Max Loss Floor */
             max_loss_floor: number | null;
+        };
+        /** TpSlIn */
+        TpSlIn: {
+            /** Stop Price */
+            stop_price?: number | null;
+            /** Target Price */
+            target_price?: number | null;
         };
         /**
          * TradeOut
@@ -1371,6 +1518,194 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tpsl_api_sim__run_id__tpsl_post: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TpSlIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_api_sim__run_id__close_post: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_sim__run_id__orders__order_id__delete: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    modify_api_sim__run_id__orders__order_id__patch: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+                order_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leverage_api_sim__run_id__leverage_post: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeverageIn"];
             };
         };
         responses: {
