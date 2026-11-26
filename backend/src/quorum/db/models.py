@@ -44,7 +44,9 @@ class SessionRow(Base):
     __tablename__ = "sessions"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True, default=new_id)
-    upload_id: Mapped[str] = mapped_column(ForeignKey("uploads.id"), index=True)
+    upload_id: Mapped[str | None] = mapped_column(
+        ForeignKey("uploads.id"), index=True, nullable=True
+    )
     preset: Mapped[str] = mapped_column(String(64))
     mapping_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     starting_balance: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -52,6 +54,23 @@ class SessionRow(Base):
     session_json: Mapped[str] = mapped_column(Text)  # CanonicalSession
     ingestion_json: Mapped[str] = mapped_column(Text)  # IngestionSummary + warnings
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SimulationRunRow(Base):
+    """A replay simulator run; `state_json` is the engine's SimState (D-028)."""
+
+    __tablename__ = "simulation_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    scenario_id: Mapped[str] = mapped_column(String(64))
+    profile_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    account_size: Mapped[float] = mapped_column(Float)
+    status: Mapped[str] = mapped_column(String(16))  # active | finished | breached
+    data_origin: Mapped[str] = mapped_column(String(16))
+    state_json: Mapped[str] = mapped_column(Text)
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("sessions.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class ReportRow(Base):

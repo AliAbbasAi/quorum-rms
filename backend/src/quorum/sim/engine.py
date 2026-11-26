@@ -98,6 +98,8 @@ class BarMark(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     bar: int
+    open_ms: int
+    close_ms: int
     balance: float
     equity_close: float
     equity_worst: float
@@ -458,6 +460,8 @@ def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int) -> None:
             eq_worst = st.balance
         mark = BarMark(
             bar=i,
+            open_ms=int(bars.open_time[i]),
+            close_ms=int(bars.close_time[i]),
             balance=st.balance,
             equity_close=equity(st, c),
             equity_worst=eq_worst,

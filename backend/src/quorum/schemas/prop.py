@@ -134,6 +134,7 @@ RuleName = Literal[
     "max_days",
     "consistency",
     "profitable_days",
+    "max_open_risk",  # simulator only (live floating loss)
 ]
 
 
