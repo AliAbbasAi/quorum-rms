@@ -45,7 +45,20 @@ from quorum.sim.engine import (
     unrealized,
 )
 from quorum.sim.finalize import finalize
-from quorum.sim.free import OrderIn, advance, place_order
+from quorum.sim.free import (
+    ModifyIn,
+    OrderIn,
+    TpSlIn,
+    advance,
+    cancel_order,
+    close_position,
+    liquidation_price,
+    max_leverage,
+    modify_order,
+    place_order,
+    set_leverage,
+    set_tpsl,
+)
 from quorum.sim.scenario import MarketContext, ScenarioSpec, build_context, pick_scenario
 
 BarsLoader = Callable[[ScenarioSpec], Bars]
@@ -158,6 +171,33 @@ class PositionOut(BaseModel):
     target: float | None
     unrealized: float
     adds: int
+    liquidation_price: float | None  # free play (D-030)
+    margin: float  # position notional / leverage
+
+
+class OpenOrderOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    id: str
+    side: Literal["buy", "sell"]
+    type: Literal["limit", "stop_market"]
+    price: float
+    qty: float
+    reduce_only: bool
+    stop_price: float | None
+    target_price: float | None
+
+
+class CloseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    pct: Literal[25, 50, 75, 100] = 100
+
+
+class LeverageIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    leverage: float = Field(ge=1, le=125)
 
 
 class AccountOut(BaseModel):
@@ -218,6 +258,10 @@ class SimView(BaseModel):
     limits: LimitsOut | None
     trades: list[ClosedTradeOut]
     decisions_made: int
+    open_orders: list[OpenOrderOut]
+    leverage: float
+    max_leverage: float
+    available: float  # equity less position margin (free play)
     session_id: str | None  # set once the run is finished: report and prop check live there
 
 
@@ -360,6 +404,8 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars, from_bar: int = 0) ->
             target=pos.target,
             unrealized=unrealized(pos, price),
             adds=pos.adds,
+            liquidation_price=liquidation_price(st) if st.mode == "free" else None,
+            margin=pos.qty * price / st.leverage,
         )
         if pos
         else None,
@@ -378,6 +424,22 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars, from_bar: int = 0) ->
             for t in st.trades
         ],
         decisions_made=len(st.decisions),
+        open_orders=[
+            OpenOrderOut(
+                id=o.id,
+                side=o.side,
+                type=o.type,
+                price=o.price,
+                qty=o.qty,
+                reduce_only=o.reduce_only,
+                stop_price=o.stop_price,
+                target_price=o.target_price,
+            )
+            for o in st.orders
+        ],
+        leverage=st.leverage,
+        max_leverage=max_leverage(rs),
+        available=equity(st, price) - (pos.qty * price / st.leverage if pos else 0.0),
         session_id=row.session_id,
     )
 
@@ -520,16 +582,48 @@ def sim_router(
         save(s, row, st, bars)
         return _view(row, st, bars, from_bar)
 
-    @router.post("/{run_id}/order", response_model=SimView)
-    def order(run_id: str, body: OrderIn, s: DB, from_bar: FromBar = 0) -> SimView:
+    def _act(
+        s: Session,
+        run_id: str,
+        from_bar: int,
+        f: Callable[[SimState, Bars, MarketContext], SimState],
+    ) -> SimView:
         row, st, bars, ctx = load(s, run_id)
         _ended(st)
         try:
-            st = place_order(st, bars, ctx, body, now_ms=_now_ms())
+            st = f(st, bars, ctx)
         except SimError as exc:
             raise HTTPException(400, str(exc)) from exc
         save(s, row, st, bars)
         return _view(row, st, bars, from_bar)
+
+    @router.post("/{run_id}/order", response_model=SimView)
+    def order(run_id: str, body: OrderIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(s, run_id, from_bar, lambda st, b, c: place_order(st, b, c, body, _now_ms()))
+
+    @router.post("/{run_id}/tpsl", response_model=SimView)
+    def tpsl(run_id: str, body: TpSlIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(s, run_id, from_bar, lambda st, b, c: set_tpsl(st, b, c, body, _now_ms()))
+
+    @router.post("/{run_id}/close", response_model=SimView)
+    def close(run_id: str, body: CloseIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(
+            s, run_id, from_bar, lambda st, b, c: close_position(st, b, c, body.pct, _now_ms())
+        )
+
+    @router.delete("/{run_id}/orders/{order_id}", response_model=SimView)
+    def cancel(run_id: str, order_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(s, run_id, from_bar, lambda st, b, c: cancel_order(st, order_id))
+
+    @router.patch("/{run_id}/orders/{order_id}", response_model=SimView)
+    def modify(run_id: str, order_id: str, body: ModifyIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(s, run_id, from_bar, lambda st, b, c: modify_order(st, b, order_id, body))
+
+    @router.post("/{run_id}/leverage", response_model=SimView)
+    def leverage(run_id: str, body: LeverageIn, s: DB, from_bar: FromBar = 0) -> SimView:
+        return _act(
+            s, run_id, from_bar, lambda st, b, c: set_leverage(st, b, body.leverage, _ruleset(st))
+        )
 
     @router.post("/{run_id}/end", response_model=SimView)
     def end(run_id: str, s: DB, from_bar: FromBar = 0) -> SimView:

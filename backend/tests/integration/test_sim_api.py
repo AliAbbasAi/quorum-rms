@@ -147,6 +147,15 @@ def test_live_limits_shown_when_playing_a_profile(client: TestClient) -> None:
 # D-028: live account state while playing is simulator bookkeeping (a broker screen), plus
 # candles (chart series), counts and configured options. Metrics come from the report.
 SIM_WHITELIST = WHITELIST | {
+    "SimView.leverage",
+    "SimView.max_leverage",
+    "SimView.available",
+    "PositionOut.liquidation_price",
+    "PositionOut.margin",
+    "OpenOrderOut.price",
+    "OpenOrderOut.qty",
+    "OpenOrderOut.stop_price",
+    "OpenOrderOut.target_price",
     "SimView.first_index",
     "SimView.candles_shown",
     "SimView.window_candles",
@@ -209,30 +218,56 @@ def test_offline_candle_file_for_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyP
 def test_free_play_runs_orders_and_reveals_one_candle_at_a_time(client: TestClient) -> None:
     r = client.post("/api/sim", json={"seed": 3, "data_origin": "synthetic"})
     v = SimView.model_validate(r.json())
+    run = v.run_id
     assert v.mode == "free" and v.decision_point is None and len(v.candles) == 96
-    assert v.window_candles == 320 and v.candles_shown == 0
-    assert client.post(f"/api/sim/{v.run_id}/decide", json={"action": "HOLD"}).status_code == 400
+    assert v.candles_shown == 0 and v.leverage == 10 and v.max_leverage == 20
+    assert client.post(f"/api/sim/{run}/decide", json={"action": "HOLD"}).status_code == 400
     price = v.candles[-1].close
     r = client.post(
-        f"/api/sim/{v.run_id}/order",
-        json={"kind": "BUY", "size_pct_equity": 50, "stop_price": price * 0.99},
+        f"/api/sim/{run}/order", json={"side": "buy", "notional": 90000, "stop_price": price * 0.99}
     )
     assert r.status_code == 200, r.text
     v = SimView.model_validate(r.json())
     assert v.position is not None and v.position.avg_entry == pytest.approx(price)
+    assert v.position.liquidation_price is not None and v.position.liquidation_price < price
     entry = next(m for m in v.markers if m.kind == "entry")
     assert entry.price == pytest.approx(price) and entry.time == v.candles[-1].time
-    bad = client.post(f"/api/sim/{v.run_id}/order", json={"kind": "SELL", "size_pct_equity": 25})
-    assert bad.status_code == 400 and "close the open position" in bad.json()["detail"]
+    # one-way mode: selling more than the long flips it short
+    qty = v.position.qty
+    v = SimView.model_validate(
+        client.post(f"/api/sim/{run}/order", json={"side": "sell", "qty": qty * 1.5}).json()
+    )
+    assert v.position is not None and v.position.side == "short"
+    assert v.position.qty == pytest.approx(qty * 0.5) and len(v.trades) == 1
+    bad = client.post(f"/api/sim/{run}/tpsl", json={"stop_price": price * 0.5})
+    assert bad.status_code == 400 and "stop loss must be above" in bad.json()["detail"]
+    ok = client.post(f"/api/sim/{run}/tpsl", json={"stop_price": price * 1.05})
+    assert SimView.model_validate(ok.json()).position.stop == pytest.approx(price * 1.05)  # type: ignore[union-attr]
+    # resting orders: place, modify, cancel
+    lim = client.post(
+        f"/api/sim/{run}/order",
+        json={"side": "sell", "type": "limit", "price": price * 1.2, "qty": 0.01},
+    )
+    v = SimView.model_validate(lim.json())
+    oid = v.open_orders[0].id
+    v = SimView.model_validate(
+        client.patch(f"/api/sim/{run}/orders/{oid}", json={"price": price * 1.3}).json()
+    )
+    assert v.open_orders[0].price == pytest.approx(price * 1.3)
+    v = SimView.model_validate(client.delete(f"/api/sim/{run}/orders/{oid}").json())
+    assert v.open_orders == []
+    v = SimView.model_validate(client.post(f"/api/sim/{run}/close", json={"pct": 100}).json())
+    assert v.position is None and len(v.trades) == 2
+    assert client.post(f"/api/sim/{run}/leverage", json={"leverage": 30}).status_code == 400
 
-    r = client.post(f"/api/sim/{v.run_id}/advance?from_bar=96", json={"bars": 1})
+    r = client.post(f"/api/sim/{run}/advance?from_bar=96", json={"bars": 1})
     w = SimView.model_validate(r.json())
     assert w.first_index == 96 and len(w.candles) == 1 and w.candles_shown == 1  # only the new one
     while w.status == "active":
         w = SimView.model_validate(
-            client.post(f"/api/sim/{v.run_id}/advance?from_bar=400", json={"bars": 20}).json()
+            client.post(f"/api/sim/{run}/advance?from_bar=400", json={"bars": 20}).json()
         )
-    assert w.status == "finished" and w.session_id and w.candles_shown == 320
+    assert w.status == "finished" and w.session_id
     rep = Report.model_validate(client.get(f"/api/sessions/{w.session_id}/report").json())
     f16 = next(f for f in rep.behavioral if f.id == "F16")
     assert f16.measured.status == "not_computable"  # speed-dependent in free play

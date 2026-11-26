@@ -137,6 +137,11 @@ SIM_WINDOW_TO: Final = "2025-10-01"
 SIM_FEE_RATE: Final = 0.0004  # per side, of notional (Breakout crypto fee, verified 2026-11-26)
 SIM_MAINT_MARGIN: Final = 0.005  # liquidation when equity < 0.5% of position notional
 SIM_LEVERAGE_CAP: Final = 10.0
+# Replay trading parity (D-030, docs/SIM_SPEC.md). Fees unverified (Binance page needs login):
+SIM_MAKER_FEE: Final = 0.0002
+SIM_TAKER_FEE: Final = 0.0005
+SIM_MAINT_RATE: Final = {"BTCUSDT": 0.004, "ETHUSDT": 0.005}  # tier 1; BTC verified, ETH not
+SIM_MAX_LEVERAGE: Final = 20
 SIM_SIZE_OPTIONS: Final = (25, 50, 100, 200, 400)  # % of equity (SCHEMA.md §3)
 SIM_STOP_OPTIONS: Final = (0.5, 1.0, 2.0, 3.0)  # x ATR(14)
 SIM_TARGET_OPTIONS: Final = (1, 2, 3)  # R

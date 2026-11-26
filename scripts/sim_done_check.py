@@ -11,6 +11,7 @@ data_origin="synthetic" (CLAUDE.md research integrity); only the prices are real
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 from pathlib import Path
@@ -23,9 +24,9 @@ from quorum.engine.prop.ruleset import load_ruleset
 from quorum.engine.prop.sim_eval import evaluate_sim
 from quorum.market.cache import load_bars
 from quorum.report.build import build_report
-from quorum.sim.engine import DecisionIn, allowed_actions, decide, new_state
+from quorum.sim.engine import DecisionIn, SimError, allowed_actions, decide, new_state
 from quorum.sim.finalize import finalize
-from quorum.sim.free import OrderIn, advance, place_order
+from quorum.sim.free import OrderIn, advance, close_position, place_order
 from quorum.sim.scenario import build_context, pick_scenario
 
 SIM_IDS = ("F13", "F14", "F15", "F16", "F17", "F19", "F20", "F21", "F22")
@@ -73,27 +74,30 @@ def play_free_step(st, bars, ctx, rs, rng, clock):  # type: ignore[no-untyped-de
         pos.avg_entry if pos else None,
         pos.side if pos else None,
     )
-    o: dict[str, Any] | None = None
+    eq = st.balance + (
+        0.0
+        if pos is None
+        else (price - pos.avg_entry) * pos.qty * (1 if pos.side == "long" else -1)
+    )
     act = d["action"]
     if act in ("ENTER_LONG", "ENTER_SHORT") and pos is None:
         s = 1 if act == "ENTER_LONG" else -1
         stop = price * (1 - s * d["stop_atr_mult"] / 200)  # 0.5 / 1 / 1.5 % away
-        o = {
-            "kind": "BUY" if s > 0 else "SELL",
-            "size_pct_equity": d["size_pct_equity"],
+        o: dict[str, Any] = {
+            "side": "buy" if s > 0 else "sell",
+            "notional": eq * d["size_pct_equity"] / 100,
             "stop_price": stop,
             "reason_tag": d.get("reason_tag"),
         }
         if d.get("target_r"):
             o["target_price"] = price + d["target_r"] * (price - stop)
-    elif act == "EXIT" and pos is not None:
-        o = {"kind": "CLOSE", "close_pct": 100}
-    elif act == "REDUCE" and pos is not None:
-        o = {"kind": "CLOSE", "close_pct": 50}
-    elif act == "ADD" and pos is not None:
-        o = {"kind": "BUY" if pos.side == "long" else "SELL", "size_pct_equity": 25}
-    if o is not None:
         st = place_order(st, bars, ctx, OrderIn(**o), now_ms=clock)
+    elif act in ("EXIT", "REDUCE") and pos is not None:
+        st = close_position(st, bars, ctx, 100 if act == "EXIT" else 50, now_ms=clock)
+    elif act == "ADD" and pos is not None:
+        side = "buy" if pos.side == "long" else "sell"
+        with contextlib.suppress(SimError):  # not enough margin: skip the add
+            st = place_order(st, bars, ctx, OrderIn(side=side, notional=eq * 0.25), now_ms=clock)
     return advance(st, bars, ctx, rs, n=st.spec.dp_every)
 
 

@@ -16,6 +16,7 @@ Mechanics
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Literal
 
@@ -84,6 +85,7 @@ class Position(BaseModel):
     best_price: float
     entry_decision_id: str
     opened_ms: int | None = None  # free play: filled at a bar's close, not at an open
+    tpsl_from_bar: int = 0  # free play: TP/SL are checked from this bar on (D-030 rule 7)
 
 
 class DPState(BaseModel):
@@ -106,6 +108,24 @@ class BarMark(BaseModel):
     equity_worst: float
     floating_worst: float
     in_position: bool
+
+
+class PendingOrder(BaseModel):
+    """Free play (D-030): a resting Limit or Stop-Market order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    side: Literal["buy", "sell"]
+    type: Literal["limit", "stop_market"]
+    price: float  # limit price or stop trigger
+    qty: float
+    reduce_only: bool = False
+    stop_price: float | None = None  # attached SL / TP, active once filled
+    target_price: float | None = None
+    created_bar: int
+    reason_tag: str | None = None
+    confidence_1to5: int | None = None
 
 
 class ObsPoint(BaseModel):
@@ -146,6 +166,9 @@ class SimState(BaseModel):
     exits: list[ExitInfo] = Field(default_factory=list)
     marks: list[BarMark] = Field(default_factory=list)
     obs: list[ObsPoint] = Field(default_factory=list)
+    leverage: float = 10.0  # free play (D-030)
+    orders: list[PendingOrder] = Field(default_factory=list)
+    order_seq: int = 0
     status: Status = "active"
     profile_id: str | None = None
     live: LiveState | None = None
@@ -223,12 +246,12 @@ def _fee(qty: float, price: float) -> float:
     return rules.SIM_FEE_RATE * qty * price
 
 
-def _close_qty(st: SimState, qty: float, price: float) -> None:
+def _close_qty(st: SimState, qty: float, price: float, fee_rate: float | None = None) -> None:
     pos = st.position
     assert pos is not None
     qty = min(qty, pos.qty)
     gross = _sign(pos.side) * qty * (price - pos.avg_entry)
-    fee = _fee(qty, price)
+    fee = _fee(qty, price) if fee_rate is None else fee_rate * qty * price
     st.balance += gross - fee
     pos.realized_gross += gross
     pos.fees += fee
@@ -404,11 +427,16 @@ def _execute(st: SimState, bars: Bars, ctx: MarketContext, d: DecisionIn, dec_id
 
 
 def _intrabar_exit(
-    pos: Position, o: float, h: float, low: float, balance: float
+    pos: Position,
+    o: float,
+    h: float,
+    low: float,
+    balance: float,
+    maint_rate: float = rules.SIM_MAINT_MARGIN,
 ) -> tuple[str, float] | None:
     """(reason, price) if the position is closed inside this bar, else None."""
     s = _sign(pos.side)
-    maint = rules.SIM_MAINT_MARGIN * pos.qty * pos.avg_entry
+    maint = maint_rate * pos.qty * pos.avg_entry
     liq = pos.avg_entry + s * (maint - balance) / pos.qty
     worst = low if s > 0 else h
     best = h if s > 0 else low
@@ -445,8 +473,20 @@ def _weekend(ms: int) -> bool:
     return _dt(ms).weekday() >= 5
 
 
-def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int, free: bool = False) -> None:
-    """Process bars st.bar+1 .. until (inclusive); stop early on an exit or a breach."""
+def _advance(
+    st: SimState,
+    bars: Bars,
+    rs: RuleSet | None,
+    until: int,
+    free: bool = False,
+    maint_rate: float = rules.SIM_MAINT_MARGIN,
+    hook: Callable[[SimState, int], None] | None = None,
+    exit_fee: float | None = None,
+) -> None:
+    """Process bars st.bar+1 .. until (inclusive); stop early on an exit or a breach.
+
+    `hook(st, i)` runs after the position's own exits in bar i and before the bar is marked
+    (free play: pending orders fill there, D-030)."""
     from quorum.engine.prop.timeline import reset_offset, trading_day
     from quorum.ingestion.parse import get_tz
 
@@ -467,18 +507,29 @@ def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int, free: boo
             pos.best_price = (
                 max(pos.best_price, h) if pos.side == "long" else min(pos.best_price, low)
             )
-            hit = _intrabar_exit(pos, o, h, low, st.balance)
+            live = (
+                pos
+                if i >= pos.tpsl_from_bar
+                else pos.model_copy(update={"stop": None, "target": None})
+            )
+            hit = _intrabar_exit(live, o, h, low, st.balance, maint_rate)
             worst_px = low if pos.side == "long" else h
             floating_worst = unrealized(pos, worst_px if hit is None else hit[1])
             eq_worst = st.balance + floating_worst
             if hit is not None:
                 reason, px = hit
-                _close_qty(st, pos.qty, px)
+                _close_qty(st, pos.qty, px, exit_fee)
                 _finish_trade(st, bars, i, reason, int(bars.close_time[i]), None)
                 exited = True
         else:
             floating_worst = 0.0
             eq_worst = st.balance
+        if hook is not None:
+            hook(st, i)
+            if st.position is not None:  # a position opened or changed inside this bar
+                fw = unrealized(st.position, low if st.position.side == "long" else h)
+                floating_worst = min(floating_worst, fw)
+                eq_worst = min(eq_worst, st.balance + fw)
         mark = BarMark(
             bar=i,
             open_ms=int(bars.open_time[i]),
@@ -506,7 +557,9 @@ def _advance(st: SimState, bars: Bars, rs: RuleSet | None, until: int, free: boo
             )
             if st.live.breach is not None:
                 if st.position is not None:  # firms close everything on a hard breach
-                    _close_qty(st, st.position.qty, low if st.position.side == "long" else h)
+                    _close_qty(
+                        st, st.position.qty, low if st.position.side == "long" else h, exit_fee
+                    )
                     _finish_trade(st, bars, i, "manual", int(bars.close_time[i]), None)
                 st.status = "breached"
                 st.dp = None
