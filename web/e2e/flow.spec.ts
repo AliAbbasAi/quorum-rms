@@ -182,7 +182,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   // resting limit: placed, listed, cancelled
   await order.getByRole("button", { name: "Limit" }).click();
   await order.getByLabel("Limit price").fill("999999");
-  await order.getByLabel("Size").fill("100");
+  await order.getByLabel("Size").fill("2000"); // >= 0.001 BTC at the limit price (min qty)
   await order.getByRole("button", { name: "Sell / Short" }).click();
   const open = page.getByRole("region", { name: /Open orders · 1/ });
   await expect(open).toBeVisible();

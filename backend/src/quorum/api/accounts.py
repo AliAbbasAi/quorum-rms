@@ -35,7 +35,7 @@ class AccountIn(BaseModel):
     starting_balance: float = Field(default=10_000, gt=0, le=10_000_000)
 
 
-class AccountOut(BaseModel):
+class TradingAccountOut(BaseModel):
     """Account state from the ledger (D-028 / D-032 whitelist: account bookkeeping, not metrics)."""
 
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
@@ -123,7 +123,7 @@ def active_run(s: Session, account_id: str) -> SimulationRunRow | None:
     ).first()
 
 
-def _out(s: Session, a: TradingAccountRow) -> AccountOut:
+def _out(s: Session, a: TradingAccountRow) -> TradingAccountOut:
     sums = dict(
         s.execute(
             select(LedgerRow.kind, func.sum(LedgerRow.amount))
@@ -137,7 +137,7 @@ def _out(s: Session, a: TradingAccountRow) -> AccountOut:
         .where(SimulationRunRow.account_id == a.id)
     )
     act = active_run(s, a.id)
-    return AccountOut(
+    return TradingAccountOut(
         id=a.id,
         name=a.name,
         currency=a.currency,
@@ -163,23 +163,23 @@ def accounts_router() -> APIRouter:
             raise HTTPException(404, "account not found")
         return a
 
-    @router.post("", response_model=AccountOut)
-    def create(body: AccountIn, s: DB) -> AccountOut:
+    @router.post("", response_model=TradingAccountOut)
+    def create(body: AccountIn, s: DB) -> TradingAccountOut:
         a = create_account(s, body.name, body.starting_balance)
         s.commit()
         return _out(s, a)
 
-    @router.get("", response_model=list[AccountOut])
-    def list_(s: DB) -> list[AccountOut]:
+    @router.get("", response_model=list[TradingAccountOut])
+    def list_(s: DB) -> list[TradingAccountOut]:
         rows = s.scalars(select(TradingAccountRow).order_by(TradingAccountRow.created_at.desc()))
         return [_out(s, a) for a in rows]
 
-    @router.get("/{account_id}", response_model=AccountOut)
-    def read(account_id: str, s: DB) -> AccountOut:
+    @router.get("/{account_id}", response_model=TradingAccountOut)
+    def read(account_id: str, s: DB) -> TradingAccountOut:
         return _out(s, get(s, account_id))
 
-    @router.post("/{account_id}/reset", response_model=AccountOut)
-    def reset(account_id: str, s: DB) -> AccountOut:
+    @router.post("/{account_id}/reset", response_model=TradingAccountOut)
+    def reset(account_id: str, s: DB) -> TradingAccountOut:
         a = get(s, account_id)
         if active_run(s, a.id) is not None:
             raise HTTPException(409, "end the running session before resetting this account")

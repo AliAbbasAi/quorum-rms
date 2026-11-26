@@ -99,6 +99,19 @@ A test introspects every API response model and fails on any numeric field outsi
 Whitelists: D-024 (counts, configuration, imported trade echoes, prop chart series) and D-028 (the simulator's
 live account state while playing: candles, balance, equity, position, fills, floors, options).
 
+### Accounts, ledger and session events (D-032)
+`trading_accounts(id, name, currency, starting_balance, status active|breached|disabled, created_at, reset_at)`;
+balance = last `balance_after` of its ledger.
+`account_ledger(id, account_id, run_id?, kind deposit|reset|realized_pnl|fee|funding, amount, balance_after, ref?,
+event_time?, created_at)` and `session_events(id, run_id, account_id?, seq, event_type, event_time, ingested_at,
+schema_version, payload_json)` are **append-only** (database triggers refuse UPDATE and DELETE); `seq` is unique per
+run, `event_time` is replay time. Event types: session_started / session_ended, order_new / order_accepted /
+order_filled / order_cancelled / order_rejected / order_expired, order_modified, fill, position_opened /
+position_closed, tpsl_set, leverage_changed, funding_settled, risk_breach, and whitelisted UI events
+(replay_played, replay_paused, timeframe_changed, order_ticket_opened, drawing_added).
+`Execution` adds `reference_price`, `slippage` (price units, adverse) and `order_id`; `CanonicalTrade` adds `funding`
+(received +, paid -; included in `realized_pnl`).
+
 ### Simulator runs (D-028)
 `simulation_runs(id, scenario_id, profile_id?, account_size, status, data_origin, state_json, session_id?)`.
 `state_json` is the engine's `SimState` (spec, decisions, trades, per-candle marks, live limit state). A

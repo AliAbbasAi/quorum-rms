@@ -219,6 +219,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/{run_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders */
+        get: operations["orders_api_sim__run_id__orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Events */
+        get: operations["events_api_sim__run_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/ui-event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ui Event */
+        post: operations["ui_event_api_sim__run_id__ui_event_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/{run_id}/end": {
         parameters: {
             query?: never;
@@ -230,6 +281,75 @@ export interface paths {
         put?: never;
         /** End */
         post: operations["end_api_sim__run_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List */
+        get: operations["list__api_accounts_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["read_api_accounts__account_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset */
+        post: operations["reset_api_accounts__account_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{account_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ledger */
+        get: operations["ledger_api_accounts__account_id__ledger_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -393,6 +513,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountIn */
+        AccountIn: {
+            /**
+             * Name
+             * @default Practice account
+             */
+            name: string;
+            /**
+             * Starting Balance
+             * @default 10000
+             */
+            starting_balance: number;
+        };
         /** AccountOut */
         AccountOut: {
             /** Account Size */
@@ -675,6 +808,28 @@ export interface components {
              */
             to: "day" | "asia" | "london" | "new_york";
         };
+        /** LedgerEntryOut */
+        LedgerEntryOut: {
+            /** Id */
+            id: number;
+            /** Run Id */
+            run_id: string | null;
+            /** Kind */
+            kind: string;
+            /** Amount */
+            amount: number;
+            /** Balance After */
+            balance_after: number;
+            /** Ref */
+            ref: string | null;
+            /** Event Time */
+            event_time: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** LeverageIn */
         LeverageIn: {
             /** Leverage */
@@ -913,6 +1068,40 @@ export interface components {
             reason_tag?: string | null;
             /** Confidence 1To5 */
             confidence_1to5?: number | null;
+            /** Client Order Id */
+            client_order_id?: string | null;
+        };
+        /** OrderRecordOut */
+        OrderRecordOut: {
+            /** Id */
+            id: string;
+            /** Client Order Id */
+            client_order_id: string | null;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "market" | "limit" | "stop_market";
+            /** Qty */
+            qty: number;
+            /** Price */
+            price: number | null;
+            /** Reduce Only */
+            reduce_only: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NEW" | "ACCEPTED" | "FILLED" | "CANCELLED" | "REJECTED" | "EXPIRED";
+            /** History */
+            history: {
+                [key: string]: unknown;
+            }[];
         };
         /** PassProbability */
         PassProbability: {
@@ -1193,6 +1382,26 @@ export interface components {
             trading_day_counts: "opened" | "closed";
             provenance: components["schemas"]["ProfileProvenance"] | null;
         };
+        /** SessionEventOut */
+        SessionEventOut: {
+            /** Seq */
+            seq: number;
+            /** Event Type */
+            event_type: string;
+            /** Event Time */
+            event_time: string | null;
+            /**
+             * Ingested At
+             * Format: date-time
+             */
+            ingested_at: string;
+            /** Schema Version */
+            schema_version: number;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
         /** SessionOut */
         SessionOut: {
             /** Session Id */
@@ -1259,6 +1468,13 @@ export interface components {
             window_days: number;
             /** Dates */
             dates?: ("shown" | "hidden") | null;
+            /** Account Id */
+            account_id?: string | null;
+            /**
+             * Slippage
+             * @default 0.0001
+             */
+            slippage: number;
         };
         /** SimView */
         SimView: {
@@ -1317,6 +1533,8 @@ export interface components {
             available: number;
             /** Session Id */
             session_id: string | null;
+            /** Account Id */
+            account_id: string | null;
         };
         /** SourceRef */
         SourceRef: {
@@ -1400,6 +1618,57 @@ export interface components {
             n_trades: number;
             /** Trades */
             trades: components["schemas"]["TradeOut"][];
+        };
+        /**
+         * TradingAccountOut
+         * @description Account state from the ledger (D-028 / D-032 whitelist: account bookkeeping, not metrics).
+         */
+        TradingAccountOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Currency */
+            currency: string;
+            /** Starting Balance */
+            starting_balance: number;
+            /** Balance */
+            balance: number;
+            /** Realized Pnl */
+            realized_pnl: number;
+            /** Fees */
+            fees: number;
+            /** Funding */
+            funding: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "breached" | "disabled";
+            /** Sessions */
+            sessions: number;
+            /** Active Session Id */
+            active_session_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Reset At */
+            reset_at: string | null;
+        };
+        /**
+         * UiEventIn
+         * @description Interface events worth keeping for research (SIM_SPEC / STE §11.1); whitelisted.
+         */
+        UiEventIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "replay_played" | "replay_paused" | "timeframe_changed" | "order_ticket_opened" | "drawing_added";
+            /** Detail */
+            detail?: string | null;
         };
         /** UploadOut */
         UploadOut: {
@@ -1969,6 +2238,101 @@ export interface operations {
             };
         };
     };
+    orders_api_sim__run_id__orders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderRecordOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    events_api_sim__run_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ui_event_api_sim__run_id__ui_event_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiEventIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     end_api_sim__run_id__end_post: {
         parameters: {
             query?: {
@@ -1994,6 +2358,152 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list__api_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccountOut"][];
+                };
+            };
+        };
+    };
+    create_api_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_api_accounts__account_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_api_accounts__account_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingAccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ledger_api_accounts__account_id__ledger_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEntryOut"][];
                 };
             };
             /** @description Validation Error */

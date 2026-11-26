@@ -77,6 +77,12 @@ after a timeframe switch; one click counted twice collapsed a trend line. Backen
 zero axe violations. Click-on-chart start picker added after (checked live: a click set 2023-01-21, the replay
 opened there with 730 days of history). The Binance downloader now retries DNS / connection errors and 429 / 5xx
 (a DNS blip had failed a session start). Backend 278 passed, web 36, e2e 7.
+STE-1 (2026-11-27, D-032, `docs/research/STE_RECONCILIATION.md`): persistent trading accounts, append-only
+account ledger and session events (database triggers), order lifecycle with reasons, idempotent `client_order_id`,
+0.01% slippage on market and stop fills, Binance funding history settled on open positions, instrument rounding.
+Checked live on 2024-09-02 BTC: entry 57,273.83 = 57,268.10 x 1.0001; a repeated order key placed one order; two
+funding settlements matched Binance's rates for that day; ledger summed exactly to the account balance, equal to the
+session's final balance. Backend 292 passed, web 36, e2e 7 with zero axe violations.
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

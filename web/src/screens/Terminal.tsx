@@ -39,6 +39,10 @@ export function SimStartScreen() {
   const profiles = useAsync(() => api.profiles(), []);
   const [profileId, setProfileId] = useState("");
   const [size, setSize] = useState("10000");
+  const [accountId, setAccountId] = useState(""); // "" = open a new account
+  const [accountsTick, setAccountsTick] = useState(0);
+  const accounts = useAsync(() => api.accounts(), [accountsTick]);
+  const chosen = accounts.status === "ready" ? accounts.data.find((a) => a.id === accountId) : undefined;
   const [symbol, setSymbol] = useState("");
   const [mode, setMode] = useState<"free" | "guided">("free");
   const [startAt, setStartAt] = useState(""); // empty = random
@@ -59,6 +63,7 @@ export function SimStartScreen() {
       const v = await api.simStart({
         profile_id: profileId || null,
         account_size: Number(size) || 10000,
+        account_id: accountId || null,
         symbol: symbol ? (symbol as "BTCUSDT" | "ETHUSDT") : null,
         mode,
         ...(mode === "free" ? { start: startAt ? `${startAt}:00Z` : null, window_days: windowDays, dates } : {}),
@@ -188,16 +193,52 @@ export function SimStartScreen() {
               ))}
           </select>
         </label>
-        <label className="grid gap-2" htmlFor={`${ids}-size`}>
-          <span className="text-sm text-ink-dim">Account size (USDT)</span>
-          <input
-            id={`${ids}-size`}
-            inputMode="decimal"
-            value={size}
-            onChange={(e) => setSize(e.target.value)}
-            className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-          />
+        <label className="grid gap-2" htmlFor={`${ids}-account`}>
+          <span className="text-sm text-ink-dim">Account</span>
+          <select
+            id={`${ids}-account`}
+            value={accountId}
+            onChange={(e) => setAccountId(e.target.value)}
+            className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
+          >
+            <option value="">New account</option>
+            {accounts.status === "ready" &&
+              accounts.data.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {money(a.balance)} · {a.status}
+                  {a.active_session_id ? " · session running" : ""}
+                </option>
+              ))}
+          </select>
         </label>
+        {chosen ? (
+          <div className="flex flex-wrap items-center gap-3 text-xs text-ink-dim">
+            <span>
+              Started with <span className="num text-ink">{money(chosen.starting_balance)}</span> · {chosen.sessions} sessions ·
+              fees <span className="num">{money(chosen.fees)}</span> · funding <span className="num">{money(chosen.funding)}</span>
+            </span>
+            {(chosen.status !== "active" || Math.abs(chosen.balance - chosen.starting_balance) > 0.005) && !chosen.active_session_id && (
+              <Button
+                variant="secondary"
+                sound="tick"
+                onClick={() => void api.resetAccount(chosen.id).then(() => setAccountsTick((t) => t + 1), (e: Error) => setError(e))}
+              >
+                Reset to {money(chosen.starting_balance)}
+              </Button>
+            )}
+          </div>
+        ) : (
+          <label className="grid gap-2" htmlFor={`${ids}-size`}>
+            <span className="text-sm text-ink-dim">Starting balance (USDT)</span>
+            <input
+              id={`${ids}-size`}
+              inputMode="decimal"
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+              className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
+            />
+          </label>
+        )}
         <label className="grid gap-2" htmlFor={`${ids}-symbol`}>
           <span className="text-sm text-ink-dim">Market</span>
           <select

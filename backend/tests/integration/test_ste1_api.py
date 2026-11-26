@@ -154,18 +154,18 @@ def test_prop_breach_marks_the_account_until_reset(client: TestClient) -> None:
 
 
 def test_new_response_numbers_are_whitelisted_bookkeeping() -> None:
-    from quorum.api.accounts import AccountOut, LedgerEntryOut
+    from quorum.api.accounts import LedgerEntryOut, TradingAccountOut
     from quorum.api.sim import OrderRecordOut, SessionEventOut
     from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
 
     # D-032: account and ledger state is bookkeeping (like a broker statement), not a metric
     allowed = WHITELIST | {
-        "AccountOut.starting_balance",
-        "AccountOut.balance",
-        "AccountOut.realized_pnl",
-        "AccountOut.fees",
-        "AccountOut.funding",
-        "AccountOut.sessions",
+        "TradingAccountOut.starting_balance",
+        "TradingAccountOut.balance",
+        "TradingAccountOut.realized_pnl",
+        "TradingAccountOut.fees",
+        "TradingAccountOut.funding",
+        "TradingAccountOut.sessions",
         "LedgerEntryOut.id",
         "LedgerEntryOut.amount",
         "LedgerEntryOut.balance_after",
@@ -174,5 +174,5 @@ def test_new_response_numbers_are_whitelisted_bookkeeping() -> None:
         "SessionEventOut.seq",
         "SessionEventOut.schema_version",
     }
-    for m in (AccountOut, LedgerEntryOut, OrderRecordOut, SessionEventOut):
+    for m in (TradingAccountOut, LedgerEntryOut, OrderRecordOut, SessionEventOut):
         assert [v for v in numeric_violations(m) if v not in allowed] == [], m.__name__

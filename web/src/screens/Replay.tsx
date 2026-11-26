@@ -223,7 +223,18 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const togglePlay = () => setPlaying((p) => !p);
+
+  // research events for play / pause (button and Space key alike), once per change
+  const playedOnce = useRef(false);
+  useEffect(() => {
+    if (!playing && !playedOnce.current) return;
+    playedOnce.current = true;
+    api.simUiEvent(id, playing ? "replay_played" : "replay_paused", tfRef.current);
+  }, [playing, id]);
+
   const switchTf = (next: string) => {
+    api.simUiEvent(id, "timeframe_changed", next);
     tfRef.current = next;
     setTf(next);
     older.current = { loading: false, done: false };
@@ -274,7 +285,16 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
       (qs) =>
         api.simOrder(
           id,
-          { side, type, notional: sizeNum, price: needsPrice ? num(px) : null, reduce_only: reduceOnly, stop_price: num(sl), target_price: num(tp) },
+          {
+            side,
+            type,
+            notional: sizeNum,
+            price: needsPrice ? num(px) : null,
+            reduce_only: reduceOnly,
+            stop_price: num(sl),
+            target_price: num(tp),
+            client_order_id: crypto.randomUUID(), // a double click cannot place two orders (D-032)
+          },
           qs,
         ),
       true,
@@ -296,7 +316,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const controls = (
     <div className="grid gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={() => setPlaying((p) => !p)} disabled={done} sound={null} aria-keyshortcuts="Space">
+        <Button onClick={togglePlay} disabled={done} sound={null} aria-keyshortcuts="Space">
           {playing ? "Pause" : "Play"}
         </Button>
         <Button variant="secondary" onClick={nextCandle} disabled={done || playing} sound={null}>
