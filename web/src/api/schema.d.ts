@@ -55,6 +55,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sim/{run_id}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step */
+        post: operations["step_api_sim__run_id__advance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Order */
+        post: operations["order_api_sim__run_id__order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sim/{run_id}/end": {
         parameters: {
             query?: never;
@@ -242,6 +276,14 @@ export interface components {
              * @default USDT
              */
             currency: string;
+        };
+        /** AdvanceIn */
+        AdvanceIn: {
+            /**
+             * Bars
+             * @default 1
+             */
+            bars: number;
         };
         /** AttributedTrade */
         AttributedTrade: {
@@ -653,6 +695,26 @@ export interface components {
             /** Reduce Fraction */
             reduce_fraction: number[];
         };
+        /** OrderIn */
+        OrderIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "BUY" | "SELL" | "CLOSE" | "SET_TPSL";
+            /** Size Pct Equity */
+            size_pct_equity?: (25 | 50 | 100 | 200 | 400) | null;
+            /** Stop Price */
+            stop_price?: number | null;
+            /** Target Price */
+            target_price?: number | null;
+            /** Close Pct */
+            close_pct?: (25 | 50 | 75 | 100) | null;
+            /** Reason Tag */
+            reason_tag?: string | null;
+            /** Confidence 1To5 */
+            confidence_1to5?: number | null;
+        };
         /** PassProbability */
         PassProbability: {
             p_pass: components["schemas"]["Measured"];
@@ -979,11 +1041,22 @@ export interface components {
              * @enum {string}
              */
             data_origin: "real" | "synthetic";
+            /**
+             * Mode
+             * @default free
+             * @enum {string}
+             */
+            mode: "free" | "guided";
         };
         /** SimView */
         SimView: {
             /** Run Id */
             run_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "free" | "guided";
             /**
              * Status
              * @enum {string}
@@ -997,6 +1070,14 @@ export interface components {
             data_origin: string;
             /** Candles */
             candles: components["schemas"]["Candle"][];
+            /** First Index */
+            first_index: number;
+            /** Candles Shown */
+            candles_shown: number;
+            /** Window Candles */
+            window_candles: number;
+            /** Message */
+            message: string | null;
             /** Markers */
             markers: components["schemas"]["Marker"][];
             decision_point: components["schemas"]["DecisionPointOut"] | null;
@@ -1167,7 +1248,10 @@ export interface operations {
     };
     view_api_sim__run_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -1198,7 +1282,10 @@ export interface operations {
     };
     act_api_sim__run_id__decide_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
             header?: never;
             path: {
                 run_id: string;
@@ -1231,9 +1318,88 @@ export interface operations {
             };
         };
     };
+    step_api_sim__run_id__advance_post: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    order_api_sim__run_id__order_post: {
+        parameters: {
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     end_api_sim__run_id__end_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description return candles from this index on */
+                from_bar?: number;
+            };
             header?: never;
             path: {
                 run_id: string;

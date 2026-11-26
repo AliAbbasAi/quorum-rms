@@ -3,16 +3,17 @@
  * Decisions happen at decision points; the market moves on between them. Numbers here are the
  * simulator's own account bookkeeping (D-028); metrics about the trader come from the report.
  */
-import { Suspense, lazy, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useState } from "react";
 
 import { api, type DecisionIn, type RuleSet, type SimView } from "../api/client";
 import { Button } from "../components/Button";
 import { ErrorNote, Loading } from "../components/Shell";
-import { Link, navigate, useTitle } from "../lib/router";
+import { Chips, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
+import { ReplayTerminal } from "./Replay";
+import { navigate, useTitle } from "../lib/router";
 import { money } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
 
-const CandleChart = lazy(() => import("../components/CandleChart").then((m) => ({ default: m.CandleChart })));
 
 type Action = DecisionIn["action"];
 
@@ -37,6 +38,7 @@ export function SimStartScreen() {
   const [profileId, setProfileId] = useState("");
   const [size, setSize] = useState("10000");
   const [symbol, setSymbol] = useState("");
+  const [mode, setMode] = useState<"free" | "guided">("free");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -48,6 +50,7 @@ export function SimStartScreen() {
         profile_id: profileId || null,
         account_size: Number(size) || 10000,
         symbol: symbol ? (symbol as "BTCUSDT" | "ETHUSDT") : null,
+        mode,
       });
       navigate(`/sim/${v.run_id}`);
     } catch (e) {
@@ -60,11 +63,30 @@ export function SimStartScreen() {
     <div className="max-w-xl">
       <h1 className="text-3xl font-medium">Practice on replayed market data</h1>
       <p className="mt-3 text-ink-dim">
-        A random window of real 15-minute futures candles, with the dates hidden. Every 4 candles you
-        decide what to do. At the end you get the same report as for an uploaded history, plus the
-        patterns only a replay can show.
+        A random window of real 15-minute futures candles, with the dates hidden. At the end you get the
+        same report as for an uploaded history, plus the patterns only a replay can show.
       </p>
       <div className="mt-8 grid gap-5">
+        <fieldset>
+          <legend className="mb-2 text-sm text-ink-dim">Mode</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(
+              [
+                ["free", "Replay", "The chart keeps running. Buy, sell, set take profit and stop loss whenever you want."],
+                ["guided", "Guided", "The chart stops every 4 candles and asks what you want to do."],
+              ] as const
+            ).map(([value, title, text]) => (
+              <label
+                key={value}
+                className={`cursor-pointer rounded-md border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan ${mode === value ? "border-cyan bg-surface-2" : "border-line"}`}
+              >
+                <input type="radio" name="mode" value={value} checked={mode === value} onChange={() => setMode(value)} className="sr-only" />
+                <span className="block text-ink">{title}</span>
+                <span className="mt-1 block text-xs text-ink-dim">{text}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <label className="grid gap-2" htmlFor={`${ids}-profile`}>
           <span className="text-sm text-ink-dim">Play under prop rules (optional)</span>
           <select
@@ -123,59 +145,6 @@ export function SimStartScreen() {
 }
 
 // --- terminal ------------------------------------------------------------------------------
-
-function Panel({ title, children, className = "" }: { title: string; children: ReactNode; className?: string }) {
-  return (
-    <section className={`rounded-lg border border-line bg-surface-1 ${className}`} aria-label={title}>
-      <h2 className="border-b border-line px-4 py-2 text-xs text-ink-dim">{title}</h2>
-      <div className="p-4">{children}</div>
-    </section>
-  );
-}
-
-function Row({ k, v, tone }: { k: string; v: ReactNode; tone?: "red" | "green" }) {
-  return (
-    <div className="flex justify-between gap-4 py-0.5 text-sm">
-      <span className="text-ink-dim">{k}</span>
-      <span className={`num ${tone === "red" ? "text-red" : tone === "green" ? "text-green" : "text-ink"}`}>{v}</span>
-    </div>
-  );
-}
-
-function Chips<T extends string | number>({
-  label,
-  options,
-  value,
-  onChange,
-  fmt = String,
-}: {
-  label: string;
-  options: T[];
-  value: T | null;
-  onChange: (v: T | null) => void;
-  fmt?: (v: T) => string;
-}) {
-  return (
-    <fieldset className="mt-3">
-      <legend className="mb-1.5 text-xs text-ink-dim">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
-        {options.map((o) => (
-          <button
-            key={String(o)}
-            type="button"
-            aria-pressed={value === o}
-            onClick={() => onChange(value === o ? null : o)}
-            className={`num min-h-9 rounded-md border px-2.5 text-sm ${
-              value === o ? "border-cyan bg-surface-2 text-ink" : "border-line text-ink-dim hover:text-ink"
-            }`}
-          >
-            {fmt(o)}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
 
 interface Draft {
   action: Action | null;
@@ -248,20 +217,17 @@ function OrderPanel({ view, onSubmit, busy }: { view: SimView; onSubmit: (d: Dra
 
 export function TerminalScreen({ id }: { id: string }) {
   useTitle("Simulator");
-  const [view, setView] = useState<SimView | null>(null);
+  const loaded = useAsync(() => api.simView(id), [id]);
+  if (loaded.status === "loading") return <Loading what="the simulation" />;
+  if (loaded.status === "error") return <ErrorNote error={loaded.error} />;
+  return loaded.data.mode === "free" ? <ReplayTerminal initial={loaded.data} /> : <GuidedTerminal initial={loaded.data} />;
+}
+
+function GuidedTerminal({ initial }: { initial: SimView }) {
+  const id = initial.run_id;
+  const [view, setView] = useState<SimView>(initial);
   const [error, setError] = useState<Error | null>(null);
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    api.simView(id).then(
-      (v) => live && setView(v),
-      (e: Error) => live && setError(e),
-    );
-    return () => {
-      live = false;
-    };
-  }, [id]);
 
   const run = async (p: Promise<SimView>) => {
     setBusy(true);
@@ -290,119 +256,34 @@ export function TerminalScreen({ id }: { id: string }) {
     );
   };
 
-  const last = useMemo(() => view?.candles[view.candles.length - 1], [view]);
-  if (error && !view) return <ErrorNote error={error} />;
-  if (!view) return <Loading what="the simulation" />;
-
-  const acc = view.account;
-  const pnl = acc.equity - acc.account_size;
-  const lim = view.limits;
-  const pos = view.position;
-  const done = view.status !== "active";
-
   return (
-    <div className="grid gap-4">
-      <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-xl font-medium">
-          {view.symbol} <span className="text-ink-dim">perpetual · {view.interval}</span>
-          {last && <span className="num ml-3 text-ink">{last.close.toLocaleString()}</span>}
-        </h1>
-        <div className="flex items-center gap-3 text-xs text-ink-dim">
-          {view.data_origin === "synthetic" && <span className="rounded border border-amber px-2 py-0.5 text-amber">Scripted session</span>}
-          <span>Dates shifted to hide the period</span>
-          {!done && (
-            <Button variant="secondary" onClick={() => void run(api.simEnd(id))} disabled={busy} sound="tick">
-              End session
-            </Button>
-          )}
-        </div>
-      </header>
+    <TerminalLayout
+      view={view}
+      busy={busy}
+      error={error}
+      onEnd={() => void run(api.simEnd(id))}
+      side={view.status === "active" ? <OrderPanel key={view.decision_point?.number ?? 0} view={view} onSubmit={submit} busy={busy} /> : null}
+      position={<PositionView view={view} />}
+    />
+  );
+}
 
-      {done && (
-        <div role="status" className={`rounded-lg border p-4 ${view.status === "breached" ? "border-red" : "border-line"} bg-surface-1`}>
-          <p className="text-ink">
-            {view.status === "breached" && lim?.breach_rule
-              ? `Session stopped: ${lim.breach_rule.replace(/_/g, " ")} limit broken (${lim.breach_value_pct?.toFixed(2)}% against a ${lim.breach_limit_pct}% limit).`
-              : "Session finished."}
-          </p>
-          {view.session_id && (
-            <p className="mt-2 flex gap-4 text-sm">
-              <Link className="text-cyan underline" href={`/s/${view.session_id}/report`}>Open the report</Link>
-              <Link className="text-cyan underline" href={`/s/${view.session_id}/prop`}>Run a prop check</Link>
-            </p>
-          )}
-        </div>
+function PositionView({ view }: { view: SimView }) {
+  const pos = view.position;
+  return (
+    <Panel title="Position">
+      {pos ? (
+        <>
+          <Row k="Side" v={pos.side === "long" ? "Long" : "Short"} />
+          <Row k="Size" v={pos.qty.toFixed(4)} />
+          <Row k="Entry" v={price(pos.avg_entry)} />
+          <Row k="Stop" v={pos.stop != null ? price(pos.stop) : "none"} />
+          <Row k="Target" v={pos.target != null ? price(pos.target) : "none"} />
+          <Row k="Open P&L" v={money(pos.unrealized)} tone={pos.unrealized < 0 ? "red" : pos.unrealized > 0 ? "green" : undefined} />
+        </>
+      ) : (
+        <p className="text-sm text-ink-dim">Flat</p>
       )}
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-        <div className="rounded-lg border border-line bg-surface-1 p-2">
-          <Suspense fallback={<div className="h-[420px]" />}>
-            <CandleChart view={view} />
-          </Suspense>
-        </div>
-        <div className="grid content-start gap-4">
-          {!done && <OrderPanel key={view.decision_point?.number ?? 0} view={view} onSubmit={submit} busy={busy} />}
-          {error && <ErrorNote error={error} />}
-          <Panel title="Account">
-            <Row k="Balance" v={money(acc.balance, acc.currency)} />
-            <Row k="Equity" v={money(acc.equity, acc.currency)} />
-            <Row k="Since start" v={money(pnl, acc.currency)} tone={pnl < 0 ? "red" : pnl > 0 ? "green" : undefined} />
-          </Panel>
-          {lim && (
-            <Panel title={`Limits · ${lim.display_name}`}>
-              {lim.daily_floor != null && <Row k="Daily floor" v={money(lim.daily_floor)} />}
-              {lim.max_loss_floor != null && <Row k="Max-loss floor" v={money(lim.max_loss_floor)} />}
-              {lim.open_risk_floor != null && <Row k="Open-loss floor" v={money(lim.open_risk_floor)} />}
-              <p className="mt-2 text-xs text-ink-dim">Checked on every candle at its worst price, open positions included.</p>
-            </Panel>
-          )}
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Position">
-          {pos ? (
-            <>
-              <Row k="Side" v={pos.side === "long" ? "Long" : "Short"} />
-              <Row k="Size" v={pos.qty.toFixed(4)} />
-              <Row k="Entry" v={pos.avg_entry.toLocaleString()} />
-              <Row k="Stop" v={pos.stop?.toLocaleString() ?? "none"} />
-              <Row k="Target" v={pos.target?.toLocaleString() ?? "none"} />
-              <Row k="Open P&L" v={money(pos.unrealized)} tone={pos.unrealized < 0 ? "red" : pos.unrealized > 0 ? "green" : undefined} />
-            </>
-          ) : (
-            <p className="text-sm text-ink-dim">Flat</p>
-          )}
-        </Panel>
-        <Panel title={`Closed trades · ${view.trades.length}`}>
-          {view.trades.length === 0 ? (
-            <p className="text-sm text-ink-dim">None yet. {view.decisions_made} decisions made.</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead className="text-xs text-ink-dim">
-                <tr>
-                  <th className="pb-1 text-left font-normal">Side</th>
-                  <th className="pb-1 text-right font-normal">Entry</th>
-                  <th className="pb-1 text-right font-normal">Exit</th>
-                  <th className="pb-1 text-left font-normal pl-3">How</th>
-                  <th className="pb-1 text-right font-normal">Net</th>
-                </tr>
-              </thead>
-              <tbody>
-                {view.trades.slice(-8).reverse().map((t) => (
-                  <tr key={t.trade_id}>
-                    <td>{t.side}</td>
-                    <td className="num text-right">{t.entry_price.toLocaleString()}</td>
-                    <td className="num text-right">{t.exit_price.toLocaleString()}</td>
-                    <td className="pl-3 text-ink-dim">{t.exit_reason.replace(/_/g, " ")}</td>
-                    <td className={`num text-right ${t.net_pnl < 0 ? "text-red" : "text-green"}`}>{money(t.net_pnl)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Panel>
-      </div>
-    </div>
+    </Panel>
   );
 }

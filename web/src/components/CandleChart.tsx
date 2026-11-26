@@ -76,9 +76,11 @@ export function CandleChart({ view }: { view: SimView }) {
     const marks: SeriesMarker<Time>[] = view.markers.map((m) => {
       const bad = m.kind === "stop" || m.kind === "liquidation" || m.kind === "breach";
       const buy = (m.kind === "entry" || m.kind === "add") === (m.side === "long");
+      // pinned to the actual fill price, not above/below the candle
       return {
         time: m.time as UTCTimestamp,
-        position: buy ? "belowBar" : "aboveBar",
+        position: buy ? "atPriceBottom" : "atPriceTop",
+        price: m.price,
         color: bad ? css("--color-red") : m.kind === "target" ? css("--color-green") : css("--color-cyan"),
         shape: buy ? "arrowUp" : "arrowDown",
         text: LABEL[m.kind] ?? m.kind,

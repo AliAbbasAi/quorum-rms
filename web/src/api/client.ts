@@ -19,6 +19,7 @@ export type EquityOut = S["EquityOut"];
 export type SimView = S["SimView"];
 export type SimStartIn = S["SimStartIn"];
 export type DecisionIn = S["DecisionIn"];
+export type OrderIn = S["OrderIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -94,7 +95,13 @@ export const api = {
   simDecide(id: string, body: Partial<DecisionIn> & Pick<DecisionIn, "action">): Promise<SimView> {
     return request(`/sim/${id}/decide`, json(body));
   },
-  simEnd(id: string): Promise<SimView> {
-    return request(`/sim/${id}/end`, { method: "POST" });
+  simEnd(id: string, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/end?from_bar=${from}`, { method: "POST" });
+  },
+  simAdvance(id: string, bars = 1, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/advance?from_bar=${from}`, json({ bars }));
+  },
+  simOrder(id: string, body: OrderIn, from = 0): Promise<SimView> {
+    return request(`/sim/${id}/order?from_bar=${from}`, json(body));
   },
 };

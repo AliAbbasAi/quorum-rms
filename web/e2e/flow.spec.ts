@@ -117,9 +117,10 @@ test("reduced motion shows values immediately; dev components page is accessible
   await noAxeViolations(page, "dev components");
 });
 
-test("simulator: decide at decision points, end, open the report", async ({ page }) => {
+test("guided simulator: decide at decision points, end, open the report", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Practice in the replay simulator" }).click();
+  await page.getByText("Guided", { exact: true }).click();
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page.getByRole("region", { name: /Decision 1/ })).toBeVisible();
   await noAxeViolations(page, "simulator terminal");
@@ -146,4 +147,36 @@ test("simulator: decide at decision points, end, open the report", async ({ page
   await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
   // 2 decisions: too few to measure, so it sits in the collapsed "not measurable" list
   await expect(page.getByText("Time taken to decide")).toBeAttached();
+});
+
+test("replay simulator: play, buy with a stop, close, end, open the report", async ({ page }) => {
+  await page.goto("/sim");
+  await page.getByRole("button", { name: "Start session" }).click(); // Replay is the default mode
+  await expect(page.getByText(/Candle 0 of \d+/)).toBeVisible();
+  await noAxeViolations(page, "replay terminal");
+
+  await page.getByRole("button", { name: "Next candle" }).click();
+  await expect(page.getByText(/Candle 1 of \d+/)).toBeVisible();
+
+  const order = page.getByRole("region", { name: "Order" });
+  await order.getByRole("button", { name: "25%" }).click(); // 50% is preselected
+  await order.getByLabel("Stop loss (price)").fill("1"); // far below: will not trigger
+  await order.getByRole("button", { name: "Buy" }).click();
+  const position = page.getByRole("region", { name: "Position" });
+  await expect(position.getByText("Long")).toBeVisible();
+  await expect(order.getByRole("button", { name: "Sell" })).toBeDisabled(); // no hedging
+
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect(page.getByText(/Candle ([3-9]|\d\d+) of \d+/)).toBeVisible();
+  await page.getByRole("button", { name: "Pause" }).click();
+
+  await position.getByRole("button", { name: "All" }).click();
+  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+  await expect(position.getByText("Flat")).toBeVisible();
+
+  await page.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByText("Session finished.")).toBeVisible();
+  await noAxeViolations(page, "replay finished");
+  await page.getByRole("link", { name: "Open the report" }).click();
+  await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
 });
