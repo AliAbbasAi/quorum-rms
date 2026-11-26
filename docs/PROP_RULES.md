@@ -62,7 +62,9 @@ day_boundary_tz: "UTC"                       # some evaluations reset on a non-U
 - **Journal mode sees only closed-trade PnL.** Intraday unrealized drawdown is invisible, so the evaluator is
   **optimistic**: a real account could have breached intraday. Report as "lower bound on breaches".
 - If candles are joined (capability `market_context`), mark-to-market per bar is used and the limit is removed.
-- Sim mode is exact (equity known per bar).
+- Sim mode is exact (equity known per bar): `engine/prop/live.py` checks every candle at its worst intrabar
+  price while playing; `engine/prop/sim_eval.py` replays the stored per-candle marks for any profile
+  afterwards (D-028). `max_open_risk` (combined floating loss) and weekend holding are evaluated only here.
 
 ## 4. Breach attribution (links prop → behavior)
 

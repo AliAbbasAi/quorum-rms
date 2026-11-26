@@ -9,7 +9,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P1 | Foundation + ingestion + behavioral/systematic engine | ☑ |
 | P2 | Prop rule evaluator | ☑ |
 | P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
-| P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☐ |
+| P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
 | PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
@@ -59,6 +59,7 @@ Result (2026-11-26): DoD met. Backend `make test` 204 passed, web 23 passed, `ma
 Scope: `market/` Binance klines fetch + parquet cache + as-of snapshot; scenario manifests; sim session engine (decision points, fills, fees, liquidation); intent capture; sim sessions flow into the same engine.
 Tests: as-of no-leakage test; fill/fee/liquidation math; deterministic replay from seed.
 DoD: a full sim session on a historical BTC window produces a CanonicalSession and a report including sim-only features (F13, F14, F16, F19–F21).
+Result (2026-11-26): DoD met. `scripts/sim_done_check.py --seed 12` played all 51 decision points (40 scheduled + 11 after a trade closed) on 288 real Binance BTCUSDT 15m candles from Sept 2024 with a seeded scripted policy (`data_origin = synthetic`: behavior is scripted, only prices are real), finalized a CanonicalSession (13 trades) and built a report containing every simulator feature as `Measured`: F13 0.23 (n=13), F16 median 19.8 s (n=51), F22 0.92 (n=12) computed; F14, F15, F17, F19, F20, F21 `insufficient_data` with the count still needed. The same run under Breakout Turbo 5k stayed within limits. The flow also runs in the browser (terminal, report, prop check). Backend `make test` 244 passed; web 30 passed; Playwright e2e 5 passed with zero axe violations (incl. the terminal); `make lint` clean. Tests cover no leakage of future candles, fills/fees/gaps/stop-first/liquidation by hand, leverage cap, deterministic replay and live breaches per firm boundary. Decision: D-028. Open: U-11 (one session rarely has enough events for most sim features).
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

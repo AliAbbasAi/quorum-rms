@@ -42,6 +42,11 @@ UI labels describe behavior, never emotions. "FOMO" is not a metric; "chase entr
 
 Journal-only data cannot observe F13, F14, F16, F19–F22 unless candles are joined or plan columns exist. The UI says so; this is the argument for sim mode.
 
+Simulator thresholds and interpretations (P4) are in `rules.py` (`SIM_*`) and D-028: sharp adverse move =
+at least 2×ATR against the position over 4 bars; recovery and continuation windows = 8 bars; F19 uses every
+in-position DP after a sharp move; F22 = share of planned trades (stop or target set) closed at the stop or
+target. One 40-DP session often has too few events for F14, F17 and F19–F21 (U-11).
+
 ## 3. Indices (kind = index, provenance = engineering_rule)
 
 Piecewise-linear map from input statistic: anchor a → 0, b → 1, clipped. Not percentiles.

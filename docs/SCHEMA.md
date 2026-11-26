@@ -27,6 +27,7 @@ CanonicalSession
 | Plan | `stop_price?`, `target_price?`, `risk_amount?`, `r_multiple?`, `equity_at_open?` |
 | Scale-ins | `adds_count?`, `adds_underwater?` (adds made at a worse price than the running average entry; ≤ `adds_count`), `first_entry_price?` |
 | Journal extras | `setup_tag?`, `planned_entry_time?`, `notes?` |
+| Sim path | `mfe_pct?` (best move while open, % of entry), `post_exit_move_pct?` (move in the trade's direction within 8 candles after exit); simulator only (D-028) |
 | Links | `entry_decision_id?`, `exit_decision_id?`, `exit_reason ∈ {manual, stop, target, liquidation, forced_end, unknown}` |
 | Provenance | `field_provenance: dict[field, reported|derived|missing]` |
 
@@ -49,7 +50,8 @@ DecisionEvent
   intent { reason_tag?, confidence_1to5?, planned_stop?, planned_target? }   # captured at entry
   state_before { position{side, qty, avg_entry, unrealized_pct, bars_held}, equity,
                  streak{losses, wins}, last_outcome{type, dps_ago} }
-  context { setup_quality, volatility_regime, snapshot_hash }   # internal flags never sent to client
+  context { setup_quality, volatility_regime, snapshot_hash,      # internal flags never sent to client
+            atr, move_atr, adverse_atr, recovery_atr }            # D-028: ATR(14) and moves in ATR units
   execution { fill_price?, fee?, result ∈ {filled, rejected, liquidated}, reject_reason? }
   field_provenance
 ```
@@ -94,6 +96,13 @@ Measured
 ```
 
 A test introspects every API response model and fails on any numeric field outside `Measured`, ids, or whitelisted counts.
+Whitelists: D-024 (counts, configuration, imported trade echoes, prop chart series) and D-028 (the simulator's
+live account state while playing: candles, balance, equity, position, fills, floors, options).
+
+### Simulator runs (D-028)
+`simulation_runs(id, scenario_id, profile_id?, account_size, status, data_origin, state_json, session_id?)`.
+`state_json` is the engine's `SimState` (spec, decisions, trades, per-candle marks, live limit state). A
+finished or breached run becomes a `sessions` row (id = run id, `upload_id` null, preset `simulator`) with its report.
 
 ## 6. CSV ingestion
 
