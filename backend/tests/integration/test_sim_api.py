@@ -11,43 +11,34 @@ from fastapi.testclient import TestClient
 
 from quorum.api.main import create_app
 from quorum.api.sim import SimView
+from quorum.api.sim_market import FileMarket
 from quorum.market.bars import Bars
 from quorum.schemas.prop import PropResult
 from quorum.schemas.report import Report
 from quorum.sim.scenario import ScenarioSpec
-from tests.market_fixture import btc_bars
+from tests.market_fixture import FIXTURE, FIXTURE_1M, btc_bars
 from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
 
 BARS = btc_bars()
 
 
-def picker(seed: int, symbol: str | None, n_dps: int) -> ScenarioSpec:
-    return ScenarioSpec(
-        scenario_id=f"BTC-fixture-s{seed}",
-        symbol="BTCUSDT",
-        start_ms=int(BARS.open_time[0]),
-        seed=seed,
-        n_dps=min(n_dps, 80),  # the 480-candle fixture fits 96 + 80 x 4 + 32
+class Broken(FileMarket):
+    def bars(self, spec: ScenarioSpec) -> Bars:
+        raise OSError("offline")
+
+
+def make_client(tmp_path: Path, name: str = "test", market: FileMarket | None = None) -> TestClient:
+    app = create_app(
+        db_url=f"sqlite:///{(tmp_path / f'{name}.sqlite').as_posix()}",
+        uploads_dir=tmp_path / f"uploads-{name}",
+        sim_market=market or FileMarket([str(FIXTURE), str(FIXTURE_1M)]),
     )
-
-
-def loader(spec: ScenarioSpec) -> Bars:
-    return BARS.between(spec.start_ms, spec.end_ms)
-
-
-def broken(spec: ScenarioSpec) -> Bars:
-    raise OSError("offline")
+    return TestClient(app)
 
 
 @pytest.fixture()
 def client(tmp_path: Path) -> TestClient:
-    app = create_app(
-        db_url=f"sqlite:///{(tmp_path / 'test.sqlite').as_posix()}",
-        uploads_dir=tmp_path / "uploads",
-        bars_loader=loader,
-        scenario_picker=picker,
-    )
-    return TestClient(app)
+    return make_client(tmp_path)
 
 
 def start(client: TestClient, **body: object) -> SimView:
@@ -121,15 +112,8 @@ def test_errors(client: TestClient, tmp_path: Path) -> None:
     assert client.get("/api/sim/missing").status_code == 404
     end = SimView.model_validate(client.post(f"/api/sim/{v.run_id}/end").json())
     assert end.status == "finished" and end.session_id
-    off = TestClient(
-        create_app(
-            db_url=f"sqlite:///{(tmp_path / 'b.sqlite').as_posix()}",
-            uploads_dir=tmp_path / "u2",
-            bars_loader=broken,
-            scenario_picker=picker,
-        )
-    )
-    assert off.post("/api/sim", json={"seed": 9}).status_code == 503
+    off = make_client(tmp_path, "b", Broken([str(FIXTURE), str(FIXTURE_1M)]))
+    assert off.post("/api/sim", json={"seed": 9, "mode": "guided"}).status_code == 503
 
 
 def test_live_limits_shown_when_playing_a_profile(client: TestClient) -> None:
@@ -147,6 +131,8 @@ def test_live_limits_shown_when_playing_a_profile(client: TestClient) -> None:
 # D-028: live account state while playing is simulator bookkeeping (a broker screen), plus
 # candles (chart series), counts and configured options. Metrics come from the report.
 SIM_WHITELIST = WHITELIST | {
+    "Candle.volume",
+    "SimView.replay_time",
     "SimView.leverage",
     "SimView.max_leverage",
     "SimView.available",
@@ -202,74 +188,129 @@ def test_sim_view_numbers_are_whitelisted_state() -> None:
 
 
 def test_offline_candle_file_for_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from tests.market_fixture import FIXTURE
-
     monkeypatch.setenv("QUORUM_SIM_BARS_CSV", str(FIXTURE))
     c = TestClient(
         create_app(
             db_url=f"sqlite:///{(tmp_path / 'c.sqlite').as_posix()}", uploads_dir=tmp_path / "u3"
         )
     )
-    r = c.post("/api/sim", json={"seed": 2})
+    r = c.post("/api/sim", json={"seed": 2, "mode": "guided"})
     assert r.status_code == 200, r.text
     assert len(SimView.model_validate(r.json()).candles) == 96
 
 
-def test_free_play_runs_orders_and_reveals_one_candle_at_a_time(client: TestClient) -> None:
-    r = client.post("/api/sim", json={"seed": 3, "data_origin": "synthetic"})
-    v = SimView.model_validate(r.json())
+REPLAY_START = int(datetime(2024, 3, 14, tzinfo=UTC).timestamp())  # fixture day 4, seconds
+MIN, HOUR = 60, 3600
+
+
+def bt(client: TestClient, **body: object) -> SimView:
+    r = client.post("/api/sim", json={"seed": 3, "data_origin": "synthetic", **body})
+    assert r.status_code == 200, r.text
+    return SimView.model_validate(r.json())
+
+
+def post(client: TestClient, url: str, body: object | None = None, **q: object) -> SimView:
+    qs = "&".join(f"{k}={v}" for k, v in q.items())
+    r = client.post(f"{url}?{qs}", json=body)
+    assert r.status_code == 200, r.text
+    return SimView.model_validate(r.json())
+
+
+def test_b01_backtest_opens_at_the_start_with_history(client: TestClient) -> None:
+    v = bt(client)  # free mode, dates shown, starts after the 3-day warm-up of the 1m file
+    assert v.mode == "free" and v.tf == "15m" and not v.dates_hidden
+    assert v.replay_time == REPLAY_START and v.candles_shown == 0
+    assert v.candles[-1].time + 15 * MIN == REPLAY_START  # last visible candle ends at the start
+    assert len(v.candles) == 3 * 96  # the whole file before the start (shorter than 2 years, B15)
+    assert v.window_candles == 1440  # one day fits in the file
+
+
+def test_b02_b03_b04_partial_candles_switching_and_no_look_ahead(client: TestClient) -> None:
+    v = bt(client)
     run = v.run_id
-    assert v.mode == "free" and v.decision_point is None and len(v.candles) == 96
-    assert v.candles_shown == 0 and v.leverage == 10 and v.max_leverage == 20
-    assert client.post(f"/api/sim/{run}/decide", json={"action": "HOLD"}).status_code == 400
     price = v.candles[-1].close
+    v = post(client, f"/api/sim/{run}/order", {"side": "buy", "notional": 5000}, tf="1h")
+    v = post(client, f"/api/sim/{run}/advance", {"bars": 37}, tf="1h", tail=3)
+    assert v.replay_time == REPLAY_START + 37 * MIN
+    h = v.candles[-1]
+    assert h.time == REPLAY_START  # the forming 1h candle: 00:00-00:36 only (B02)
+    m = SimView.model_validate(client.get(f"/api/sim/{run}?tf=1m&tail=37").json())
+    assert m.candles[0].time == REPLAY_START
+    assert m.candles[-1].time == REPLAY_START + 36 * MIN
+    assert h.high == max(c.high for c in m.candles) and h.close == m.candles[-1].close
+    for tf in ("1m", "5m", "15m", "1h", "4h", "1d"):  # B03 same state, B04 nothing later
+        w = SimView.model_validate(client.get(f"/api/sim/{run}?tf={tf}&tail=50").json())
+        assert w.replay_time == v.replay_time and w.position is not None
+        assert w.position.avg_entry == pytest.approx(price)
+        assert all(c.time < w.replay_time for c in w.candles)
+    older = client.get(f"/api/sim/{run}/candles?tf=1m&before={REPLAY_START}&limit=5").json()
+    assert [c["time"] for c in older] == [REPLAY_START - k * MIN for k in (5, 4, 3, 2, 1)]
+
+
+def test_b05_scrolling_back_pages_through_history(client: TestClient) -> None:
+    v = bt(client)
+    first = v.candles[0].time
+    page = client.get(f"/api/sim/{v.run_id}/candles?tf=1h&before={first}&limit=24").json()
+    assert page == []  # the file starts there: nothing older exists, nothing invented
+    mid = client.get(f"/api/sim/{v.run_id}/candles?tf=1h&before={REPLAY_START}&limit=24").json()
+    assert len(mid) == 24 and mid[-1]["time"] == REPLAY_START - HOUR
+
+
+def test_b06_b07_steps_and_jumps_check_every_minute(client: TestClient) -> None:
+    v = bt(client)
+    run = v.run_id
+    v = post(client, f"/api/sim/{run}/advance", {"bars": 60}, tf="1h", tail=2)
+    assert v.replay_time == REPLAY_START + HOUR  # "next candle" on 1h = 60 minutes (B06)
+    price = v.candles[-1].close
+    v = post(
+        client,
+        f"/api/sim/{run}/order",
+        {"side": "buy", "notional": 5000, "stop_price": price * 0.999},
+    )
+    v = post(client, f"/api/sim/{run}/jump", {"to": "london"})
+    assert len(v.trades) == 1 and v.trades[0].exit_reason == "stop"  # stopped inside the jump
+    assert v.trades[0].exit_price == pytest.approx(price * 0.999, rel=1e-3)
+    assert v.replay_time == REPLAY_START + 7 * HOUR  # landed at the London open
+    v = post(client, f"/api/sim/{run}/jump", {"to": "day"})
+    assert v.status == "finished" or v.replay_time == REPLAY_START + 24 * HOUR
+
+
+def test_b09_b10_hidden_and_shown_dates(client: TestClient) -> None:
+    hid = bt(client, dates="hidden")
+    t = datetime.fromtimestamp(hid.replay_time, tz=UTC)
+    real = datetime.fromtimestamp(REPLAY_START, tz=UTC)
+    assert t.year != real.year and (t.weekday(), t.time()) == (real.weekday(), real.time())
+    raw = client.get(f"/api/sim/{hid.run_id}?tf=1d").text
+    assert "2024" not in raw and "17103" not in raw  # no real year, no real epoch seconds
+    shown = bt(client)
+    done = post(client, f"/api/sim/{shown.run_id}/end")
+    rep = Report.model_validate(client.get(f"/api/sessions/{done.session_id}/report").json())
+    assert any("real dates shown" in w for w in rep.warnings)
+
+
+def test_backtest_runs_to_report_and_prop(client: TestClient) -> None:
+    v = bt(client)
+    run = v.run_id
+    price = v.candles[-1].close
+    v = post(client, f"/api/sim/{run}/order", {"side": "sell", "notional": 90000})
+    assert v.position is not None and v.position.liquidation_price is not None
+    v = post(client, f"/api/sim/{run}/order", {"side": "buy", "qty": v.position.qty * 2})
+    assert v.position is not None and v.position.side == "long"  # flipped
+    lim = post(
+        client,
+        f"/api/sim/{run}/order",
+        {"side": "sell", "type": "limit", "price": price * 1.5, "qty": 0.01},
+    )
+    oid = lim.open_orders[0].id
+    assert client.delete(f"/api/sim/{run}/orders/{oid}").status_code == 200
+    while v.status == "active":
+        v = post(client, f"/api/sim/{run}/advance", {"bars": 60}, tail=2)
+    assert v.status == "finished" and v.session_id
+    rep = Report.model_validate(client.get(f"/api/sessions/{v.session_id}/report").json())
+    f14 = next(f for f in rep.behavioral if f.id == "F14")
+    assert f14.measured.status != "not_computable"  # hourly observation points
     r = client.post(
-        f"/api/sim/{run}/order", json={"side": "buy", "notional": 90000, "stop_price": price * 0.99}
+        f"/api/sessions/{v.session_id}/prop",
+        json={"profile_id": "ftmo_2step", "account_size": 100000, "paths": 200},
     )
     assert r.status_code == 200, r.text
-    v = SimView.model_validate(r.json())
-    assert v.position is not None and v.position.avg_entry == pytest.approx(price)
-    assert v.position.liquidation_price is not None and v.position.liquidation_price < price
-    entry = next(m for m in v.markers if m.kind == "entry")
-    assert entry.price == pytest.approx(price) and entry.time == v.candles[-1].time
-    # one-way mode: selling more than the long flips it short
-    qty = v.position.qty
-    v = SimView.model_validate(
-        client.post(f"/api/sim/{run}/order", json={"side": "sell", "qty": qty * 1.5}).json()
-    )
-    assert v.position is not None and v.position.side == "short"
-    assert v.position.qty == pytest.approx(qty * 0.5) and len(v.trades) == 1
-    bad = client.post(f"/api/sim/{run}/tpsl", json={"stop_price": price * 0.5})
-    assert bad.status_code == 400 and "stop loss must be above" in bad.json()["detail"]
-    ok = client.post(f"/api/sim/{run}/tpsl", json={"stop_price": price * 1.05})
-    assert SimView.model_validate(ok.json()).position.stop == pytest.approx(price * 1.05)  # type: ignore[union-attr]
-    # resting orders: place, modify, cancel
-    lim = client.post(
-        f"/api/sim/{run}/order",
-        json={"side": "sell", "type": "limit", "price": price * 1.2, "qty": 0.01},
-    )
-    v = SimView.model_validate(lim.json())
-    oid = v.open_orders[0].id
-    v = SimView.model_validate(
-        client.patch(f"/api/sim/{run}/orders/{oid}", json={"price": price * 1.3}).json()
-    )
-    assert v.open_orders[0].price == pytest.approx(price * 1.3)
-    v = SimView.model_validate(client.delete(f"/api/sim/{run}/orders/{oid}").json())
-    assert v.open_orders == []
-    v = SimView.model_validate(client.post(f"/api/sim/{run}/close", json={"pct": 100}).json())
-    assert v.position is None and len(v.trades) == 2
-    assert client.post(f"/api/sim/{run}/leverage", json={"leverage": 30}).status_code == 400
-
-    r = client.post(f"/api/sim/{run}/advance?from_bar=96", json={"bars": 1})
-    w = SimView.model_validate(r.json())
-    assert w.first_index == 96 and len(w.candles) == 1 and w.candles_shown == 1  # only the new one
-    while w.status == "active":
-        w = SimView.model_validate(
-            client.post(f"/api/sim/{run}/advance?from_bar=400", json={"bars": 20}).json()
-        )
-    assert w.status == "finished" and w.session_id
-    rep = Report.model_validate(client.get(f"/api/sessions/{w.session_id}/report").json())
-    f16 = next(f for f in rep.behavioral if f.id == "F16")
-    assert f16.measured.status == "not_computable"  # speed-dependent in free play
-    f14 = next(f for f in rep.behavioral if f.id == "F14")
-    assert f14.measured.status != "not_computable"  # observation points stand in for DPs

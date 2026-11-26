@@ -31,13 +31,8 @@ from quorum.api.schemas import (
     TradesOut,
     UploadOut,
 )
-from quorum.api.sim import (
-    BarsLoader,
-    ScenarioPicker,
-    csv_market,
-    default_loader,
-    sim_router,
-)
+from quorum.api.sim import sim_router
+from quorum.api.sim_market import FileMarket, SimMarket
 from quorum.db.models import (
     PropRunRow,
     ReportRow,
@@ -82,8 +77,7 @@ DB = Annotated[Session, Depends(get_db)]
 def create_app(
     db_url: str | None = None,
     uploads_dir: Path | None = None,
-    bars_loader: BarsLoader = default_loader,
-    scenario_picker: ScenarioPicker | None = None,
+    sim_market: SimMarket | None = None,
 ) -> FastAPI:
     db = Database(db_url)
     env_dir = os.environ.get("QUORUM_UPLOADS_DIR")
@@ -92,11 +86,9 @@ def create_app(
     app = FastAPI(title="Quorum API", version="0.4.0")
     app.state.db = db
     sim_csv = os.environ.get("QUORUM_SIM_BARS_CSV")
-    if sim_csv:  # offline candles for e2e tests
-        bars_loader, scenario_picker = csv_market(sim_csv)
-    app.include_router(
-        sim_router(bars_loader, scenario_picker) if scenario_picker else sim_router(bars_loader)
-    )
+    if sim_csv and sim_market is None:  # offline candle files for e2e (os.pathsep-separated)
+        sim_market = FileMarket(sim_csv.split(os.pathsep))
+    app.include_router(sim_router(sim_market))
 
     @app.exception_handler(IngestError)
     async def _ingest_error(_: Request, exc: IngestError) -> JSONResponse:

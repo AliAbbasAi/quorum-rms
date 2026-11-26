@@ -16,7 +16,6 @@ import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
-from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -24,11 +23,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from quorum import rules
+from quorum.api.sim_market import BinanceMarket, SimMarket
 from quorum.db.models import ReportRow, SessionRow, SimulationRunRow, new_id, utcnow
 from quorum.db.session import Database
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
-from quorum.market.bars import Bars
-from quorum.market.cache import load_bars
+from quorum.market.bars import INTERVAL_MS, Bars
+from quorum.market.timeframes import TIMEFRAMES, aggregate
 from quorum.report.build import build_report
 from quorum.schemas.prop import RuleSet
 from quorum.schemas.report import IngestionSummary
@@ -59,45 +59,11 @@ from quorum.sim.free import (
     set_leverage,
     set_tpsl,
 )
-from quorum.sim.scenario import MarketContext, ScenarioSpec, build_context, pick_scenario
+from quorum.sim.scenario import MarketContext, ScenarioSpec, build_context_for
 
-BarsLoader = Callable[[ScenarioSpec], Bars]
-ScenarioPicker = Callable[[int, str | None, int], ScenarioSpec]
 WEEK_MS = 7 * 24 * 3600 * 1000
 ANCHOR_MS = int(datetime(2001, 1, 1, tzinfo=UTC).timestamp() * 1000)  # a Monday
 SIM_PRESET = "simulator"
-
-
-def default_loader(spec: ScenarioSpec) -> Bars:
-    return load_bars(spec.symbol, spec.interval, spec.start_ms, spec.end_ms, market=spec.market)  # type: ignore[arg-type]
-
-
-def csv_market(path: str) -> tuple[BarsLoader, ScenarioPicker]:
-    """Offline market for e2e tests (QUORUM_SIM_BARS_CSV): every scenario starts at the
-    first bar of a saved candle file instead of a random window fetched from Binance."""
-    import pandas as pd
-
-    from quorum.market.cache import from_frame
-
-    name = Path(path).stem  # e.g. BTCUSDT-15m-futures-2024-03-11_16
-    symbol, interval = name.split("-")[:2]
-    bars = from_frame(symbol, interval, pd.read_csv(path))
-
-    def loader(spec: ScenarioSpec) -> Bars:
-        return bars.between(spec.start_ms, spec.end_ms)
-
-    def picker(seed: int, _symbol: str | None, n_dps: int) -> ScenarioSpec:
-        fits = (len(bars) - rules.SIM_WARMUP_BARS - rules.SIM_POST_BARS) // rules.SIM_DP_EVERY
-        return ScenarioSpec(
-            scenario_id=f"{symbol}-file-s{seed}",
-            symbol=symbol,
-            interval=interval,
-            start_ms=int(bars.open_time[0]),
-            seed=seed,
-            n_dps=min(n_dps, fits),  # a short file gives a shorter session
-        )
-
-    return loader, picker
 
 
 # --- request / response models -----------------------------------------------------------
@@ -115,12 +81,22 @@ class SimStartIn(BaseModel):
     # "free": the chart keeps running and the trader orders any time (D-029);
     # "guided": a decision every 4 candles (D-028)
     mode: Literal["free", "guided"] = "free"
+    # Backtesting (D-031): start point (None = random), replay window, date display
+    start: datetime | None = None
+    window_days: int = Field(default=rules.BT_WINDOW_DAYS, ge=1, le=rules.BT_MAX_WINDOW_DAYS)
+    dates: Literal["shown", "hidden"] | None = None  # default: shown (free), hidden (guided)
 
 
 class AdvanceIn(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
-    bars: int = Field(default=1, ge=1, le=20)
+    bars: int = Field(default=1, ge=1, le=rules.BT_MAX_STEP)
+
+
+class JumpIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    to: Literal["day", "asia", "london", "new_york"]
 
 
 class Candle(BaseModel):
@@ -131,6 +107,7 @@ class Candle(BaseModel):
     high: float
     low: float
     close: float
+    volume: float
 
 
 class Marker(BaseModel):
@@ -245,8 +222,12 @@ class SimView(BaseModel):
     symbol: str
     interval: str
     data_origin: str
-    candles: list[Candle]  # from index `first_index` (the client asks only for new candles)
+    # guided: base candles from index `first_index`; free: the last `tail` candles of `tf`
+    candles: list[Candle]
     first_index: int
+    tf: str
+    replay_time: int  # shifted epoch seconds of "now" in the replay
+    dates_hidden: bool
     candles_shown: int  # trading-window candles revealed so far (excludes warm-up)
     window_candles: int  # trading-window length
     message: str | None  # why the last order was rejected, if it was
@@ -269,32 +250,85 @@ class SimView(BaseModel):
 
 
 def shift_ms(spec: ScenarioSpec) -> int:
-    """Whole weeks between the real start and the display anchor (keeps weekday and time)."""
+    """Whole weeks between the real start and the display anchor (keeps weekday and time);
+    0 when dates are shown (D-031)."""
+    if not spec.dates_hidden:
+        return 0
     return ((spec.start_ms - ANCHOR_MS) // WEEK_MS) * WEEK_MS
+
+
+def _candle(b: Bars, i: int, sh: int) -> Candle:
+    return Candle(
+        time=(int(b.open_time[i]) - sh) // 1000,
+        open=float(b.open[i]),
+        high=float(b.high[i]),
+        low=float(b.low[i]),
+        close=float(b.close[i]),
+        volume=float(b.volume[i]),
+    )
+
+
+def chart_candles(
+    st: SimState,
+    bars: Bars,
+    market: SimMarket,
+    tf: str,
+    limit: int,
+    before_ms: int | None = None,
+) -> list[Candle]:
+    """Candles of `tf` up to the replay minute (never later, B04): the live part is built from the
+    engine's 1m candles (partial last candle, B02), older ones come from history (B01, B05)."""
+    sh = shift_ms(st.spec)
+    last = min(st.bar, st.spec.last_trade_bar)
+    live = aggregate(bars.slice(0, last + 1), tf)
+    if before_ms is not None:
+        live = live.between(0, before_ms)
+    out = [_candle(live, i, sh) for i in range(max(0, len(live) - limit), len(live))]
+    need = limit - len(out)
+    first_live = int(bars.open_time[0])
+    upto = first_live if before_ms is None else min(first_live, before_ms)
+    floor = st.spec.replay_start_ms - st.spec.history_days * INTERVAL_MS["1d"]
+    if need > 0 and st.spec.history_days > 0 and upto > floor:
+        lo = max(floor, upto - need * INTERVAL_MS[tf])
+        try:
+            h = market.history(st.spec.symbol, tf, lo, upto)
+        except Exception:  # history is a convenience: the replay works without it
+            h = None
+        if h is not None and len(h):
+            out = [_candle(h, i, sh) for i in range(max(0, len(h) - need), len(h))] + out
+    return out
 
 
 def _ruleset(st: SimState) -> RuleSet | None:
     return load_ruleset(st.profile_id, account_size=st.account_size) if st.profile_id else None
 
 
-def _view(row: SimulationRunRow, st: SimState, bars: Bars, from_bar: int = 0) -> SimView:
+def _view(
+    row: SimulationRunRow,
+    st: SimState,
+    bars: Bars,
+    from_bar: int = 0,
+    market: SimMarket | None = None,
+    tf: str | None = None,
+    tail: int = 300,
+) -> SimView:
     sh = shift_ms(st.spec)
     last = min(st.bar, st.spec.last_trade_bar)
     first = max(0, min(from_bar, last))
+    free = st.mode == "free"
+    tf = tf if (free and tf) else st.spec.interval
+    step = INTERVAL_MS[tf]
 
     def ts(ms: int) -> int:
+        if free:  # markers sit on the candle of the viewed timeframe that holds them
+            ms = (ms // step) * step
         return (ms - sh) // 1000
 
-    candles = [
-        Candle(
-            time=ts(int(bars.open_time[i])),
-            open=float(bars.open[i]),
-            high=float(bars.high[i]),
-            low=float(bars.low[i]),
-            close=float(bars.close[i]),
-        )
-        for i in range(first, last + 1)
-    ]
+    if free and market is not None:
+        candles = chart_candles(st, bars, market, tf, tail)
+        first = 0
+    else:
+        candles = [_candle(bars, i, sh) for i in range(first, last + 1)]
     bar_open = {int(bars.close_time[i]): int(bars.open_time[i]) for i in range(last + 1)}
     markers: list[Marker] = []
     for d in st.decisions:
@@ -380,6 +414,9 @@ def _view(row: SimulationRunRow, st: SimState, bars: Bars, from_bar: int = 0) ->
         data_origin=row.data_origin,
         candles=candles,
         first_index=first,
+        tf=tf,
+        replay_time=(int(bars.close_time[last]) + 1 - sh) // 1000,
+        dates_hidden=st.spec.dates_hidden,
         candles_shown=max(0, last - (st.spec.warmup_bars - 1)),
         window_candles=st.spec.last_trade_bar - (st.spec.warmup_bars - 1),
         message=lastd.execution.reject_reason
@@ -450,7 +487,6 @@ def get_db(request: Request) -> Iterator[Session]:
 
 
 DB = Annotated[Session, Depends(get_db)]
-FromBar = Annotated[int, Query(ge=0, description="return candles from this index on")]
 
 
 def _now_ms() -> int:
@@ -460,22 +496,47 @@ def _now_ms() -> int:
 # --- router -------------------------------------------------------------------------------
 
 
-def sim_router(
-    loader: BarsLoader = default_loader, picker: ScenarioPicker = pick_scenario
-) -> APIRouter:
+class ViewOpts(BaseModel):
+    """How a response should show the chart (query parameters on every simulator route)."""
+
+    from_bar: int = 0
+    tf: str = "15m"
+    tail: int = 300
+
+
+def view_opts(
+    from_bar: Annotated[int, Query(ge=0, description="guided: return candles from this index")] = 0,
+    tf: Annotated[str, Query(description="free play: timeframe of the candles returned")] = "15m",
+    tail: Annotated[int, Query(ge=1, le=2000, description="free play: how many candles")] = 300,
+) -> ViewOpts:
+    if tf not in TIMEFRAMES:
+        raise HTTPException(422, f"timeframe must be one of {', '.join(TIMEFRAMES)}")
+    return ViewOpts(from_bar=from_bar, tf=tf, tail=tail)
+
+
+Opts = Annotated[ViewOpts, Depends(view_opts)]
+SESSION_OPENS = {"asia": 0, "london": 7, "new_york": 13}  # UTC hours (rules.py S13 sessions)
+DATES_SHOWN_NOTE = (
+    "Backtest replay with real dates shown: the trader could have known what happened next "
+    "in this period."
+)
+
+
+def sim_router(mkt: SimMarket | None = None) -> APIRouter:
     router = APIRouter(prefix="/api/sim", tags=["simulator"])
+    source: SimMarket = mkt or BinanceMarket()
 
     @lru_cache(maxsize=16)
     def market(spec_json: str) -> tuple[Bars, MarketContext]:
         spec = ScenarioSpec.model_validate_json(spec_json)
         try:
-            bars = loader(spec)
+            bars = source.bars(spec)
         except Exception as exc:  # network or cache failure
             raise HTTPException(503, f"market data unavailable: {exc}") from exc
         if len(bars) < spec.total_bars or int(bars.open_time[0]) != spec.start_ms:
             raise HTTPException(503, "market data for this window is incomplete")
         bars = bars.slice(0, spec.total_bars)
-        return bars, build_context(bars)
+        return bars, build_context_for(spec, bars)
 
     def load(s: Session, run_id: str) -> tuple[SimulationRunRow, SimState, Bars, MarketContext]:
         row = s.get(SimulationRunRow, run_id)
@@ -485,6 +546,9 @@ def sim_router(
         bars, ctx = market(st.spec.model_dump_json())
         return row, st, bars, ctx
 
+    def show(row: SimulationRunRow, st: SimState, bars: Bars, o: ViewOpts) -> SimView:
+        return _view(row, st, bars, o.from_bar, source, o.tf, o.tail)
+
     def save(s: Session, row: SimulationRunRow, st: SimState, bars: Bars) -> None:
         row.state_json = st.model_dump_json()
         row.status = st.status
@@ -493,6 +557,7 @@ def sim_router(
             canonical = finalize(st, bars, data_origin=row.data_origin)  # type: ignore[arg-type]
             n = len(canonical.trades)
             summary = IngestionSummary(preset=SIM_PRESET, n_rows=n, n_valid_rows=n)
+            notes = [DATES_SHOWN_NOTE] if st.mode == "free" and not st.spec.dates_hidden else []
             sess = SessionRow(
                 id=st.run_id,
                 upload_id=None,
@@ -502,12 +567,12 @@ def sim_router(
                 data_origin=row.data_origin,
                 session_json=canonical.model_dump_json(),
                 ingestion_json=json.dumps(
-                    {"summary": summary.model_dump(mode="json"), "warnings": []}
+                    {"summary": summary.model_dump(mode="json"), "warnings": notes}
                 ),
             )
             s.add(sess)
             s.flush()
-            report = build_report(canonical, ingestion=summary)
+            report = build_report(canonical, warnings=notes, ingestion=summary)
             s.add(
                 ReportRow(
                     session_id=sess.id,
@@ -519,12 +584,28 @@ def sim_router(
         s.commit()
 
     @router.post("", response_model=SimView)
-    def start(body: SimStartIn, s: DB) -> SimView:
+    def start(body: SimStartIn, s: DB, o: Opts) -> SimView:
         if body.profile_id is not None and body.profile_id not in preset_ids():
             raise HTTPException(404, "unknown profile")
         seed = body.seed if body.seed is not None else int(time.time_ns() % 2**31)
-        n = rules.SIM_FREE_N_OBS if body.mode == "free" else rules.SIM_N_DPS
-        spec = picker(seed, body.symbol, n)
+        start_ms = None
+        if body.start is not None and body.mode == "free":
+            at = body.start if body.start.tzinfo else body.start.replace(tzinfo=UTC)
+            start_ms = int(at.timestamp() * 1000)
+            first = datetime.fromisoformat(rules.BT_EARLIEST_START).replace(tzinfo=UTC)
+            earliest = int(first.timestamp() * 1000)
+            latest = _now_ms() - (body.window_days + 1) * INTERVAL_MS["1d"]
+            if not earliest <= start_ms <= latest:
+                raise HTTPException(
+                    400,
+                    f"choose a start between {rules.BT_EARLIEST_START} and "
+                    f"{body.window_days + 1} days ago",
+                )
+        hidden = (body.dates or ("shown" if body.mode == "free" else "hidden")) == "hidden"
+        try:
+            spec = source.pick(seed, body.mode, body.symbol, start_ms, body.window_days, hidden)
+        except OSError as exc:
+            raise HTTPException(503, f"market data unavailable: {exc}") from exc
         bars, _ = market(spec.model_dump_json())
         rs = (
             load_ruleset(body.profile_id, account_size=body.account_size)
@@ -545,22 +626,37 @@ def sim_router(
         )
         s.add(row)
         s.commit()
-        return _view(row, st, bars)
+        return show(row, st, bars, o)
 
     @router.get("/{run_id}", response_model=SimView)
-    def view(run_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
+    def view(run_id: str, s: DB, o: Opts) -> SimView:
         row, st, bars, _ = load(s, run_id)
         shown = mark_shown(st, _now_ms())
         if shown is not st:
             save(s, row, shown, bars)
-        return _view(row, shown, bars, from_bar)
+        return show(row, shown, bars, o)
+
+    @router.get("/{run_id}/candles", response_model=list[Candle])
+    def candles(
+        run_id: str,
+        s: DB,
+        tf: Annotated[str, Query()] = "15m",
+        before: Annotated[int | None, Query(description="shifted epoch seconds")] = None,
+        limit: Annotated[int, Query(ge=1, le=2000)] = 500,
+    ) -> list[Candle]:
+        """Older candles for scrolling back (B05); never anything after the replay minute."""
+        if tf not in TIMEFRAMES:
+            raise HTTPException(422, f"timeframe must be one of {', '.join(TIMEFRAMES)}")
+        _, st, bars, _ = load(s, run_id)
+        real = None if before is None else before * 1000 + shift_ms(st.spec)
+        return chart_candles(st, bars, source, tf, limit, real)
 
     def _ended(st: SimState) -> None:
         if st.status != "active":
             raise HTTPException(409, "this simulation has ended")
 
     @router.post("/{run_id}/decide", response_model=SimView)
-    def act(run_id: str, body: DecisionIn, s: DB, from_bar: FromBar = 0) -> SimView:
+    def act(run_id: str, body: DecisionIn, s: DB, o: Opts) -> SimView:
         row, st, bars, ctx = load(s, run_id)
         _ended(st)
         try:
@@ -569,23 +665,12 @@ def sim_router(
             raise HTTPException(400, str(exc)) from exc
         st = mark_shown(st, _now_ms())
         save(s, row, st, bars)
-        return _view(row, st, bars, from_bar)
-
-    @router.post("/{run_id}/advance", response_model=SimView)
-    def step(run_id: str, body: AdvanceIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        row, st, bars, ctx = load(s, run_id)
-        _ended(st)
-        try:
-            st = advance(st, bars, ctx, _ruleset(st), n=body.bars)
-        except SimError as exc:
-            raise HTTPException(400, str(exc)) from exc
-        save(s, row, st, bars)
-        return _view(row, st, bars, from_bar)
+        return show(row, st, bars, o)
 
     def _act(
         s: Session,
         run_id: str,
-        from_bar: int,
+        o: ViewOpts,
         f: Callable[[SimState, Bars, MarketContext], SimState],
     ) -> SimView:
         row, st, bars, ctx = load(s, run_id)
@@ -595,42 +680,56 @@ def sim_router(
         except SimError as exc:
             raise HTTPException(400, str(exc)) from exc
         save(s, row, st, bars)
-        return _view(row, st, bars, from_bar)
+        return show(row, st, bars, o)
+
+    @router.post("/{run_id}/advance", response_model=SimView)
+    def step(run_id: str, body: AdvanceIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: advance(st, b, c, _ruleset(st), n=body.bars))
+
+    @router.post("/{run_id}/jump", response_model=SimView)
+    def jump(run_id: str, body: JumpIn, s: DB, o: Opts) -> SimView:
+        """Move to the next day or session open; every minute in between is checked (B07)."""
+
+        def go(st: SimState, b: Bars, c: MarketContext) -> SimState:
+            now = int(b.close_time[st.bar]) + 1  # open time of the next minute
+            day = INTERVAL_MS["1d"]
+            hour = SESSION_OPENS.get(body.to, 0) * 3_600_000
+            target = (now - hour) // day * day + day + hour
+            n = max(1, (target - now) // INTERVAL_MS[st.spec.interval])
+            return advance(st, b, c, _ruleset(st), n=int(n))
+
+        return _act(s, run_id, o, go)
 
     @router.post("/{run_id}/order", response_model=SimView)
-    def order(run_id: str, body: OrderIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(s, run_id, from_bar, lambda st, b, c: place_order(st, b, c, body, _now_ms()))
+    def order(run_id: str, body: OrderIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: place_order(st, b, c, body, _now_ms()))
 
     @router.post("/{run_id}/tpsl", response_model=SimView)
-    def tpsl(run_id: str, body: TpSlIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(s, run_id, from_bar, lambda st, b, c: set_tpsl(st, b, c, body, _now_ms()))
+    def tpsl(run_id: str, body: TpSlIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: set_tpsl(st, b, c, body, _now_ms()))
 
     @router.post("/{run_id}/close", response_model=SimView)
-    def close(run_id: str, body: CloseIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(
-            s, run_id, from_bar, lambda st, b, c: close_position(st, b, c, body.pct, _now_ms())
-        )
+    def close(run_id: str, body: CloseIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: close_position(st, b, c, body.pct, _now_ms()))
 
     @router.delete("/{run_id}/orders/{order_id}", response_model=SimView)
-    def cancel(run_id: str, order_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(s, run_id, from_bar, lambda st, b, c: cancel_order(st, order_id))
+    def cancel(run_id: str, order_id: str, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: cancel_order(st, order_id))
 
     @router.patch("/{run_id}/orders/{order_id}", response_model=SimView)
-    def modify(run_id: str, order_id: str, body: ModifyIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(s, run_id, from_bar, lambda st, b, c: modify_order(st, b, order_id, body))
+    def modify(run_id: str, order_id: str, body: ModifyIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: modify_order(st, b, order_id, body))
 
     @router.post("/{run_id}/leverage", response_model=SimView)
-    def leverage(run_id: str, body: LeverageIn, s: DB, from_bar: FromBar = 0) -> SimView:
-        return _act(
-            s, run_id, from_bar, lambda st, b, c: set_leverage(st, b, body.leverage, _ruleset(st))
-        )
+    def leverage(run_id: str, body: LeverageIn, s: DB, o: Opts) -> SimView:
+        return _act(s, run_id, o, lambda st, b, c: set_leverage(st, b, body.leverage, _ruleset(st)))
 
     @router.post("/{run_id}/end", response_model=SimView)
-    def end(run_id: str, s: DB, from_bar: FromBar = 0) -> SimView:
+    def end(run_id: str, s: DB, o: Opts) -> SimView:
         row, st, bars, _ = load(s, run_id)
         if st.status == "active":
             st = end_now(st, bars)
         save(s, row, st, bars)
-        return _view(row, st, bars, from_bar)
+        return show(row, st, bars, o)
 
     return router
