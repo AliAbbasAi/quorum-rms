@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/sim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start */
+        post: operations["start_api_sim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View */
+        get: operations["view_api_sim__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Act */
+        post: operations["act_api_sim__run_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sim/{run_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End */
+        post: operations["end_api_sim__run_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -161,6 +229,20 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountOut */
+        AccountOut: {
+            /** Account Size */
+            account_size: number;
+            /** Balance */
+            balance: number;
+            /** Equity */
+            equity: number;
+            /**
+             * Currency
+             * @default USDT
+             */
+            currency: string;
+        };
         /** AttributedTrade */
         AttributedTrade: {
             /** Trade Id */
@@ -190,7 +272,7 @@ export interface components {
              * Rule
              * @enum {string}
              */
-            rule: "max_loss" | "daily_loss" | "max_risk_per_trade" | "max_leverage" | "weekend_holding" | "max_days" | "consistency" | "profitable_days";
+            rule: "max_loss" | "daily_loss" | "max_risk_per_trade" | "max_leverage" | "weekend_holding" | "max_days" | "consistency" | "profitable_days" | "max_open_risk";
             /** Phase */
             phase: string;
             /** Trade Id */
@@ -216,6 +298,41 @@ export interface components {
             method: "wilson" | "bootstrap";
             /** Seed */
             seed: number | null;
+        };
+        /** Candle */
+        Candle: {
+            /** Time */
+            time: number;
+            /** Open */
+            open: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Close */
+            close: number;
+        };
+        /** ClosedTradeOut */
+        ClosedTradeOut: {
+            /** Trade Id */
+            trade_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "long" | "short";
+            /** Opened */
+            opened: number;
+            /** Closed */
+            closed: number;
+            /** Entry Price */
+            entry_price: number;
+            /** Exit Price */
+            exit_price: number;
+            /** Net Pnl */
+            net_pnl: number;
+            /** Exit Reason */
+            exit_reason: string;
         };
         /**
          * ColumnMapping
@@ -272,6 +389,42 @@ export interface components {
             limit: number | null;
             /** Detail */
             detail: string;
+        };
+        /** DecisionIn */
+        DecisionIn: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "ENTER_LONG" | "ENTER_SHORT" | "ADD" | "REDUCE" | "EXIT" | "MOVE_STOP" | "HOLD" | "STAND_ASIDE";
+            /** Size Pct Equity */
+            size_pct_equity?: (25 | 50 | 100 | 200 | 400) | null;
+            /** Stop Atr Mult */
+            stop_atr_mult?: number | null;
+            /** Target R */
+            target_r?: (1 | 2 | 3) | null;
+            /** Reduce Fraction */
+            reduce_fraction?: (25 | 50 | 75) | null;
+            /** Reason Tag */
+            reason_tag?: string | null;
+            /** Confidence 1To5 */
+            confidence_1to5?: number | null;
+        };
+        /** DecisionPointOut */
+        DecisionPointOut: {
+            /** Number */
+            number: number;
+            /** Scheduled Index */
+            scheduled_index: number | null;
+            /** N Scheduled */
+            n_scheduled: number;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "scheduled" | "post_outcome";
+            /** Allowed Actions */
+            allowed_actions: string[];
         };
         /** EquityOut */
         EquityOut: {
@@ -391,6 +544,44 @@ export interface components {
              */
             news_restricted: boolean;
         };
+        /** LimitsOut */
+        LimitsOut: {
+            /** Profile Id */
+            profile_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Account Size */
+            account_size: number;
+            /** Daily Floor */
+            daily_floor: number | null;
+            /** Max Loss Floor */
+            max_loss_floor: number | null;
+            /** Open Risk Floor */
+            open_risk_floor: number | null;
+            /** Breach Rule */
+            breach_rule: string | null;
+            /** Breach Value Pct */
+            breach_value_pct: number | null;
+            /** Breach Limit Pct */
+            breach_limit_pct: number | null;
+        };
+        /** Marker */
+        Marker: {
+            /** Time */
+            time: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "entry" | "add" | "reduce" | "exit" | "stop" | "target" | "liquidation" | "breach";
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "long" | "short";
+            /** Price */
+            price: number;
+        };
         /** Measured */
         Measured: {
             /** Value */
@@ -451,6 +642,17 @@ export interface components {
             /** Notes */
             notes: string[];
         };
+        /** OptionsOut */
+        OptionsOut: {
+            /** Size Pct Equity */
+            size_pct_equity: number[];
+            /** Stop Atr Mult */
+            stop_atr_mult: number[];
+            /** Target R */
+            target_r: number[];
+            /** Reduce Fraction */
+            reduce_fraction: number[];
+        };
         /** PassProbability */
         PassProbability: {
             p_pass: components["schemas"]["Measured"];
@@ -496,6 +698,26 @@ export interface components {
             min_trading_days: number;
             /** Max Days */
             max_days: number | null;
+        };
+        /** PositionOut */
+        PositionOut: {
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "long" | "short";
+            /** Qty */
+            qty: number;
+            /** Avg Entry */
+            avg_entry: number;
+            /** Stop */
+            stop: number | null;
+            /** Target */
+            target: number | null;
+            /** Unrealized */
+            unrealized: number;
+            /** Adds */
+            adds: number;
         };
         /**
          * ProfileProvenance
@@ -738,6 +960,57 @@ export interface components {
              */
             created_at: string;
         };
+        /** SimStartIn */
+        SimStartIn: {
+            /** Profile Id */
+            profile_id?: string | null;
+            /**
+             * Account Size
+             * @default 10000
+             */
+            account_size: number;
+            /** Seed */
+            seed?: number | null;
+            /** Symbol */
+            symbol?: ("BTCUSDT" | "ETHUSDT") | null;
+            /**
+             * Data Origin
+             * @default real
+             * @enum {string}
+             */
+            data_origin: "real" | "synthetic";
+        };
+        /** SimView */
+        SimView: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "finished" | "breached";
+            /** Symbol */
+            symbol: string;
+            /** Interval */
+            interval: string;
+            /** Data Origin */
+            data_origin: string;
+            /** Candles */
+            candles: components["schemas"]["Candle"][];
+            /** Markers */
+            markers: components["schemas"]["Marker"][];
+            decision_point: components["schemas"]["DecisionPointOut"] | null;
+            options: components["schemas"]["OptionsOut"];
+            account: components["schemas"]["AccountOut"];
+            position: components["schemas"]["PositionOut"] | null;
+            limits: components["schemas"]["LimitsOut"] | null;
+            /** Trades */
+            trades: components["schemas"]["ClosedTradeOut"][];
+            /** Decisions Made */
+            decisions_made: number;
+            /** Session Id */
+            session_id: string | null;
+        };
         /** SourceRef */
         SourceRef: {
             /** Url */
@@ -859,6 +1132,136 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    start_api_sim_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimStartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    view_api_sim__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    act_api_sim__run_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_api_sim__run_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;

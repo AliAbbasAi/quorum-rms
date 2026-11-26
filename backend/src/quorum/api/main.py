@@ -31,11 +31,20 @@ from quorum.api.schemas import (
     TradesOut,
     UploadOut,
 )
-from quorum.db.models import PropRunRow, ReportRow, SessionRow, UploadRow, new_id
+from quorum.api.sim import BarsLoader, ScenarioPicker, default_loader, sim_router
+from quorum.db.models import (
+    PropRunRow,
+    ReportRow,
+    SessionRow,
+    SimulationRunRow,
+    UploadRow,
+    new_id,
+)
 from quorum.db.session import PRIVATE_DIR, REPO_ROOT, Database
 from quorum.engine.context import build_context
 from quorum.engine.prop.evaluator import evaluate
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
+from quorum.engine.prop.sim_eval import evaluate_sim
 from quorum.engine.systematic.metrics import equity_curve
 from quorum.ingestion.errors import IngestError
 from quorum.ingestion.ingest import ingest_bytes, read_table
@@ -45,6 +54,7 @@ from quorum.report.build import build_report
 from quorum.schemas.canonical import CanonicalSession, CanonicalTrade
 from quorum.schemas.prop import PropResult, RuleSet
 from quorum.schemas.report import IngestionSummary, Report
+from quorum.sim.engine import SimState
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 ALLOWED_SUFFIXES = (".csv", ".txt", ".xlsx", ".xlsm")
@@ -63,13 +73,21 @@ def get_db(request: Request) -> Iterator[Session]:
 DB = Annotated[Session, Depends(get_db)]
 
 
-def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> FastAPI:
+def create_app(
+    db_url: str | None = None,
+    uploads_dir: Path | None = None,
+    bars_loader: BarsLoader = default_loader,
+    scenario_picker: ScenarioPicker | None = None,
+) -> FastAPI:
     db = Database(db_url)
     env_dir = os.environ.get("QUORUM_UPLOADS_DIR")
     up_dir = uploads_dir or (Path(env_dir) if env_dir else PRIVATE_DIR / "uploads")
     up_dir.mkdir(parents=True, exist_ok=True)
-    app = FastAPI(title="Quorum API", version="0.3.0")
+    app = FastAPI(title="Quorum API", version="0.4.0")
     app.state.db = db
+    app.include_router(
+        sim_router(bars_loader, scenario_picker) if scenario_picker else sim_router(bars_loader)
+    )
 
     @app.exception_handler(IngestError)
     async def _ingest_error(_: Request, exc: IngestError) -> JSONResponse:
@@ -83,7 +101,7 @@ def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> Fa
         return row
 
     def _session_out(s: Session, row: SessionRow) -> SessionOut:
-        upload = s.get(UploadRow, row.upload_id)
+        upload = s.get(UploadRow, row.upload_id) if row.upload_id else None
         report = s.scalars(
             select(ReportRow)
             .where(ReportRow.session_id == row.id)
@@ -93,8 +111,8 @@ def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> Fa
         ing = json.loads(row.ingestion_json)
         return SessionOut(
             session_id=row.id,
-            upload_id=row.upload_id,
-            filename=upload.filename if upload else "",
+            upload_id=row.upload_id or "",
+            filename=upload.filename if upload else (canonical.source.filename or ""),
             preset=row.preset,
             data_origin=canonical.data_origin,
             n_trades=len(canonical.trades),
@@ -293,13 +311,22 @@ def create_app(db_url: str | None = None, uploads_dir: Path | None = None) -> Fa
             raise HTTPException(400, "return scaling needs a starting balance")
         rs = load_ruleset(body.profile_id, account_size=body.account_size)
         ing = json.loads(row.ingestion_json)
-        result = evaluate(
-            canonical,
-            rs,
-            sizing=None if body.sizing == "auto" else body.sizing,
-            paths=body.paths,
-            ingestion=IngestionSummary.model_validate(ing["summary"]),
-        )
+        summary = IngestionSummary.model_validate(ing["summary"])
+        run = s.scalars(
+            select(SimulationRunRow).where(SimulationRunRow.session_id == session_id)
+        ).first()
+        if run is not None:  # simulator session: exact, bar-by-bar equity check
+            st = SimState.model_validate_json(run.state_json)
+            result = evaluate_sim(canonical, rs, st.marks, st.account_size, paths=body.paths)
+            result.ingestion = summary
+        else:
+            result = evaluate(
+                canonical,
+                rs,
+                sizing=None if body.sizing == "auto" else body.sizing,
+                paths=body.paths,
+                ingestion=summary,
+            )
         result.notes.extend(ing["warnings"])
         s.add(
             PropRunRow(
