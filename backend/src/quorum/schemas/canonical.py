@@ -70,6 +70,9 @@ class CanonicalTrade(BaseModel):
     adds_count: int | None = Field(default=None, ge=0)
     adds_underwater: int | None = Field(default=None, ge=0)
     first_entry_price: float | None = Field(default=None, gt=0)
+    # post-path (simulator or candle-joined journals, D-028)
+    mfe_pct: float | None = Field(default=None, ge=0)  # best excursion while open, % of entry
+    post_exit_move_pct: float | None = None  # best move in the trade's direction after exit, %
     # journal extras
     setup_tag: str | None = None
     planned_entry_time: datetime | None = None
@@ -194,6 +197,11 @@ class DecisionContext(BaseModel):
     setup_quality: float | None = Field(default=None, ge=0, le=1)
     volatility_regime: str | None = None
     snapshot_hash: str | None = None
+    # Simulator context (D-028), never sent to the client while a session runs:
+    atr: float | None = Field(default=None, gt=0)  # ATR(14) at the decision point
+    move_atr: float | None = None  # signed close-to-close move over the last 8 bars, in ATR
+    adverse_atr: float | None = None  # move against the open position over the last 4 bars
+    recovery_atr: float | None = None  # best move for the position in the next 8 bars (post)
 
 
 class Execution(BaseModel):

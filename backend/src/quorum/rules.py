@@ -114,6 +114,39 @@ PROP_MIN_TRADES: Final = 10  # minimum closed trades for a pass probability
 PROP_WINDOW_HOURS: Final = 24  # breach attribution window with timestamps
 PROP_WINDOW_TRADES: Final = 10  # breach attribution window without timestamps
 
+# --- replay simulator (P4, D-028) ------------------------------------------------
+SIM_INTERVAL: Final = "15m"
+SIM_MARKET: Final = "futures"
+SIM_SYMBOLS: Final = ("BTCUSDT", "ETHUSDT")
+SIM_WARMUP_BARS: Final = 96  # history shown before the first decision point (1 day)
+SIM_DP_EVERY: Final = 4  # bars between scheduled decision points (1 hour)
+SIM_N_DPS: Final = 40  # scheduled decision points per session
+SIM_POST_BARS: Final = 32  # bars kept after the session for post-path features (never shown)
+SIM_WINDOW_FROM: Final = "2023-01-01"  # scenario start dates are drawn from this range (UTC)
+SIM_WINDOW_TO: Final = "2025-10-01"
+SIM_FEE_RATE: Final = 0.0004  # per side, of notional (Breakout crypto fee, verified 2026-11-26)
+SIM_MAINT_MARGIN: Final = 0.005  # liquidation when equity < 0.5% of position notional
+SIM_LEVERAGE_CAP: Final = 10.0
+SIM_SIZE_OPTIONS: Final = (25, 50, 100, 200, 400)  # % of equity (SCHEMA.md §3)
+SIM_STOP_OPTIONS: Final = (0.5, 1.0, 2.0, 3.0)  # x ATR(14)
+SIM_TARGET_OPTIONS: Final = (1, 2, 3)  # R
+SIM_REDUCE_OPTIONS: Final = (25, 50, 75)  # %
+# Setup rule (engineering assumption, D-028): trend = close vs EMA(50) and EMA(50) slope over
+# 10 bars agree; pullback = close within 0.5 x ATR of EMA(20) on the trend side.
+# setup_quality 1.0 = trend + pullback, 0.5 = trend only, 0.0 = no trend.
+SIM_SETUP_EMA_FAST: Final = 20
+SIM_SETUP_EMA_SLOW: Final = 50
+SIM_SETUP_SLOPE_BARS: Final = 10
+SIM_SETUP_PULLBACK_ATR: Final = 0.5
+SIM_VALID_SETUP: Final = 0.9  # setup_quality >= this is a valid setup (F14, persona S1)
+SIM_NO_SETUP: Final = 0.3  # setup_quality < this is no setup (F15 sim)
+SIM_CHASE_BARS: Final = 8  # F13: move over prior 8 bars
+SIM_CHASE_ATR: Final = 2.0  # F13: >= 2 x ATR in entry direction
+SIM_SHOCK_BARS: Final = 4  # F19/F20: adverse move over the last 4 bars
+SIM_SHOCK_ATR: Final = 2.0  # F19/F20: >= 2 x ATR against the position
+SIM_RECOVERY_BARS: Final = 8  # F17/F20: look-ahead after an exit / a shock decision point
+SIM_RECOVERY_ATR: Final = 1.0  # F20: >= 1 x ATR recovery after a panic exit
+
 # --- capabilities (SCHEMA.md §4) -------------------------------------------------
 CAP_FEES_FRAC: Final = 0.8
 CAP_STOPS_FRAC: Final = 0.8
