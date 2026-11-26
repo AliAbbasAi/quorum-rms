@@ -27,7 +27,7 @@ from quorum.report.build import build_report
 from quorum.sim.engine import DecisionIn, SimError, allowed_actions, decide, new_state
 from quorum.sim.finalize import finalize
 from quorum.sim.free import OrderIn, advance, close_position, place_order
-from quorum.sim.scenario import build_context, pick_scenario
+from quorum.sim.scenario import backtest_spec, build_context_for, pick_scenario
 
 SIM_IDS = ("F13", "F14", "F15", "F16", "F17", "F19", "F20", "F21", "F22")
 
@@ -109,15 +109,19 @@ def main() -> None:
     ap.add_argument("--account", type=float, default=10_000)
     ap.add_argument("--out", type=Path, default=None, help="write the report JSON here")
     ap.add_argument("--mode", choices=["guided", "free"], default="guided")
+    ap.add_argument("--days", type=int, default=5, help="free mode: replay window in days")
     a = ap.parse_args()
 
-    n_points = rules.SIM_FREE_N_OBS if a.mode == "free" else rules.SIM_N_DPS
-    spec = pick_scenario(a.seed, a.symbol, n_points)
+    spec = (
+        backtest_spec(a.seed, a.symbol, window_days=a.days)  # 1m replay (D-031)
+        if a.mode == "free"
+        else pick_scenario(a.seed, a.symbol, rules.SIM_N_DPS)
+    )
     bars = load_bars(spec.symbol, spec.interval, spec.start_ms, spec.end_ms, market="futures")
     if len(bars) < spec.total_bars:
         sys.exit(f"incomplete market data: {len(bars)} of {spec.total_bars} bars")
     bars = bars.slice(0, spec.total_bars)
-    ctx = build_context(bars)
+    ctx = build_context_for(spec, bars)
     rs = load_ruleset(a.profile, account_size=a.account) if a.profile else None
     st = new_state(f"donecheck{a.seed:04d}", spec, a.account, rs, mode=a.mode)
     rng = np.random.default_rng(a.seed)
