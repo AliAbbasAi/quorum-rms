@@ -314,3 +314,14 @@ def test_backtest_runs_to_report_and_prop(client: TestClient) -> None:
         json={"profile_id": "ftmo_2step", "account_size": 100000, "paths": 200},
     )
     assert r.status_code == 200, r.text
+
+
+def test_start_picker_preview_and_start_from_a_picked_candle(client: TestClient) -> None:
+    r = client.get("/api/sim/preview?symbol=BTCUSDT&tf=1d&window_days=1")
+    assert r.status_code == 200, r.text
+    days = [c["time"] for c in r.json()]
+    assert days == [REPLAY_START - k * 86_400 for k in (3, 2, 1, 0)] + [REPLAY_START + 86_400]
+    picked = datetime.fromtimestamp(REPLAY_START, tz=UTC).isoformat()  # a click on the 4th candle
+    v = bt(client, start=picked, window_days=1, symbol="BTCUSDT")
+    assert v.replay_time == REPLAY_START
+    assert client.get("/api/sim/preview?tf=1m").status_code == 422  # only 4h / 1d

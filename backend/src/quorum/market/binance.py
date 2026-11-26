@@ -39,6 +39,28 @@ def parse_klines(symbol: str, interval: str, rows: list[list[object]]) -> Bars:
     )
 
 
+RETRY_WAITS = (0.5, 1.0, 2.0, 4.0)  # seconds between attempts
+
+
+def _get(c: httpx.Client, url: str, params: dict[str, object]) -> httpx.Response:
+    """GET with retries on network errors (DNS, connect, timeout) and on 429 / 5xx answers."""
+    for wait in (*RETRY_WAITS, None):
+        try:
+            r = c.get(url, params=params)  # type: ignore[arg-type]
+            if r.status_code != 429 and r.status_code < 500:
+                r.raise_for_status()
+                return r
+            err: Exception = httpx.HTTPStatusError(
+                f"HTTP {r.status_code}", request=r.request, response=r
+            )
+        except httpx.TransportError as exc:
+            err = exc
+        if wait is None:
+            raise err
+        time.sleep(wait)
+    raise AssertionError("unreachable")
+
+
 def fetch_klines(
     symbol: str,
     interval: str,
@@ -57,9 +79,10 @@ def fetch_klines(
     cursor = start_ms
     try:
         while cursor < end_ms:
-            r = c.get(
+            r = _get(
+                c,
                 url,
-                params={
+                {
                     "symbol": symbol,
                     "interval": interval,
                     "startTime": cursor,
@@ -67,7 +90,6 @@ def fetch_klines(
                     "limit": limit,
                 },
             )
-            r.raise_for_status()
             page = r.json()
             if not page:
                 break

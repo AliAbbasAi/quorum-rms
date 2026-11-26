@@ -629,6 +629,25 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         s.commit()
         return show(row, st, bars, o)
 
+    @router.get("/preview", response_model=list[Candle])
+    def preview(
+        symbol: Annotated[Literal["BTCUSDT", "ETHUSDT"], Query()] = "BTCUSDT",
+        tf: Annotated[Literal["4h", "1d"], Query()] = "1d",
+        window_days: Annotated[
+            int, Query(ge=1, le=rules.BT_MAX_WINDOW_DAYS)
+        ] = rules.BT_WINDOW_DAYS,
+    ) -> list[Candle]:
+        """Candles from the earliest allowed start to the latest one, for picking the replay start
+        by clicking on a chart (SIM_SPEC_V2 §1). Real dates: this is the setup screen."""
+        first = datetime.fromisoformat(rules.BT_EARLIEST_START).replace(tzinfo=UTC)
+        lo = int(first.timestamp() * 1000)
+        hi = _now_ms() - (window_days + 1) * INTERVAL_MS["1d"]
+        try:
+            h = source.history(symbol, tf, lo, hi)
+        except Exception as exc:  # network or cache failure
+            raise HTTPException(503, f"market data unavailable: {exc}") from exc
+        return [_candle(h, i, 0) for i in range(len(h))]
+
     @router.get("/{run_id}", response_model=SimView)
     def view(run_id: str, s: DB, o: Opts) -> SimView:
         row, st, bars, _ = load(s, run_id)

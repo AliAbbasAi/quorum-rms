@@ -6,8 +6,8 @@ Built and tested: B01-B07, B09, B10, B15 in `backend/tests/integration/test_sim_
 aggregated to 15m equals Binance's 15m candles) and the context no-look-ahead check in
 `backend/tests/unit/sim/test_backtest.py`; B08 by SIM_SPEC S10/S11 on any interval; B11 EMA in
 `web/src/lib/lib.test.ts`; B12 drawings and B13 checked by hand / by design (prop resets run on real times).
-Not built yet: picking the start point **by clicking on the chart** (start is a date or random); drawings are
-kept in the browser (survive reload and timeframe switches, not shared across browsers).
+Start point by clicking a candle: built (daily or 4h picker on the start screen, `/api/sim/preview`; API test
+and e2e). Drawings are kept in the browser (survive reload and timeframe switches, not shared across browsers).
 
  It extends `SIM_SPEC.md` (D-030): all
 trading rules there (one-way mode, order types, TP/SL, fees, liquidation, cases S01-S22) stay as they are.

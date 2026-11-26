@@ -93,6 +93,9 @@ export const api = {
   simStart(body: Partial<SimStartIn>, q = ""): Promise<SimView> {
     return request(`/sim?${q}`, json(body));
   },
+  simPreview(symbol: string, tf: "4h" | "1d", windowDays: number): Promise<Candle[]> {
+    return request(`/sim/preview?symbol=${symbol}&tf=${tf}&window_days=${windowDays}`);
+  },
   simView(id: string, q = ""): Promise<SimView> {
     return request(`/sim/${id}?${q}`);
   },

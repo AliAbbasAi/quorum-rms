@@ -104,3 +104,50 @@ def test_cache_stores_complete_months_with_sha(tmp_path: Path) -> None:
         "BTCUSDT", "15m", start, end, fetcher=fake_fetcher(src, calls), cache_dir=tmp_path
     )
     assert len(calls) == 1 and np.array_equal(b1.close, b2.close)
+
+
+def test_fetch_retries_network_errors_and_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from quorum.market import binance
+
+    monkeypatch.setattr(binance.time, "sleep", lambda s: None)
+    row = [
+        1_700_000_000_000,
+        "1",
+        "2",
+        "0.5",
+        "1.5",
+        "10",
+        1_700_000_059_999,
+        "0",
+        1,
+        "0",
+        "0",
+        "0",
+    ]
+    calls = {"n": 0}
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ConnectError("getaddrinfo failed", request=req)  # DNS blip
+        if calls["n"] == 2:
+            return httpx.Response(429, request=req)  # rate limited
+        return httpx.Response(200, json=[row], request=req)
+
+    c = httpx.Client(transport=httpx.MockTransport(handler))
+    b = binance.fetch_klines("BTCUSDT", "1m", row[0], row[0] + 60_000, client=c)
+    assert len(b) == 1 and calls["n"] == 3
+
+    def down(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("offline", request=req)
+
+    with pytest.raises(httpx.ConnectError):
+        binance.fetch_klines(
+            "BTCUSDT",
+            "1m",
+            row[0],
+            row[0] + 60_000,
+            client=httpx.Client(transport=httpx.MockTransport(down)),
+        )

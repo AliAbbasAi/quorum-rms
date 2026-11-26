@@ -203,3 +203,17 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await page.getByRole("link", { name: "Open the report" }).click();
   await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
 });
+
+test("backtest start can be picked by clicking a candle", async ({ page }) => {
+  await page.goto("/sim");
+  await page.getByLabel("Market").selectOption("BTCUSDT");
+  await expect(page.getByText("Click a candle to start the replay there")).toBeVisible();
+  const field = page.getByLabel(/Replay starts at/);
+  await expect(field).toHaveValue("");
+  const chart = page.locator("figure").filter({ hasText: "Click a candle" }).locator("div").first();
+  const box = await chart.boundingBox();
+  if (!box) throw new Error("picker chart not laid out");
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect(field).toHaveValue(/^2024-03-1\dT00:00$/); // a day of the offline candle file
+  await noAxeViolations(page, "start picker");
+});

@@ -74,7 +74,9 @@ with every skipped minute checked, dates shown or hidden, EMA 20/50/200, volume,
 rectangle. Hidden context on 15m mapped per minute; equity marks stored per 15 minutes and shown to reproduce the
 per-minute breach exactly. Real fixture: 7,200 Binance 1m candles. Bugs found by hand and fixed: chart jumped
 after a timeframe switch; one click counted twice collapsed a trend line. Backend 276 passed, web 36, e2e 6 with
-zero axe violations. Not built: click-on-chart start picker.
+zero axe violations. Click-on-chart start picker added after (checked live: a click set 2023-01-21, the replay
+opened there with 730 days of history). The Binance downloader now retries DNS / connection errors and 429 / 5xx
+(a DNS blip had failed a session start). Backend 278 passed, web 36, e2e 7.
 
 ## P5 — Ensemble VS-1
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.

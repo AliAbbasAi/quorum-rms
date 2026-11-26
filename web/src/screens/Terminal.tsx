@@ -3,13 +3,15 @@
  * Decisions happen at decision points; the market moves on between them. Numbers here are the
  * simulator's own account bookkeeping (D-028); metrics about the trader come from the report.
  */
-import { useId, useState } from "react";
+import { Suspense, lazy, useId, useState } from "react";
 
 import { api, type DecisionIn, type RuleSet, type SimView } from "../api/client";
 import { Button } from "../components/Button";
 import { ErrorNote, Loading } from "../components/Shell";
 import { Chips, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
 import { ReplayTerminal } from "./Replay";
+
+const StartPicker = lazy(() => import("../components/StartPicker").then((m) => ({ default: m.StartPicker })));
 import { navigate, useTitle } from "../lib/router";
 import { money } from "../lib/format";
 import { useAsync } from "../lib/useAsync";
@@ -40,8 +42,13 @@ export function SimStartScreen() {
   const [symbol, setSymbol] = useState("");
   const [mode, setMode] = useState<"free" | "guided">("free");
   const [startAt, setStartAt] = useState(""); // empty = random
+  const [pickerTf, setPickerTf] = useState<"1d" | "4h">("1d");
   const [windowDays, setWindowDays] = useState(30);
   const [dates, setDates] = useState<"shown" | "hidden">("shown");
+  const preview = useAsync(
+    () => (mode === "free" && symbol ? api.simPreview(symbol, pickerTf, windowDays) : Promise.resolve(null)),
+    [mode, symbol, pickerTf, windowDays],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -104,6 +111,37 @@ export function SimStartScreen() {
                 className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
               />
             </label>
+            {symbol ? (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between text-xs text-ink-dim">
+                  <span>Or pick it on the chart</span>
+                  <div className="flex gap-1" role="group" aria-label="Picker timeframe">
+                    {(["1d", "4h"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        aria-pressed={pickerTf === t}
+                        onClick={() => setPickerTf(t)}
+                        className={`num min-h-8 rounded-md border px-2 ${pickerTf === t ? "border-cyan text-ink" : "border-line hover:text-ink"}`}
+                      >
+                        {t.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {preview.status === "ready" && preview.data ? (
+                  <Suspense fallback={<div className="h-48" />}>
+                    <StartPicker candles={preview.data} value={startAt} onPick={setStartAt} />
+                  </Suspense>
+                ) : preview.status === "error" ? (
+                  <ErrorNote error={preview.error} />
+                ) : (
+                  <p className="h-48 text-xs text-ink-dim">Loading candles…</p>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-dim">Choose a market below (BTC or ETH) to pick the start on a chart.</p>
+            )}
             <label className="grid gap-2" htmlFor={`${ids}-window`}>
               <span className="text-sm text-ink-dim">Replay window</span>
               <select
