@@ -25,3 +25,11 @@ def fake_fetcher(bars: Bars, calls: list[tuple[int, int]] | None = None):  # typ
         return bars.between(start_ms, end_ms)
 
     return fetch
+
+
+FIXTURE_1M = Path(__file__).parent / "fixtures" / "market" / "BTCUSDT-1m-futures-2024-03-11_15.csv"
+
+
+def btc_1m() -> Bars:
+    """Real Binance BTCUSDT perpetual 1-minute candles, 2024-03-11 00:00 to 2024-03-15 23:59 UTC."""
+    return from_frame("BTCUSDT", "1m", pd.read_csv(FIXTURE_1M))

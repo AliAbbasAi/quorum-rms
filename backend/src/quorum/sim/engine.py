@@ -482,11 +482,13 @@ def _advance(
     maint_rate: float = rules.SIM_MAINT_MARGIN,
     hook: Callable[[SimState, int], None] | None = None,
     exit_fee: float | None = None,
+    chunk_ms: int | None = None,
 ) -> None:
     """Process bars st.bar+1 .. until (inclusive); stop early on an exit or a breach.
 
     `hook(st, i)` runs after the position's own exits in bar i and before the bar is marked
-    (free play: pending orders fill there, D-030)."""
+    (free play: pending orders fill there, D-030). With `chunk_ms`, the stored equity marks are
+    merged per chunk (worst equity, last balance; D-031); the live check still runs every bar."""
     from quorum.engine.prop.timeline import reset_offset, trading_day
     from quorum.ingestion.parse import get_tz
 
@@ -540,7 +542,18 @@ def _advance(
             floating_worst=floating_worst,
             in_position=st.position is not None or exited,
         )
-        st.marks.append(mark)
+        prev = st.marks[-1] if st.marks else None
+        if chunk_ms and prev is not None and prev.open_ms // chunk_ms == mark.open_ms // chunk_ms:
+            st.marks[-1] = mark.model_copy(
+                update={
+                    "open_ms": prev.open_ms,
+                    "equity_worst": min(prev.equity_worst, mark.equity_worst),
+                    "floating_worst": min(prev.floating_worst, mark.floating_worst),
+                    "in_position": prev.in_position or mark.in_position,
+                }
+            )
+        else:
+            st.marks.append(mark)
         st.bar = i
         if rs is not None and st.live is not None and tz is not None and off is not None:
             day = trading_day(_dt(int(bars.close_time[i])), tz, off).toordinal()
@@ -635,8 +648,9 @@ def snapshot(st: SimState, bars: Bars, ctx: MarketContext) -> tuple[StateBefore,
     a = float(ctx.atr[b]) if np.isfinite(ctx.atr[b]) else None
     move = ctx.move_atr(bars.close, b, rules.SIM_CHASE_BARS)
     adverse = None
-    if pos is not None and a and b >= rules.SIM_SHOCK_BARS:
-        adverse = _sign(pos.side) * (bars.close[b - rules.SIM_SHOCK_BARS] - close) / a
+    back = rules.SIM_SHOCK_BARS * ctx.scale
+    if pos is not None and a and b >= back:
+        adverse = _sign(pos.side) * (bars.close[b - back] - close) / a
     sq = ctx.setup_quality[b]
     eq = equity(st, close)
     before = StateBefore(

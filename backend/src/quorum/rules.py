@@ -142,6 +142,14 @@ SIM_MAKER_FEE: Final = 0.0002
 SIM_TAKER_FEE: Final = 0.0005
 SIM_MAINT_RATE: Final = {"BTCUSDT": 0.004, "ETHUSDT": 0.005}  # tier 1; BTC verified, ETH not
 SIM_MAX_LEVERAGE: Final = 20
+# Backtesting mode (D-031, docs/SIM_SPEC_V2.md)
+BT_HISTORY_DAYS: Final = 730  # chart history before the replay start
+BT_WARMUP_DAYS: Final = 3  # engine warm-up for the hidden 15m context (EMA50, ATR)
+BT_WINDOW_DAYS: Final = 30  # replay window; up to BT_MAX_WINDOW_DAYS
+BT_MAX_WINDOW_DAYS: Final = 90
+BT_OBS_MINUTES: Final = 60  # observation point every 60 replay minutes
+BT_EARLIEST_START: Final = "2021-01-01"
+BT_MAX_STEP: Final = 60  # one-minute steps revealed per request (jumps excepted)
 SIM_SIZE_OPTIONS: Final = (25, 50, 100, 200, 400)  # % of equity (SCHEMA.md §3)
 SIM_STOP_OPTIONS: Final = (0.5, 1.0, 2.0, 3.0)  # x ATR(14)
 SIM_TARGET_OPTIONS: Final = (1, 2, 3)  # R

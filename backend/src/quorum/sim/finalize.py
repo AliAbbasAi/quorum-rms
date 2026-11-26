@@ -21,8 +21,8 @@ from quorum.schemas.canonical import AccountInfo, CanonicalSession, SourceInfo
 from quorum.sim.engine import SimState
 
 
-def _best_move(bars: Bars, from_bar: int, side: str, ref: float) -> float | None:
-    j = min(len(bars), from_bar + 1 + rules.SIM_RECOVERY_BARS)
+def _best_move(bars: Bars, from_bar: int, side: str, ref: float, scale: int = 1) -> float | None:
+    j = min(len(bars), from_bar + 1 + rules.SIM_RECOVERY_BARS * scale)
     if from_bar + 1 >= j:
         return None
     if side == "long":
@@ -39,7 +39,7 @@ def finalize(
     trades = []
     for ex in st.exits:
         t = by_id[ex.trade_id]
-        move = _best_move(bars, ex.bar, ex.side, ex.price)
+        move = _best_move(bars, ex.bar, ex.side, ex.price, st.spec.ctx_scale)
         trades.append(
             t.model_copy(
                 update={"post_exit_move_pct": 100 * move / ex.price if move is not None else None}
@@ -61,7 +61,11 @@ def finalize(
         pos = d.state_before.position
         if ctx.adverse_atr is not None and pos.side and ctx.atr:
             b = bar_of.get(int(d.as_of.timestamp() * 1000))
-            move = _best_move(bars, b, pos.side, float(bars.close[b])) if b is not None else None
+            move = (
+                _best_move(bars, b, pos.side, float(bars.close[b]), st.spec.ctx_scale)
+                if b is not None
+                else None
+            )
             if move is not None:
                 ctx = ctx.model_copy(update={"recovery_atr": move / ctx.atr})
         decisions.append(d.model_copy(update={"context": ctx}))

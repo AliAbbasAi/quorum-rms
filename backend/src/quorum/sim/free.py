@@ -518,6 +518,7 @@ def advance(
             maint_rate=maint_rate(st),
             hook=lambda s, i: _pending(s, bars, ctx, i),
             exit_fee=rules.SIM_TAKER_FEE,
+            chunk_ms=900_000 if st.spec.ctx_scale > 1 else None,  # D-031: marks per 15 min
         )
         if had and st.position is None:  # closed by SL / TP / liquidation / breach (S17)
             st.orders = [o for o in st.orders if not o.reduce_only]

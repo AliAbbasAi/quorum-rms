@@ -33,6 +33,22 @@ class ScenarioSpec(BaseModel):
     n_dps: int = rules.SIM_N_DPS
     post_bars: int = rules.SIM_POST_BARS
     seed: int
+    # Backtesting mode (D-031): hidden context on a coarser timeframe, chart history, date display
+    context_interval: str | None = None  # None = same as `interval`
+    history_days: int = 0  # chart history before the replay start (not part of the engine bars)
+    dates_hidden: bool = True
+
+    @property
+    def ctx_scale(self) -> int:
+        """Base bars per context bar (15 for 1m replay with 15m context)."""
+        if self.context_interval is None:
+            return 1
+        return INTERVAL_MS[self.context_interval] // INTERVAL_MS[self.interval]
+
+    @property
+    def replay_start_ms(self) -> int:
+        """Open time of the first candle revealed by the replay."""
+        return self.start_ms + self.warmup_bars * INTERVAL_MS[self.interval]
 
     @property
     def total_bars(self) -> int:
@@ -79,12 +95,14 @@ class MarketContext:
     setup_quality: F64  # 1.0 / 0.5 / 0.0, nan during indicator warm-up
     trend: F64  # +1 up, -1 down, 0 none
     vol_regime: list[str]  # low / normal / high
+    scale: int = 1  # base bars per context bar: "N bars" thresholds mean N context bars
 
     def move_atr(self, close: F64, i: int, bars_back: int) -> float | None:
-        """Signed move over the last `bars_back` bars, in ATR at bar i."""
-        if i - bars_back < 0 or not np.isfinite(self.atr[i]) or self.atr[i] <= 0:
+        """Signed move over the last `bars_back` context bars, in ATR at bar i."""
+        back = bars_back * self.scale
+        if i - back < 0 or not np.isfinite(self.atr[i]) or self.atr[i] <= 0:
             return None
-        return float((close[i] - close[i - bars_back]) / self.atr[i])
+        return float((close[i] - close[i - back]) / self.atr[i])
 
 
 def build_context(bars: Bars) -> MarketContext:
@@ -119,3 +137,68 @@ def build_context(bars: Bars) -> MarketContext:
         lo, hi = np.percentile(past, [33.3, 66.7])
         regime.append("low" if rel[i] < lo else "high" if rel[i] > hi else "normal")
     return MarketContext(atr=a, setup_quality=quality, trend=trend, vol_regime=regime)
+
+
+def build_context_for(spec: ScenarioSpec, bars: Bars) -> MarketContext:
+    """Context on the spec's context timeframe, mapped to every base bar (D-031): each minute
+    sees the context of the last 15-minute candle already closed, so D-028 thresholds keep
+    their meaning on a 1-minute clock."""
+    if spec.ctx_scale == 1:
+        return build_context(bars)
+    from quorum.market.timeframes import aggregate, completed_index
+
+    assert spec.context_interval is not None
+    coarse = aggregate(bars, spec.context_interval)
+    full = coarse.close_time - coarse.open_time + 1 == INTERVAL_MS[spec.context_interval]
+    coarse = coarse.slice(0, int(np.flatnonzero(full)[-1]) + 1) if full.any() else coarse
+    c = build_context(coarse)
+    j = completed_index(bars.close_time, coarse.close_time)
+    ok = j >= 0
+    jj = np.where(ok, j, 0)
+
+    def expand(a: F64) -> F64:
+        return np.where(ok, a[jj], np.nan)
+
+    return MarketContext(
+        atr=expand(c.atr),
+        setup_quality=expand(c.setup_quality),
+        trend=np.where(ok, c.trend[jj], 0.0),
+        vol_regime=[c.vol_regime[k] if o else "normal" for k, o in zip(jj, ok, strict=True)],
+        scale=spec.ctx_scale,
+    )
+
+
+def backtest_spec(
+    seed: int,
+    symbol: str | None = None,
+    start_ms: int | None = None,
+    window_days: int = rules.BT_WINDOW_DAYS,
+    dates_hidden: bool = False,
+) -> ScenarioSpec:
+    """Backtesting scenario (D-031): a 1-minute replay from `start_ms` (or a seeded random start),
+    with `BT_WARMUP_DAYS` of engine warm-up before it and chart history further back."""
+    rng = np.random.default_rng(seed)
+    sym = symbol or str(rng.choice(list(rules.SIM_SYMBOLS)))
+    q = INTERVAL_MS["15m"]
+    day = INTERVAL_MS["1d"]
+    if start_ms is None:
+        lo, hi = _iso_ms(rules.SIM_WINDOW_FROM), _iso_ms(rules.SIM_WINDOW_TO)
+        start_ms = int(rng.integers(lo // q, hi // q)) * q
+    start_ms = (start_ms // q) * q  # 15-minute aligned: equity marks are stored per 15 minutes
+    engine_start = (start_ms // day) * day - rules.BT_WARMUP_DAYS * day  # midnight UTC
+    minutes = INTERVAL_MS["1m"]
+    stamp = datetime.fromtimestamp(start_ms / 1000, tz=UTC).strftime("%Y%m%d-%H%M")
+    return ScenarioSpec(
+        scenario_id=f"{sym}-{stamp}-bt-s{seed}",
+        symbol=sym,
+        interval="1m",
+        start_ms=engine_start,
+        warmup_bars=(start_ms - engine_start) // minutes,  # last visible candle ends at start
+        dp_every=rules.BT_OBS_MINUTES,
+        n_dps=window_days * 24 * 60 // rules.BT_OBS_MINUTES,
+        post_bars=rules.SIM_RECOVERY_BARS * 15,
+        seed=seed,
+        context_interval="15m",
+        history_days=rules.BT_HISTORY_DAYS,
+        dates_hidden=dates_hidden,
+    )
