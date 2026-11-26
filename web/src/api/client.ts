@@ -16,6 +16,9 @@ export type IngestIn = S["IngestIn"];
 export type PropIn = S["PropIn"];
 export type RowError = S["RowError"];
 export type EquityOut = S["EquityOut"];
+export type SimView = S["SimView"];
+export type SimStartIn = S["SimStartIn"];
+export type DecisionIn = S["DecisionIn"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -81,5 +84,17 @@ export const api = {
   },
   profiles(): Promise<RuleSet[]> {
     return request("/profiles");
+  },
+  simStart(body: Partial<SimStartIn>): Promise<SimView> {
+    return request("/sim", json(body));
+  },
+  simView(id: string): Promise<SimView> {
+    return request(`/sim/${id}`);
+  },
+  simDecide(id: string, body: Partial<DecisionIn> & Pick<DecisionIn, "action">): Promise<SimView> {
+    return request(`/sim/${id}/decide`, json(body));
+  },
+  simEnd(id: string): Promise<SimView> {
+    return request(`/sim/${id}/end`, { method: "POST" });
   },
 };

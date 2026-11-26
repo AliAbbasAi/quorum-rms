@@ -16,6 +16,7 @@ import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -55,6 +56,32 @@ SIM_PRESET = "simulator"
 
 def default_loader(spec: ScenarioSpec) -> Bars:
     return load_bars(spec.symbol, spec.interval, spec.start_ms, spec.end_ms, market=spec.market)  # type: ignore[arg-type]
+
+
+def csv_market(path: str) -> tuple[BarsLoader, ScenarioPicker]:
+    """Offline market for e2e tests (QUORUM_SIM_BARS_CSV): every scenario starts at the
+    first bar of a saved candle file instead of a random window fetched from Binance."""
+    import pandas as pd
+
+    from quorum.market.cache import from_frame
+
+    name = Path(path).stem  # e.g. BTCUSDT-15m-futures-2024-03-11_16
+    symbol, interval = name.split("-")[:2]
+    bars = from_frame(symbol, interval, pd.read_csv(path))
+
+    def loader(spec: ScenarioSpec) -> Bars:
+        return bars.between(spec.start_ms, spec.end_ms)
+
+    def picker(seed: int, _symbol: str | None) -> ScenarioSpec:
+        return ScenarioSpec(
+            scenario_id=f"{symbol}-file-s{seed}",
+            symbol=symbol,
+            interval=interval,
+            start_ms=int(bars.open_time[0]),
+            seed=seed,
+        )
+
+    return loader, picker
 
 
 # --- request / response models -----------------------------------------------------------

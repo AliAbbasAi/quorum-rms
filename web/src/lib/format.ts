@@ -21,6 +21,7 @@ export function formatValue(value: number, unit: string): string {
     return value.toFixed(2);
   }
   if (u === "minutes") return minutes(value);
+  if (u === "milliseconds") return value < 1000 ? `${value.toFixed(0)} ms` : `${(value / 1000).toFixed(1)} s`;
   if (u.startsWith("r per trade") || u.includes("(r)")) return `${signed(value, 2)} R`;
   if (u.includes("per trade")) return `${signed(value, 2)} ${u.split(" ")[0]?.toUpperCase()}`;
   if (u === "trades" || u === "count" || u === "trading days" || u === "qualifying days") {

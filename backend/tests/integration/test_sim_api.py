@@ -184,3 +184,17 @@ SIM_WHITELIST = WHITELIST | {
 
 def test_sim_view_numbers_are_whitelisted_state() -> None:
     assert [v for v in numeric_violations(SimView) if v not in SIM_WHITELIST] == []
+
+
+def test_offline_candle_file_for_e2e(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.market_fixture import FIXTURE
+
+    monkeypatch.setenv("QUORUM_SIM_BARS_CSV", str(FIXTURE))
+    c = TestClient(
+        create_app(
+            db_url=f"sqlite:///{(tmp_path / 'c.sqlite').as_posix()}", uploads_dir=tmp_path / "u3"
+        )
+    )
+    r = c.post("/api/sim", json={"seed": 2})
+    assert r.status_code == 200, r.text
+    assert len(SimView.model_validate(r.json()).candles) == 96

@@ -24,6 +24,8 @@ export default defineConfig({
     env: {
       QUORUM_DATABASE_URL: `sqlite:///${path.join(tmp, "e2e.sqlite").replaceAll("\\", "/")}`,
       QUORUM_UPLOADS_DIR: path.join(tmp, "uploads"),
+      // Offline candles (real public BTC data saved in the backend's test fixtures)
+      QUORUM_SIM_BARS_CSV: path.resolve(import.meta.dirname, "../backend/tests/fixtures/market/BTCUSDT-15m-futures-2024-03-11_16.csv"),
     },
   },
 });

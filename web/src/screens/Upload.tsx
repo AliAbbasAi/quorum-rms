@@ -5,7 +5,7 @@ import { ApiError, api, type ColumnMapping, type RowError, type UploadOut } from
 import { Button } from "../components/Button";
 import { useToast } from "../components/ToastFeedback";
 import { UploadDropzone } from "../components/UploadDropzone";
-import { navigate, useTitle } from "../lib/router";
+import { Link, navigate, useTitle } from "../lib/router";
 
 export const PRESET_LABELS: Record<string, string> = {
   binance_futures_trade_history: "Binance futures trade history",
@@ -184,7 +184,11 @@ export function UploadScreen() {
             </li>
           ))}
         </ol>
-        <p className="mt-10 text-xs text-ink-dim">Files are stored on this computer only.</p>
+        <p className="mt-10 text-sm">
+          No history to upload?{" "}
+          <Link href="/sim" className="text-cyan underline">Practice in the replay simulator</Link>
+        </p>
+        <p className="mt-4 text-xs text-ink-dim">Files are stored on this computer only.</p>
       </div>
 
       <div>

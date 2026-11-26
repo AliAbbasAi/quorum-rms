@@ -116,3 +116,34 @@ test("reduced motion shows values immediately; dev components page is accessible
   await expect(page.getByLabel("Computed, strong evidence: 55.0%")).toHaveText("55.0%");
   await noAxeViolations(page, "dev components");
 });
+
+test("simulator: decide at decision points, end, open the report", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Practice in the replay simulator" }).click();
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByRole("region", { name: /Decision 1/ })).toBeVisible();
+  await noAxeViolations(page, "simulator terminal");
+
+  const panel = () => page.getByRole("region", { name: /Decision \d+/ });
+  await expect(panel().getByRole("button", { name: "Submit" })).toBeDisabled();
+  await panel().getByRole("button", { name: "Stand aside" }).click();
+  await panel().getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("region", { name: /Decision 2/ })).toBeVisible();
+
+  await panel().getByRole("button", { name: "Buy / long" }).click();
+  await expect(panel().getByText("Choose a size")).toBeVisible();
+  await panel().getByRole("button", { name: "50%" }).click();
+  await panel().getByRole("button", { name: "2×" }).click();
+  await panel().getByRole("button", { name: "trend" }).click();
+  await panel().getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("region", { name: /Decision 3/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "End session" }).click();
+  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+  await noAxeViolations(page, "simulator finished");
+  await page.getByRole("link", { name: "Open the report" }).click();
+  await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
+  // 2 decisions: too few to measure, so it sits in the collapsed "not measurable" list
+  await expect(page.getByText("Time taken to decide")).toBeAttached();
+});

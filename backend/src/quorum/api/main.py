@@ -31,7 +31,13 @@ from quorum.api.schemas import (
     TradesOut,
     UploadOut,
 )
-from quorum.api.sim import BarsLoader, ScenarioPicker, default_loader, sim_router
+from quorum.api.sim import (
+    BarsLoader,
+    ScenarioPicker,
+    csv_market,
+    default_loader,
+    sim_router,
+)
 from quorum.db.models import (
     PropRunRow,
     ReportRow,
@@ -85,6 +91,9 @@ def create_app(
     up_dir.mkdir(parents=True, exist_ok=True)
     app = FastAPI(title="Quorum API", version="0.4.0")
     app.state.db = db
+    sim_csv = os.environ.get("QUORUM_SIM_BARS_CSV")
+    if sim_csv:  # offline candles for e2e tests
+        bars_loader, scenario_picker = csv_market(sim_csv)
     app.include_router(
         sim_router(bars_loader, scenario_picker) if scenario_picker else sim_router(bars_loader)
     )

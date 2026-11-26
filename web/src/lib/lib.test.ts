@@ -21,6 +21,8 @@ describe("formatValue", () => {
     [-0.0548, "change in rolling-20 expectancy (USDT per trade) per trade", "-0.055 USDT / trade"],
     [0.0012, "change in rolling-20 expectancy (R per trade) per trade", "+0.001 R / trade"],
     [0.278, "x equity", "0.28×"],
+    [25, "milliseconds", "25 ms"],
+    [11500, "milliseconds", "11.5 s"],
   ])("%s %s -> %s", (v, unit, out) => {
     expect(formatValue(v, unit)).toBe(out);
   });

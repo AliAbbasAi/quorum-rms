@@ -8,6 +8,7 @@ import { PreviewScreen } from "./screens/Preview";
 import { PropScreen } from "./screens/PropCheck";
 import { ReportScreen } from "./screens/Report";
 import { RevealScreen } from "./screens/Reveal";
+import { SimStartScreen, TerminalScreen } from "./screens/Terminal";
 import { UploadScreen } from "./screens/Upload";
 
 function Routes() {
@@ -18,6 +19,8 @@ function Routes() {
   if ((p = match("/s/:id/reveal", path))) return <RevealScreen id={p.id as string} />;
   if ((p = match("/s/:id/report", path))) return <ReportScreen id={p.id as string} />;
   if ((p = match("/s/:id/prop", path))) return <PropScreen id={p.id as string} />;
+  if (path === "/sim") return <SimStartScreen />;
+  if ((p = match("/sim/:id", path))) return <TerminalScreen id={p.id as string} />;
   if (path === "/dev/components") return <DevComponents />;
   return (
     <div>
