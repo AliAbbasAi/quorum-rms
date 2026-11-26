@@ -79,6 +79,8 @@ export function UploadScreen() {
   const [noTimes, setNoTimes] = useState(false);
   const [timezone, setTimezone] = useState("UTC");
   const [derivedFees, setDerivedFees] = useState(false);
+  const [decimal, setDecimal] = useState<"auto" | "point" | "comma">("auto");
+  const [dateOrder, setDateOrder] = useState<"auto" | "ymd" | "dmy" | "mdy">("auto");
   const ids = useId();
 
   const onFile = async (file: File) => {
@@ -118,6 +120,8 @@ export function UploadScreen() {
           timezone,
           time_mode: noTimes ? "sequence" : "timestamps",
           derived_fields: derivedFees && cols.fees ? ["fees"] : [],
+          decimal,
+          date_order: dateOrder,
         };
       }
       const s = await api.ingest(upload.upload_id, {
@@ -232,6 +236,27 @@ export function UploadScreen() {
                       The fees column was calculated, not reported by the platform
                     </label>
                   )}
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <label className="flex flex-col gap-1 text-sm">
+                      <span>Number format</span>
+                      <select value={decimal} onChange={(e) => setDecimal(e.target.value as typeof decimal)} className="min-h-10 rounded-md border border-line bg-surface-2 px-3">
+                        <option value="auto">Detect from the file</option>
+                        <option value="point">1,234.56</option>
+                        <option value="comma">1.234,56</option>
+                      </select>
+                    </label>
+                    {!noTimes && (
+                      <label className="flex flex-col gap-1 text-sm">
+                        <span>Date order</span>
+                        <select value={dateOrder} onChange={(e) => setDateOrder(e.target.value as typeof dateOrder)} className="min-h-10 rounded-md border border-line bg-surface-2 px-3">
+                          <option value="auto">Detect from the file</option>
+                          <option value="dmy">Day first (31/03/2024)</option>
+                          <option value="mdy">Month first (03/31/2024)</option>
+                          <option value="ymd">Year first (2024-03-31)</option>
+                        </select>
+                      </label>
+                    )}
+                  </div>
                   {upload.sample_rows.length > 0 && (
                     <details className="mt-3 text-sm">
                       <summary className="cursor-pointer py-2 text-ink-dim">See the first rows of your file</summary>

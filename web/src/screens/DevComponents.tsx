@@ -17,7 +17,7 @@ const base: Omit<M, "value" | "status" | "evidence_strength"> = {
   n_obs: 42,
   ci95: { low: 0.41, high: 0.68, method: "wilson", seed: null },
   evidence_refs: ["t001", "t002"],
-  rules_version: "rules-2026.11.0",
+  rules_version: "rules-2026.11.1",
   data_origin: "synthetic",
 };
 

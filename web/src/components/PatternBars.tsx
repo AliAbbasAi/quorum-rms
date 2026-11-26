@@ -17,16 +17,21 @@ function Bar({ r, lead, strong, onOpen, hint }: { r: MetricResult; lead: boolean
   const v = r.measured.value ?? 0;
   const shown = useCountUp(v) ?? 0;
   const coverage = r.components.coverage?.value;
+  const defined = r.components.coverage?.n_obs ?? 0;
+  const used = coverage != null && defined ? Math.round(coverage * defined) : null;
+  // D-035: an index built from part of its inputs says so, not only in a tooltip
+  const partial = used !== null && used < defined ? `from ${used} of ${defined} inputs` : null;
   return (
     <li>
       <button
         type="button"
         onClick={() => onOpen(r)}
-        aria-label={`${r.label}: ${v.toFixed(2)} on a 0 to 1 scale`}
+        aria-label={`${r.label}: ${v.toFixed(2)} on a 0 to 1 scale${partial ? `, ${partial}` : ""}`}
         className="grid w-full grid-cols-[minmax(0,14rem)_1fr_3rem_3rem] items-center gap-4 rounded-md px-3 py-3 text-left transition-colors hover:bg-surface-1"
       >
         <span className="min-w-0">
           <span className={`block truncate text-sm ${strong ? "text-ink" : "text-ink-dim"}`}>{r.label.replace(" index", "")}</span>
+          {partial && <span className="mt-0.5 block text-xs text-amber">{partial}</span>}
           {hint && strong && <span className="mt-0.5 block text-xs text-ink-dim">{hint}</span>}
         </span>
         <span className="relative h-2 rounded-full bg-surface-2" aria-hidden="true">
