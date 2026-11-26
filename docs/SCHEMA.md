@@ -32,7 +32,8 @@ CanonicalSession
 | Provenance | `field_provenance: dict[field, reported|derived|missing]` |
 
 Rules
-- `scratch`: |net PnL| ≤ 0.1R, or ≤ 0.1% of notional when R unknown.
+- `scratch` (D-035): |net PnL| ≤ 0.1R when the trade has a stop; otherwise ≤ 25% of the trade's own fees when
+  fees are known; otherwise ≤ 0.02% of notional.
 - Validators: `closed_at ≥ opened_at`; prices > 0; PnL sign consistent with side/prices/fees within tolerance; duplicate hash rejected.
 - Forced scenario-end closes are flagged and excluded from behavior features.
 - `r_multiple` is only computed when `stop_price` exists (reported or sim). Never inferred from a guess.
@@ -152,7 +153,9 @@ size_pct_equity?, stop_price?, target_price?, close_pct ∈ 25|50|75|100?, reaso
 ColumnMapping { preset, columns: {canonical_field: source_column}, timezone, datetime_format?,
                 side_values: {long: [...], short: [...]}, starting_balance?,
                 time_mode ∈ {timestamps, sequence} = timestamps,   # D-019
-                derived_fields: [canonical_field] }                 # mapped but computed by the source
+                derived_fields: [canonical_field],                  # mapped but computed by the source
+                decimal ∈ {auto, point, comma} = auto,              # D-035: auto detects per file
+                date_order ∈ {auto, ymd, dmy, mdy} = auto }         # D-035: ambiguous files are refused, not guessed
 ```
 
 Unmapped required fields (`symbol, side, opened_at, closed_at, entry_price, exit_price, quantity`) block import.

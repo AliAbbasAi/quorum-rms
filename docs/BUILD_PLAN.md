@@ -34,6 +34,9 @@ exit 0, 72/72 rows valid. That history was transcribed from an app screen and ha
 ran in sequence-only mode (D-019) and timing/day/session metrics were correctly `not_computable`.
 Expectancy, profit factor and max drawdown reconcile exactly with an independent spreadsheet of the same
 trades. Open: verify presets on real platform exports (U-08), scratch threshold (U-09).
+Addendum (2026-11-27, D-035): import hardening from `docs/research/CSV_AUDIT.md` problems 1-9 (number and date
+styles per file with mapping overrides, `%` refused, currency symbols, title lines, blank and total rows,
+UTF-16, partial-index labels) and the new breakeven rule (U-09 resolved). U-08 still open.
 
 ## P2 — Prop evaluator
 Scope: rule YAML schema + 3 presets, timeline replay, breach attribution, Monte Carlo pass probability.

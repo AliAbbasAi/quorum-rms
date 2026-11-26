@@ -64,6 +64,9 @@ class ColumnMapping(BaseModel):
     time_mode: Literal["timestamps", "sequence"] = "timestamps"
     # Mapped columns that the source computed rather than recorded (e.g. implied fees).
     derived_fields: list[str] = Field(default_factory=list)
+    # D-035: number style and day/month order; "auto" is resolved per file before parsing
+    decimal: Literal["auto", "point", "comma"] = "auto"
+    date_order: Literal["auto", "ymd", "dmy", "mdy"] = "auto"
 
     def unmapped_required(self) -> list[str]:
         skip = {"opened_at", "closed_at"} if self.time_mode == "sequence" else set()
@@ -110,10 +113,11 @@ def extract_row(
             if fld == "side":
                 value = parse_side(raw, mapping.side_values)
             elif fld in NUMERIC_FIELDS:
-                num = parse_number(raw)
+                num = parse_number(raw, "comma" if mapping.decimal == "comma" else "point")
                 value = int(num) if fld in ("adds_count", "adds_underwater") else num
             elif fld in DATETIME_FIELDS:
-                value = parse_datetime(raw, mapping.datetime_format, tz)
+                order = mapping.date_order if mapping.date_order != "auto" else "ymd"
+                value = parse_datetime(raw, mapping.datetime_format, tz, order)
             else:
                 value = raw
             rec[fld] = value
@@ -134,3 +138,47 @@ def extract_row(
 
 def is_datetime(v: object) -> bool:
     return isinstance(v, datetime)
+
+
+def resolve_formats(rows: list[dict[str, str]], mapping: ColumnMapping) -> ColumnMapping:
+    """Settle `decimal` and `date_order` for this file (D-035). Never guesses: a file that mixes
+    styles, or whose dates could be read either way, is refused with what to choose."""
+    from quorum.ingestion.errors import IngestError
+    from quorum.ingestion.parse import detect_date_order, detect_decimal
+
+    update: dict[str, object] = {}
+    if mapping.decimal == "auto":
+        nums = [
+            row.get(col, "")
+            for fld, col in mapping.columns.items()
+            if fld in NUMERIC_FIELDS
+            for row in rows
+        ]
+        found = detect_decimal(nums)
+        if found == "conflict":
+            raise IngestError(
+                "this file mixes 1,234.56 and 1.234,56 number styles; choose the number format"
+            )
+        if found == "ambiguous":
+            raise IngestError(
+                "numbers like 1,234 could be a thousand or one-point-something and no number in "
+                "the file decides it; choose the number format"
+            )
+        update["decimal"] = found
+    if mapping.date_order == "auto" and not mapping.datetime_format:
+        dates = [
+            row.get(col, "")
+            for fld, col in mapping.columns.items()
+            if fld in DATETIME_FIELDS
+            for row in rows
+        ]
+        order = detect_date_order(dates)
+        if order == "conflict":
+            raise IngestError("dates in this file are written both day-first and month-first")
+        if order == "ambiguous":
+            raise IngestError(
+                "dates like 03/04/2024 could be day-first or month-first and no date in the file "
+                "decides it; choose the date order"
+            )
+        update["date_order"] = order
+    return mapping.model_copy(update=update)

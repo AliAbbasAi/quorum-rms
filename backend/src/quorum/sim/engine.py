@@ -364,7 +364,7 @@ def _finish_trade(
     exit_price = pos.exit_value / pos.exit_qty
     net = pos.realized_gross - pos.fees + pos.funding
     notional = pos.first_entry * pos.max_qty if pos.adds == 0 else pos.avg_entry * pos.max_qty
-    outcome = classify_outcome(net, pos.init_risk, notional)
+    outcome = classify_outcome(net, pos.init_risk, notional, pos.fees)
     mfe = max(0.0, _sign(pos.side) * (pos.best_price - pos.avg_entry) / pos.avg_entry * 100)
     opened = _dt(
         pos.opened_ms if pos.opened_ms is not None else int(bars.open_time[pos.opened_bar])

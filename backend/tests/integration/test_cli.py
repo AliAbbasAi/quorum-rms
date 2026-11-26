@@ -68,7 +68,7 @@ def test_cli_subprocess_on_synthetic_csv(tmp_path: Path) -> None:
     assert _walk_numbers(data) == []
     every = [r.measured for r in [*report.behavioral, *report.indices, *report.systematic]]
     assert all(m.data_origin == "synthetic" for m in every)
-    assert all(m.rules_version == "rules-2026.11.0" for m in every)
+    assert all(m.rules_version == "rules-2026.11.1" for m in every)
 
 
 def test_cli_stdout_and_import_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -78,7 +78,7 @@ def test_cli_stdout_and_import_error(tmp_path: Path, capsys: pytest.CaptureFixtu
     bad = tmp_path / "bad.csv"
     bad.write_text("a,b\n1,2\n", encoding="utf-8")
     assert main([str(bad)]) == 2
-    assert "could not detect" in json.loads(capsys.readouterr().err)["error"]
+    assert "could not find a table" in json.loads(capsys.readouterr().err)["error"]  # D-035
     assert main([str(tmp_path / "missing.csv")]) == 2
 
 
