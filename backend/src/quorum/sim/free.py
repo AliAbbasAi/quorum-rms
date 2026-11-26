@@ -399,6 +399,165 @@ def _slipped(st: SimState, side: Side, price: float) -> float:
     return price * (1 + st.slippage) if side == "buy" else price * (1 - st.slippage)
 
 
+# --- practice risk limits (D-033) ------------------------------------------------------------
+
+
+DAY_MS = 86_400_000
+
+
+def trades_today(st: SimState) -> int:
+    """Entries filled on the current UTC day of replay time."""
+    day = st.now_ms // DAY_MS
+    return sum(
+        1
+        for d in st.decisions
+        if d.trigger == "user_initiated"
+        and d.action in ("ENTER_LONG", "ENTER_SHORT")
+        and d.execution.result == "filled"
+        and int(d.as_of.timestamp() * 1000) // DAY_MS == day
+    )
+
+
+def _check_limits(st: SimState, side: Side, qty: float, price: float, stop: float | None) -> None:
+    """Refuse an order that would break a practice limit (only orders adding exposure)."""
+    lim = st.risk_limits
+    pos = st.position
+    cur = 0.0 if pos is None else _sign(pos.side) * pos.qty
+    after = cur + (qty if side == "buy" else -qty)
+    if abs(after) <= abs(cur) + EPS and (cur == 0 or after * cur >= 0):
+        return  # only reduces
+    opening = pos is None or after * cur < 0  # a new position (or a flip)
+    new_qty = abs(after)
+    if lim.max_notional is not None and new_qty * price > lim.max_notional + 1e-9:
+        raise SimError(
+            f"position would be {new_qty * price:,.0f} USDT, above your limit of "
+            f"{lim.max_notional:,.0f}"
+        )
+    if (
+        lim.max_trades_per_day is not None
+        and opening
+        and trades_today(st) >= lim.max_trades_per_day
+    ):
+        raise SimError(f"trade limit reached for today ({lim.max_trades_per_day})")
+    if lim.max_risk_pct is not None:
+        if opening:
+            if stop is None:
+                raise SimError("your risk limit needs a stop loss on every entry")
+            risk = abs(price - stop) * new_qty
+        else:
+            assert pos is not None
+            if pos.stop is None:
+                raise SimError("your risk limit needs a stop loss before adding")
+            avg = (pos.avg_entry * pos.qty + price * qty) / (pos.qty + qty)
+            risk = abs(avg - pos.stop) * new_qty
+        eq = equity(st, price)
+        pct = 100 * risk / eq if eq > 0 else float("inf")
+        if pct > lim.max_risk_pct + 1e-9:
+            raise SimError(
+                f"risk would be {pct:.2f}% of equity, above your limit of {lim.max_risk_pct:g}%"
+            )
+
+
+# --- order preview (D-033) ---------------------------------------------------------------------
+
+
+class OrderPreview(BaseModel):
+    """What an order would do, computed by dry-running it on a copy (nothing is stored)."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    ok: bool
+    reason: str | None
+    qty: float | None
+    reference_price: float | None
+    notional: float | None
+    fee: float | None
+    margin: float | None
+    liquidation_price: float | None  # of the position after the fill
+    risk_amount: float | None  # to the stop, when one is given
+    risk_pct: float | None
+    fills_now: bool
+
+
+def _liq_after(st: SimState, side: Side, qty: float, price: float, fee: float) -> float | None:
+    pos = st.position
+    cur = 0.0 if pos is None else _sign(pos.side) * pos.qty
+    after = cur + (qty if side == "buy" else -qty)
+    if abs(after) <= EPS:
+        return None
+    bal = st.balance - fee
+    if pos is None or after * cur < 0:
+        avg = price
+        if pos is not None:  # the flip realizes the old position first
+            bal += _sign(pos.side) * pos.qty * (price - pos.avg_entry)
+    elif abs(after) > abs(cur):
+        avg = (pos.avg_entry * pos.qty + price * qty) / (pos.qty + qty)
+    else:
+        avg = pos.avg_entry
+        bal += _sign(pos.side) * qty * (price - pos.avg_entry)
+    q = abs(after)
+    s_ = 1.0 if after > 0 else -1.0
+    px = avg + s_ * (maint_rate(st) * q * avg - bal) / q
+    return px if px > 0 else None
+
+
+def preview_order(st: SimState, bars: Bars, ctx: MarketContext, o: OrderIn) -> OrderPreview:
+    dry = o.model_copy(update={"client_order_id": None})
+    try:
+        after = place_order(st, bars, ctx, dry, now_ms=0)
+    except SimError as exc:
+        return OrderPreview(
+            ok=False,
+            reason=str(exc),
+            qty=None,
+            reference_price=None,
+            notional=None,
+            fee=None,
+            margin=None,
+            liquidation_price=None,
+            risk_amount=None,
+            risk_pct=None,
+            fills_now=False,
+        )
+    rec = after.order_log[-1]
+    filled = rec.status == "FILLED"
+    last = float(bars.close[st.bar])
+    price = last if (o.type == "market" or rec.price is None) else rec.price
+    fill_px = (
+        next(
+            (
+                d.execution.fill_price
+                for d in reversed(after.decisions)
+                if d.execution.order_id == rec.id
+            ),
+            None,
+        )
+        if filled
+        else None
+    ) or price
+    notional = rec.qty * fill_px
+    rate = rules.SIM_MAKER_FEE if (o.type == "limit" and not filled) else rules.SIM_TAKER_FEE
+    fee = rate * notional
+    stop = round_price(st, o.stop_price) if o.stop_price is not None else None
+    risk = abs(fill_px - stop) * rec.qty if stop is not None else None
+    eq = equity(st, last)
+    return OrderPreview(
+        ok=True,
+        reason=None,
+        qty=rec.qty,
+        reference_price=price,
+        notional=notional,
+        fee=fee,
+        margin=notional / st.leverage,
+        liquidation_price=liquidation_price(after)
+        if filled
+        else _liq_after(st, o.side, rec.qty, fill_px, fee),
+        risk_amount=risk,
+        risk_pct=100 * risk / eq if risk is not None and eq > 0 else None,
+        fills_now=filled,
+    )
+
+
 # --- user actions ---------------------------------------------------------------------------
 
 
@@ -482,6 +641,8 @@ def _place(
         if not marketable:
             if not o.reduce_only and not _margin_ok(st, o.side, qty, price, mark=last):
                 raise SimError("insufficient margin")  # S19
+            if not o.reduce_only:
+                _check_limits(st, o.side, qty, price, stop)
             st.orders.append(
                 PendingOrder(
                     id=rec.id,
@@ -503,6 +664,8 @@ def _place(
     fill = _slipped(st, o.side, last)
     if not _margin_ok(st, o.side, qty, fill):
         raise SimError("insufficient margin")
+    if not o.reduce_only:
+        _check_limits(st, o.side, qty, fill, stop)
     _record(st, rec, "ACCEPTED")
     _fill(
         st,
@@ -688,6 +851,13 @@ def _pending(st: SimState, bars: Bars, ctx: MarketContext, i: int, funding: Fund
             if rec is not None:
                 _record(st, rec, "CANCELLED", "insufficient margin when triggered")
             continue
+        else:
+            try:
+                _check_limits(st, o.side, qty, px, o.stop_price)
+            except SimError as exc:
+                if rec is not None:
+                    _record(st, rec, "CANCELLED", f"{exc} (when triggered)")
+                continue
         fill = px if o.type == "limit" else _slipped(st, o.side, px)
         _fill(
             st,

@@ -24,7 +24,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from quorum import rules
-from quorum.engine.prop.live import LiveState, live_update
+from quorum.engine.prop.live import LiveState, initial_floors, live_update
 from quorum.ingestion.canonicalize import classify_outcome
 from quorum.market.bars import Bars
 from quorum.market.snapshot import snapshot_hash, visible
@@ -129,6 +129,16 @@ class PendingOrder(BaseModel):
     confidence_1to5: int | None = None
 
 
+class RiskLimits(BaseModel):
+    """Practice risk limits chosen at session start (D-033); None = no limit."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    max_notional: float | None = Field(default=None, gt=0)  # position value, USDT
+    max_trades_per_day: int | None = Field(default=None, ge=1)  # entries per UTC day (replay)
+    max_risk_pct: float | None = Field(default=None, gt=0, le=100)  # of equity; needs a stop
+
+
 OrderStatus = Literal["NEW", "ACCEPTED", "FILLED", "CANCELLED", "REJECTED", "EXPIRED"]
 
 
@@ -225,6 +235,7 @@ class SimState(BaseModel):
     client_ids: dict[str, str] = Field(default_factory=dict)  # client_order_id -> order id
     outbox_events: list[OutEvent] = Field(default_factory=list)
     outbox_ledger: list[OutLedger] = Field(default_factory=list)
+    risk_limits: RiskLimits = Field(default_factory=RiskLimits)
     status: Status = "active"
     profile_id: str | None = None
     live: LiveState | None = None
@@ -284,7 +295,11 @@ def new_state(
         dp=DPState(k=0, trigger="scheduled", bar=bar) if mode == "guided" else None,
         dp_count=0,
         profile_id=profile.id if profile else None,
-        live=LiveState.begin(account_size) if profile else None,
+        live=LiveState.begin(account_size).model_copy(
+            update={"floors": initial_floors(profile, account_size)}
+        )
+        if profile
+        else None,
     )
 
 

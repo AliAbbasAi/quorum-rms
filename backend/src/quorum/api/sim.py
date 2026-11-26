@@ -27,6 +27,7 @@ from quorum import rules
 from quorum.api.accounts import active_run, append_ledger, balance, create_account, ms_to_dt
 from quorum.api.sim_market import BinanceMarket, SimMarket
 from quorum.db.models import (
+    LedgerRow,
     ReportRow,
     SessionEventRow,
     SessionRow,
@@ -44,6 +45,7 @@ from quorum.schemas.prop import RuleSet
 from quorum.schemas.report import IngestionSummary
 from quorum.sim.engine import (
     DecisionIn,
+    RiskLimits,
     SimError,
     SimState,
     allowed_actions,
@@ -58,6 +60,7 @@ from quorum.sim.finalize import finalize
 from quorum.sim.free import (
     ModifyIn,
     OrderIn,
+    OrderPreview,
     OrderRejectedError,
     TpSlIn,
     advance,
@@ -67,8 +70,10 @@ from quorum.sim.free import (
     max_leverage,
     modify_order,
     place_order,
+    preview_order,
     set_leverage,
     set_tpsl,
+    trades_today,
 )
 from quorum.sim.scenario import MarketContext, ScenarioSpec, build_context_for
 
@@ -100,6 +105,39 @@ class SimStartIn(BaseModel):
     # `account_size` is opened for this session
     account_id: str | None = None
     slippage: float = Field(default=rules.SIM_SLIPPAGE, ge=0, le=0.005)
+    risk_limits: RiskLimits | None = None  # D-033 practice limits
+
+
+class RiskStatusOut(BaseModel):
+    """Practice limits and how much of each is used (D-033)."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    max_positions: int  # one-way mode: always 1
+    max_notional: float | None
+    notional_used: float
+    max_trades_per_day: int | None
+    trades_today: int
+    max_risk_pct: float | None
+
+
+class DataStatusOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    source: str
+    mode: str
+    funding: Literal["available", "unavailable"]
+    price_basis: str
+
+
+class LedgerLineOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    kind: str
+    amount: float
+    balance_after: float
+    ref: str | None
+    event_time: datetime | None
 
 
 class UiEventIn(BaseModel):
@@ -254,6 +292,11 @@ class LimitsOut(BaseModel):
     breach_rule: str | None
     breach_value_pct: float | None
     breach_limit_pct: float | None
+    # D-033 buffers: how far equity is from each floor now (USDT and % of account size)
+    daily_buffer: float | None
+    daily_buffer_pct: float | None
+    max_loss_buffer: float | None
+    max_loss_buffer_pct: float | None
 
 
 class ClosedTradeOut(BaseModel):
@@ -301,6 +344,8 @@ class SimView(BaseModel):
     available: float  # equity less position margin (free play)
     session_id: str | None  # set once the run is finished: report and prop check live there
     account_id: str | None
+    risk: RiskStatusOut | None  # free play only
+    data: DataStatusOut
 
 
 # --- helpers ---------------------------------------------------------------------------
@@ -356,6 +401,24 @@ def chart_candles(
     return out
 
 
+def _buffers(
+    daily: float | None, max_loss: float | None, eq: float, size: float
+) -> dict[str, float | None]:
+    def b(floor: float | None) -> tuple[float | None, float | None]:
+        if floor is None:
+            return None, None
+        return eq - floor, 100 * (eq - floor) / size
+
+    d, dp = b(daily)
+    m, mp = b(max_loss)
+    return {
+        "daily_buffer": d,
+        "daily_buffer_pct": dp,
+        "max_loss_buffer": m,
+        "max_loss_buffer_pct": mp,
+    }
+
+
 def _ruleset(st: SimState) -> RuleSet | None:
     return load_ruleset(st.profile_id, account_size=st.account_size) if st.profile_id else None
 
@@ -368,6 +431,7 @@ def _view(
     market: SimMarket | None = None,
     tf: str | None = None,
     tail: int = 300,
+    funding_available: bool = False,
 ) -> SimView:
     sh = shift_ms(st.spec)
     last = min(st.bar, st.spec.last_trade_bar)
@@ -451,6 +515,12 @@ def _view(
             breach_rule=br.rule if br else None,
             breach_value_pct=br.value_pct if br else None,
             breach_limit_pct=br.limit if br else None,
+            **_buffers(
+                st.live.floors.daily_floor,
+                st.live.floors.max_loss_floor,
+                equity(st, price),
+                st.account_size,
+            ),
         )
     dp = None
     if st.dp is not None and st.status == "active":
@@ -519,6 +589,22 @@ def _view(
         ],
         decisions_made=len(st.decisions),
         account_id=row.account_id,
+        risk=RiskStatusOut(
+            max_positions=1,
+            max_notional=st.risk_limits.max_notional,
+            notional_used=pos.qty * price if pos else 0.0,
+            max_trades_per_day=st.risk_limits.max_trades_per_day,
+            trades_today=trades_today(st),
+            max_risk_pct=st.risk_limits.max_risk_pct,
+        )
+        if st.mode == "free"
+        else None,
+        data=DataStatusOut(
+            source="Binance USD-M public candles (cached locally)",
+            mode="replay" if st.mode == "free" else "guided replay",
+            funding="available" if funding_available else "unavailable",
+            price_basis="last traded price (mark price is not in the data)",
+        ),
         open_orders=[
             OpenOrderOut(
                 id=o.id,
@@ -665,7 +751,7 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         return row, st, bars, ctx
 
     def show(row: SimulationRunRow, st: SimState, bars: Bars, o: ViewOpts) -> SimView:
-        return _view(row, st, bars, o.from_bar, source, o.tf, o.tail)
+        return _view(row, st, bars, o.from_bar, source, o.tf, o.tail, bool(rates(st)))
 
     def save(s: Session, row: SimulationRunRow, st: SimState, bars: Bars) -> None:
         drain(s, row, st)
@@ -749,6 +835,8 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
         run_id = new_id()
         slip = body.slippage if body.mode == "free" else 0.0
         st = new_state(run_id, spec, size, rs, mode=body.mode, slippage=slip)
+        if body.risk_limits is not None and body.mode == "free":
+            st = st.model_copy(update={"risk_limits": body.risk_limits})
         st = mark_shown(st, _now_ms())
         row = SimulationRunRow(
             id=run_id,
@@ -777,6 +865,7 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
                 "account_size": size,
                 "profile_id": body.profile_id,
                 "slippage": slip,
+                "risk_limits": body.risk_limits.model_dump() if body.risk_limits else None,
                 "rules_version": rules.RULES_VERSION,
             },
         )
@@ -919,6 +1008,29 @@ def sim_router(mkt: SimMarket | None = None) -> APIRouter:
                 history=[h.model_dump() for h in r.history],
             )
             for r in st.order_log
+        ]
+
+    @router.post("/{run_id}/order/preview", response_model=OrderPreview)
+    def order_preview(run_id: str, body: OrderIn, s: DB) -> OrderPreview:
+        """Dry run of an order on a copy of the session: nothing is stored (D-033)."""
+        _, st, bars, ctx = load(s, run_id)
+        _ended(st)
+        return preview_order(st, bars, ctx, body)
+
+    @router.get("/{run_id}/ledger", response_model=list[LedgerLineOut])
+    def run_ledger(run_id: str, s: DB) -> list[LedgerLineOut]:
+        if s.get(SimulationRunRow, run_id) is None:
+            raise HTTPException(404, "simulation not found")
+        rows = s.scalars(select(LedgerRow).where(LedgerRow.run_id == run_id).order_by(LedgerRow.id))
+        return [
+            LedgerLineOut(
+                kind=e.kind,
+                amount=e.amount,
+                balance_after=e.balance_after,
+                ref=e.ref,
+                event_time=e.event_time,
+            )
+            for e in rows
         ]
 
     @router.get("/{run_id}/events", response_model=list[SessionEventOut])

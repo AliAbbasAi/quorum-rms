@@ -63,6 +63,17 @@ class LiveState(BaseModel):
         )
 
 
+def initial_floors(rs: RuleSet, start: float) -> LiveFloors:
+    """Floors at the session start, before any candle: every basis is anchored at `start` then
+    (D-033, so the limits panel shows them from the first screen)."""
+    lim = rs.limits
+    return LiveFloors(
+        daily_floor=start - lim.daily_loss_pct / 100.0 * start if lim.daily_loss_pct else None,
+        max_loss_floor=start - lim.max_loss_pct / 100.0 * start if lim.max_loss_pct else None,
+        open_risk_floor=-lim.max_open_risk_pct / 100.0 * start if lim.max_open_risk_pct else None,
+    )
+
+
 def live_update(
     rs: RuleSet,
     st: LiveState,

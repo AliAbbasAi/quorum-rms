@@ -176,3 +176,62 @@ def test_new_response_numbers_are_whitelisted_bookkeeping() -> None:
     }
     for m in (TradingAccountOut, LedgerEntryOut, OrderRecordOut, SessionEventOut):
         assert [v for v in numeric_violations(m) if v not in allowed] == [], m.__name__
+
+
+def test_ste2_preview_limits_buffers_ledger_and_data_status(client: TestClient) -> None:
+    from quorum.api.sim import LedgerLineOut
+    from quorum.sim.free import OrderPreview
+    from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
+
+    v = post(
+        client,
+        "/api/sim",
+        {
+            "seed": 1,
+            "data_origin": "synthetic",
+            "profile_id": "ftmo_2step",
+            "risk_limits": {"max_notional": 30_000, "max_trades_per_day": 2, "max_risk_pct": 2},
+        },
+    )
+    run = v.run_id
+    assert v.risk is not None and (v.risk.max_notional, v.risk.trades_today) == (30_000, 0)
+    assert v.data.funding == "available" and "mark price" in v.data.price_basis
+    assert v.limits is not None and v.limits.daily_buffer == pytest.approx(500)  # FTMO 5% of 10k
+    price = v.candles[-1].close
+    p = OrderPreview.model_validate(
+        client.post(
+            f"/api/sim/{run}/order/preview", json={"side": "buy", "notional": 40_000}
+        ).json()
+    )
+    assert not p.ok and "above your limit of 30,000" in (p.reason or "")
+    p = OrderPreview.model_validate(
+        client.post(
+            f"/api/sim/{run}/order/preview",
+            json={"side": "buy", "notional": 20_000, "stop_price": price * 0.995},
+        ).json()
+    )
+    assert p.ok and p.fills_now and p.margin == pytest.approx(p.notional / 10)
+    assert p.risk_pct is not None and p.risk_pct < 2
+    assert client.get(f"/api/sim/{run}/orders").json() == []  # the preview stored nothing
+    v = post(
+        client,
+        f"/api/sim/{run}/order",
+        {"side": "buy", "notional": 20_000, "stop_price": price * 0.995},
+    )
+    assert v.risk is not None and v.risk.trades_today == 1 and v.risk.notional_used > 19_000
+    lines = [LedgerLineOut.model_validate(x) for x in client.get(f"/api/sim/{run}/ledger").json()]
+    assert [x.kind for x in lines] == ["fee"]  # the deposit belongs to the account, not the run
+    allowed = WHITELIST | {
+        "LedgerLineOut.amount",
+        "LedgerLineOut.balance_after",
+        "OrderPreview.qty",
+        "OrderPreview.reference_price",
+        "OrderPreview.notional",
+        "OrderPreview.fee",
+        "OrderPreview.margin",
+        "OrderPreview.liquidation_price",
+        "OrderPreview.risk_amount",
+        "OrderPreview.risk_pct",
+    }
+    for m in (LedgerLineOut, OrderPreview):
+        assert [x for x in numeric_violations(m) if x not in allowed] == [], m.__name__

@@ -131,6 +131,17 @@ def test_live_limits_shown_when_playing_a_profile(client: TestClient) -> None:
 # D-028: live account state while playing is simulator bookkeeping (a broker screen), plus
 # candles (chart series), counts and configured options. Metrics come from the report.
 SIM_WHITELIST = WHITELIST | {
+    # D-033: buffers and limit usage are live account state, like a broker screen
+    "LimitsOut.daily_buffer",
+    "LimitsOut.daily_buffer_pct",
+    "LimitsOut.max_loss_buffer",
+    "LimitsOut.max_loss_buffer_pct",
+    "RiskStatusOut.max_positions",
+    "RiskStatusOut.max_notional",
+    "RiskStatusOut.notional_used",
+    "RiskStatusOut.max_trades_per_day",
+    "RiskStatusOut.trades_today",
+    "RiskStatusOut.max_risk_pct",
     "Candle.volume",
     "SimView.replay_time",
     "SimView.leverage",
