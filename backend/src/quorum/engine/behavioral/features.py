@@ -656,4 +656,14 @@ FEATURES: tuple[Callable[[Context], MetricResult], ...] = (
 
 
 def compute_features(ctx: Context) -> list[MetricResult]:
-    return [f(ctx) for f in FEATURES]
+    from quorum.engine.behavioral.sim_features import SIM_FEATURES, f15_selectivity_sim
+
+    out = []
+    for f in FEATURES:
+        # F15 has a journal variant (minutes) and a simulator variant (share, D-028)
+        if f is f15_selectivity and ctx.has("non_trade_decisions"):
+            out.append(f15_selectivity_sim(ctx))
+        else:
+            out.append(f(ctx))
+    out += [f(ctx) for f in SIM_FEATURES]
+    return sorted(out, key=lambda r: int(r.id[1:]))

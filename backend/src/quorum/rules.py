@@ -53,6 +53,15 @@ MIN_N: Final[dict[str, tuple[int, int]]] = {
     "F12": (8, 0),
     "F15": (10, 0),
     "F18": (8, 0),
+    # simulator variants (D-028)
+    "F13": (10, 0),
+    "F14": (8, 0),
+    "F16": (20, 0),
+    "F17": (8, 0),
+    "F19": (4, 0),
+    "F20": (6, 0),
+    "F21": (8, 0),
+    "F22": (8, 0),
 }
 
 # --- index anchors (METRICS.md §3): input -> (a, b); a maps to 0, b maps to 1 ----

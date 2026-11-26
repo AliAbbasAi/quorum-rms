@@ -30,7 +30,7 @@ def _input_measured(key: str, features: dict[str, MetricResult]) -> tuple[Measur
     base, _, sub = key.partition(".")
     if base.startswith("sim") or base not in features:
         return None, "not measurable from a trade journal (simulator or market data needed)"
-    if base in _SIM_ONLY_SCALE:
+    if base in _SIM_ONLY_SCALE and features[base].measured.unit != "share":
         return None, _SIM_ONLY_SCALE[base]
     res = features[base]
     if sub and sub != "negative":
