@@ -12,6 +12,7 @@ import { api, type Candle, type OrderIn, type OrderPreview, type SimView } from 
 import { HistoryTabs } from "../components/HistoryTabs";
 import { Button } from "../components/Button";
 import { CandleChart, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
+import { ChartTools } from "../components/ChartTools";
 import { loadDrawings, saveDrawings, type Drawing, type Tool } from "../components/drawings";
 import { money } from "../lib/format";
 import { TF_SECONDS } from "../lib/indicators";
@@ -27,12 +28,6 @@ const JUMPS: ["day" | "asia" | "london" | "new_york", string][] = [
   ["asia", "Asia open"],
   ["london", "London open"],
   ["new_york", "New York open"],
-];
-const TOOLS: [Tool, string][] = [
-  ["none", "Cursor"],
-  ["hline", "Horizontal line"],
-  ["trend", "Trend line"],
-  ["rect", "Rectangle"],
 ];
 type OrderType = OrderIn["type"];
 const TYPES: [OrderType, string][] = [
@@ -124,6 +119,9 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const [volume, setVolume] = useState(true);
   const [tool, setTool] = useState<Tool>("none");
   const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(id));
+  const [magnet, setMagnet] = useState(false);
+  const [lock, setLock] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const viewRef = useRef(view);
   const tfRef = useRef(tf);
   const inflight = useRef(false);
@@ -267,13 +265,9 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
       });
   }, [id]);
 
-  const addDrawing = (d: Drawing) => {
-    setDrawings((all) => {
-      const next = [...all, d];
-      saveDrawings(id, next);
-      return next;
-    });
-    setTool("none");
+  const changeDrawings = (next: Drawing[]) => {
+    setDrawings(next);
+    saveDrawings(id, next);
   };
 
   const done = view.status !== "active";
@@ -375,17 +369,6 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-ink-dim">
-        <Seg label="Drawing tool" items={TOOLS.map(([k]) => k)} value={tool} onPick={setTool} fmt={(k) => TOOLS.find(([x]) => x === k)?.[1] ?? k} />
-        <button
-          type="button"
-          onClick={() => {
-            setDrawings([]);
-            saveDrawings(id, []);
-          }}
-          className="min-h-8 rounded-md border border-line px-2 text-xs text-ink-dim hover:text-ink"
-        >
-          Clear drawings
-        </button>
         <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
         <Seg
           label="EMA"
@@ -398,25 +381,48 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
           <input type="checkbox" checked={volume} onChange={(e) => setVolume(e.target.checked)} />
           Volume
         </label>
-        {tool !== "none" && <span className="text-amber">{tool === "hline" ? "Click a price" : "Click two points"} · Esc to cancel</span>}
+        {tool !== "none" && (
+          <span className="text-amber">
+            {tool === "hline" || tool === "hray" || tool === "vline" ? "Click to place" : "Drag, or click two points"} · Ctrl snaps to the candle · Esc to cancel
+          </span>
+        )}
       </div>
     </div>
   );
 
   const chart = (
-    <Suspense fallback={<div className="h-[460px]" />}>
+    <div className="flex">
+      <ChartTools
+        tool={tool}
+        onTool={setTool}
+        magnet={magnet}
+        onMagnet={setMagnet}
+        lock={lock}
+        onLock={setLock}
+        hidden={hidden}
+        onHidden={setHidden}
+        onClear={() => changeDrawings([])}
+        count={drawings.length}
+      />
+      <div className="min-w-0 flex-1">
+    <Suspense fallback={<div className="h-[clamp(420px,62vh,680px)]" />}>
       <CandleChart
         view={view}
         tf={tf}
         emas={emas}
         volume={volume}
-        drawings={drawings}
+        drawings={hidden ? [] : drawings}
         tool={tool}
-        onDraw={addDrawing}
+        onDrawingsChange={hidden ? undefined : changeDrawings}
+        onToolDone={() => !lock && setTool("none")}
+        magnet={magnet}
+        riskCash={view.account.equity * 0.01}
         onReachLeft={loadOlder}
         onDrag={done ? undefined : onDrag}
       />
     </Suspense>
+      </div>
+    </div>
   );
 
   const maxNotional = view.available * view.leverage;

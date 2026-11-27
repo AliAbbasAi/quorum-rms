@@ -289,3 +289,86 @@ test("landing under reduced motion shows the doors without scrolling tricks", as
   await expect(page).toHaveURL(/\/sim$/);
   await context.close();
 });
+
+test("chart drawings: drag, click-click, into the future, magnet, move, delete, risk tool", async ({ page }) => {
+  await page.goto("/sim");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByText(/0 h of \d+ h replayed/)).toBeVisible();
+  const runId = page.url().split("/sim/")[1] as string;
+  const saved = () =>
+    page.evaluate((id) => JSON.parse(localStorage.getItem(`quorum.drawings.${id}`) ?? "[]") as { kind: string; pts: { time: number; price: number }[] }[], runId);
+  const chart = page.locator("figure .touch-none");
+  await chart.scrollIntoViewIfNeeded();
+  const box = (await chart.boundingBox())!;
+  const at = (fx: number, fy: number) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy });
+  const tools = page.getByRole("toolbar", { name: "Drawing tools" });
+
+  // press-drag-release draws a rectangle; the tool returns to the cursor
+  await tools.getByRole("button", { name: "Rectangle" }).click();
+  let a = at(0.2, 0.3), b = at(0.35, 0.45);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await saved()).length).toBe(1);
+  await expect(tools.getByRole("button", { name: "Cursor" })).toHaveAttribute("aria-pressed", "true");
+
+  // click, then click: a trend line whose second point is right of the last candle
+  await tools.getByRole("button", { name: "Trend line" }).click();
+  a = at(0.5, 0.6);
+  b = { x: box.x + box.width - 75, y: box.y + box.height * 0.3 };
+  await page.mouse.click(a.x, a.y);
+  expect((await saved()).length).toBe(1); // nothing until the second click
+  await page.mouse.click(b.x, b.y);
+  await expect.poll(async () => (await saved()).length).toBe(2);
+  const trend = (await saved())[1]!;
+  const lastTime = await page.evaluate(async (id) => {
+    const v = await fetch(`/api/sim/${id}`).then((r) => r.json());
+    return v.candles[v.candles.length - 1].time as number;
+  }, runId);
+  expect(trend.pts[1]!.time).toBeGreaterThan(lastTime);
+
+  // Ctrl magnet: a horizontal line lands on the open, high, low or close of the candle under it
+  await tools.getByRole("button", { name: "Horizontal line" }).click();
+  a = at(0.45, 0.5);
+  await page.keyboard.down("Control");
+  await page.mouse.click(a.x, a.y);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await saved()).length).toBe(3);
+  const h = (await saved())[2]!.pts[0]!;
+  const ohlc = await page.evaluate(
+    async ([id, t]) => {
+      const v = await fetch(`/api/sim/${id}`).then((r) => r.json());
+      const c = v.candles.find((k: { time: number }) => k.time === t);
+      return c ? [c.open, c.high, c.low, c.close] : [];
+    },
+    [runId, h.time] as const,
+  );
+  expect(ohlc).toContain(h.price);
+
+  // select the rectangle by its body, drag it, then Delete removes it
+  const before = (await saved())[0]!.pts[0]!;
+  a = at(0.275, 0.375);
+  b = at(0.33, 0.4);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await saved())[0]!.pts[0]!.time).toBeGreaterThan(before.time);
+  await page.keyboard.press("Delete");
+  await expect.poll(async () => (await saved()).length).toBe(2);
+
+  // long position tool: target at 2R above the entry, stop below
+  await tools.getByRole("button", { name: "Long position (risk-reward)" }).click();
+  a = at(0.6, 0.45);
+  b = at(0.7, 0.55);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => (await saved()).length).toBe(3);
+  const [e, s, t] = (await saved())[2]!.pts as { time: number; price: number }[];
+  expect(s!.price).toBeLessThan(e!.price);
+  expect((t!.price - e!.price) / (e!.price - s!.price)).toBeCloseTo(2, 6);
+  await noAxeViolations(page, "chart with drawings");
+});
