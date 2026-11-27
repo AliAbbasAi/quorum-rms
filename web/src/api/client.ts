@@ -33,6 +33,7 @@ export type ModifyIn = S["ModifyIn"];
 export type EnsembleConfigOut = S["EnsembleConfigOut"];
 export type EnsembleRunIn = S["EnsembleRunIn"];
 export type EnsembleRunOut = S["EnsembleRunOut"];
+export type Comparison = S["Comparison"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -102,6 +103,12 @@ export const api = {
   // Simulator: `q` is the view query, e.g. "tf=1h&tail=3" (replay) or "from_bar=96" (guided)
   simStart(body: Partial<SimStartIn>, q = ""): Promise<SimView> {
     return request(`/sim?${q}`, json(body));
+  },
+  compare(sessionId: string): Promise<Comparison> {
+    return request(`/sessions/${sessionId}/compare`);
+  },
+  compareSimulator(): Promise<Comparison> {
+    return request("/ensemble/compare/simulator");
   },
   ensembleConfig(): Promise<EnsembleConfigOut> {
     return request("/ensemble/config");

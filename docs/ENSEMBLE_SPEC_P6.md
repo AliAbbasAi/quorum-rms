@@ -94,6 +94,16 @@ session; similarity hidden when the gate fails; e2e on `/ensemble` with 8 tiles 
 Audit as specified; events enter the audit as windows whose decision point 11 sees the event time. First run and its
 reading: `docs/research/PERSONA_AUDIT.md` (generated) and `PERSONA_AUDIT_NOTES.md` (hand-written).
 
+## 5c. P6c built (D-039)
+
+`ensemble/comparator.py`: `GET /api/sessions/{id}/compare` (archetype similarity from the session's report) and
+`GET /api/ensemble/compare/simulator[?account_id]` (policy fit pooled over finished simulator sessions); a
+"You vs personas" section on the report screen. Checks on known generators: synthetic histories escalation -> Revenge
+Trader, loss holding -> Hopium Holder (primary), clean -> none stands out; simulator sessions played by each of the 8
+personas are fitted best by that persona. Ali's workbook is declined (no trade dates). The dev database's pooled
+simulator sessions (271 decisions, 8 windows) read "several patterns about equally" — those sessions include the
+builder's own test play, so they are not a reading of Ali.
+
 ## 6. Open questions
 
 A. Audit scenarios: 20 seeded real windows (recommended) or synthetic price paths (PERSONAS.md wording)?

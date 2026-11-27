@@ -50,6 +50,7 @@ from quorum.engine.prop.evaluator import evaluate
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
 from quorum.engine.prop.sim_eval import evaluate_sim
 from quorum.engine.systematic.metrics import equity_curve
+from quorum.ensemble.comparator import Comparison, archetype_similarity
 from quorum.ensemble.llm import LLMClient
 from quorum.ingestion.errors import IngestError
 from quorum.ingestion.ingest import ingest_bytes, read_table
@@ -310,6 +311,22 @@ def create_app(
         if row is None:
             raise HTTPException(404, "no report for this session")
         return Report.model_validate_json(row.report_json)
+
+    @app.get("/api/sessions/{session_id}/compare", response_model=Comparison)
+    def compare(session_id: str, s: DB) -> Comparison:
+        """You vs personas from this session's report (METRICS.md §5)."""
+        row = _session_row(s, session_id)
+        report_row = s.scalars(
+            select(ReportRow)
+            .where(ReportRow.session_id == session_id)
+            .order_by(ReportRow.created_at.desc())
+        ).first()
+        if report_row is None:
+            raise HTTPException(404, "no report for this session")
+        return archetype_similarity(
+            CanonicalSession.model_validate_json(row.session_json),
+            Report.model_validate_json(report_row.report_json),
+        )
 
     @app.post("/api/sessions/{session_id}/prop", response_model=PropResult)
     def prop(session_id: str, body: PropIn, s: DB) -> PropResult:

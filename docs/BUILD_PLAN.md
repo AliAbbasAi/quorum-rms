@@ -11,7 +11,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ◐ |
-| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ◐ |
+| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☑ |
 | PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
@@ -137,6 +137,11 @@ indices saturate. Bug found by the audit and fixed: a short position fell throug
 D-038 (2026-11-27, Ali: fix first): the F10 and F06 simulator variants implemented (`rules-2026.11.2`); audit re-run
 unchanged otherwise: direction 15 pass / 6 fail / 4 not testable (overtrading and stop discipline now pass); run 1
 kept as `PERSONA_AUDIT_run1_rules-2026.11.1.md`. Remaining failures are index saturation and F19's definition.
+P6c (2026-11-27, D-039): comparator built (archetype similarity per METRICS.md §5 with the benchmark reported
+apart; simulator policy fit by likelihood) with a "You vs personas" section on the report. All 8 personas recovered
+from their own simulator sessions; synthetic histories map to their generating pattern. Backend 484 passed, web 38,
+e2e 8 with zero axe violations, lint clean. **P6 DoD met**: audit generated from code, failures documented. Still to
+verify by hand: the ETF and CPI event times against primary sources.
 
 ## PD — Design phase (after P6, before P7; D-027)
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.

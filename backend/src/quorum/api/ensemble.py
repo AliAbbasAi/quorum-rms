@@ -8,18 +8,22 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from quorum.api.sim import Candle
 from quorum.api.sim_market import BinanceMarket, FileMarket, SimMarket
-from quorum.db.models import AgentReactionRow, EnsembleRunRow
+from quorum.db.models import AgentReactionRow, EnsembleRunRow, SessionRow, SimulationRunRow
 from quorum.db.session import Database
+from quorum.ensemble.comparator import Comparison, policy_fit
 from quorum.ensemble.graph import SimulationResult, run_ensemble
 from quorum.ensemble.llm import AnthropicLLM, LLMClient, api_key
 from quorum.ensemble.scenario import MIN_BARS, as_of_ms
 from quorum.ensemble.schemas import STATES, EventSpec, Mode, list_events
 from quorum.market.bars import Bars
 from quorum.market.snapshot import visible
+from quorum.schemas.canonical import CanonicalSession
+from quorum.sim.engine import SimState
 
 DAY_MS = 86_400_000
 BAR_MS = 900_000
@@ -185,5 +189,30 @@ def ensemble_router(
             event=event(row.event_id),
             result=SimulationResult.model_validate_json(row.result_json),
         )
+
+    @router.get("/compare/simulator", response_model=Comparison)
+    def compare_simulator(s: DB, account_id: str | None = None) -> Comparison:
+        """Policy fit pooled over the finished simulator sessions (optionally one account's)."""
+        q = select(SimulationRunRow).where(
+            SimulationRunRow.session_id.is_not(None), SimulationRunRow.status != "active"
+        )
+        if account_id:
+            q = q.where(SimulationRunRow.account_id == account_id)
+        pairs: list[tuple[CanonicalSession, Bars]] = []
+        for run in s.scalars(q.order_by(SimulationRunRow.created_at)):
+            row = s.get(SessionRow, run.session_id)
+            if row is None:
+                continue
+            spec = SimState.model_validate_json(run.state_json).spec
+            try:
+                bars = (
+                    mkt.bars(spec)
+                    if spec.interval == "15m"
+                    else mkt.history(spec.symbol, "15m", spec.start_ms, spec.end_ms)
+                )
+            except OSError as e:
+                raise HTTPException(503, f"candles unavailable: {e}") from e
+            pairs.append((CanonicalSession.model_validate_json(row.session_json), bars))
+        return policy_fit(pairs)
 
     return router

@@ -495,6 +495,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ensemble/compare/simulator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Simulator
+         * @description Policy fit pooled over the finished simulator sessions (optionally one account's).
+         */
+        get: operations["compare_simulator_api_ensemble_compare_simulator_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -623,6 +643,26 @@ export interface paths {
         };
         /** Report */
         get: operations["report_api_sessions__session_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description You vs personas from this session's report (METRICS.md §5).
+         */
+        get: operations["compare_api_sessions__session_id__compare_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -931,6 +971,36 @@ export interface components {
              * @enum {string}
              */
             date_order: "auto" | "ymd" | "dmy" | "mdy";
+        };
+        /** Comparison */
+        Comparison: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "archetype_similarity" | "policy_fit";
+            /** Gate Passed */
+            gate_passed: boolean;
+            /** Gate Reason */
+            gate_reason: string | null;
+            /** Scores */
+            scores: components["schemas"]["PersonaScore"][];
+            benchmark: components["schemas"]["PersonaScore"] | null;
+            /** Label */
+            label: ("primary" | "mixed" | "loss_holding_pattern" | "none") | null;
+            /** Top */
+            top: string | null;
+            /** Runner Up */
+            runner_up: string | null;
+            margin: components["schemas"]["Measured"] | null;
+            /** Summary */
+            summary: string;
+            /** N Sessions */
+            n_sessions: number;
+            /** N Scored */
+            n_scored: number;
+            /** N Scenarios */
+            n_scenarios: number;
         };
         /**
          * ConditionStatus
@@ -1549,6 +1619,19 @@ export interface components {
             median_units_to_resolution: components["schemas"]["Measured"];
             /** Method */
             method: string;
+        };
+        /** PersonaScore */
+        PersonaScore: {
+            /** Persona */
+            persona: string;
+            /** Display */
+            display: string;
+            similarity: components["schemas"]["Measured"];
+            coverage: components["schemas"]["Measured"];
+            /** Shown */
+            shown: boolean;
+            /** Reason */
+            reason: string | null;
         };
         /** PersonaState */
         PersonaState: {
@@ -3356,6 +3439,37 @@ export interface operations {
             };
         };
     };
+    compare_simulator_api_ensemble_compare_simulator_get: {
+        parameters: {
+            query?: {
+                account_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3581,6 +3695,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_sessions__session_id__compare_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
                 };
             };
             /** @description Validation Error */

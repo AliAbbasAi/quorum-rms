@@ -95,3 +95,26 @@ def test_llm_mode_with_fake_client(tmp_path: Path) -> None:
     assert res.scenario.brief_source == "llm"
     assert res.status == "failed"  # no persona answers scripted: each recorded as failed
     assert {x.status for x in res.reactions} == {"failed"}
+
+
+def test_compare_routes(tmp_path: Path) -> None:
+    from quorum.ensemble.comparator import Comparison
+
+    cl = client(tmp_path)
+    data = (
+        Path(__file__).resolve().parents[3] / "data/synthetic/fixtures/loss_holding_n60_s7.csv"
+    ).read_bytes()
+    up = cl.post(
+        "/api/uploads", files={"file": ("lh.csv", data, "application/octet-stream")}
+    ).json()
+    sess = cl.post(
+        f"/api/uploads/{up['upload_id']}/ingest", json={"starting_balance": 10000}
+    ).json()
+    c = Comparison.model_validate(cl.get(f"/api/sessions/{sess['session_id']}/compare").json())
+    assert c.method == "archetype_similarity" and c.gate_passed and c.top == "hopium_holder"
+    assert cl.get("/api/sessions/nope/compare").status_code == 404
+    sim = Comparison.model_validate(cl.get("/api/ensemble/compare/simulator").json())
+    assert sim.method == "policy_fit" and not sim.gate_passed and sim.n_sessions == 0
+    assert "more simulator decisions" in (sim.gate_reason or "")
+    bad = [p for p in numeric_violations(Comparison) if p not in META | WHITELIST]
+    assert bad == ["Comparison.n_sessions", "Comparison.n_scored", "Comparison.n_scenarios"]

@@ -190,3 +190,7 @@ persona number (π, size, emotions, uncertainty, aggregate) is `Measured` kind `
 
 D-038: `DecisionEvent.state_before.position` gains `stop` (the position's stop before the decision), and a
 guided `MOVE_STOP` records the new stop in `intent.planned_stop`, so stop loosening can be measured.
+
+`Comparison` (P6c): method, gate_passed / gate_reason, scores (PersonaScore: similarity and coverage as `Measured`
+kind `score`, origin from the session), label primary | mixed | loss_holding_pattern | none, top, runner_up,
+margin, summary text, benchmark (archetype method), plain counts n_sessions / n_scored / n_scenarios.

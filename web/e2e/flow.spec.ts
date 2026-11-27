@@ -70,6 +70,8 @@ test("upload sample -> preview -> reveal completes -> report -> evidence", async
   await page.getByRole("button", { name: "See everything" }).click();
   await expect(page).toHaveURL(new RegExp(`/s/${id}/report$`));
   await expect(page.getByRole("heading", { name: "Report", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You vs personas" })).toBeVisible();
+  await expect(page.getByLabel("Resemblance from this report")).toContainText("Not enough data");
   await noAxeViolations(page, "report");
 
   await page.getByRole("button", { name: /Fast re-entry after losses vs after wins/ }).click();
