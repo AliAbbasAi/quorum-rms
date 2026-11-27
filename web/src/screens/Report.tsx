@@ -9,6 +9,7 @@ import { api, type MetricResult } from "../api/client";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { MetricRow } from "../components/MetricRow";
 import { PatternBars } from "../components/PatternBars";
+import { PersonaCompare } from "../components/PersonaCompare";
 import { ErrorNote, Loading } from "../components/Shell";
 import { INDEX_TEXT, isComputed, rankedIndices, sentence } from "../lib/explain";
 import { useTitle } from "../lib/router";
@@ -31,6 +32,9 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
 export function ReportScreen({ id }: { id: string }) {
   useTitle("Report");
   const state = useAsync(() => api.report(id), [id]);
+  const compare = useAsync(() => api.compare(id), [id]);
+  const isSim = state.status === "ready" && state.data.source.kind === "sim";
+  const simFit = useAsync(() => (isSim ? api.compareSimulator() : Promise.resolve(null)), [isSim]);
   const [drawer, setDrawer] = useState<MetricResult | null>(null);
 
   if (state.status === "loading") return <Loading what="the report" />;
@@ -67,6 +71,22 @@ export function ReportScreen({ id }: { id: string }) {
           <PatternBars ranked={ranked} onOpen={setDrawer} explain={INDEX_TEXT} emphasise={ranked.length} />
         ) : (
           <p className="text-sm text-ink-dim">No pattern index can be measured from this data.</p>
+        )}
+      </Section>
+
+      <Section id="personas" title="You vs personas" lead="How much your decisions resemble each of the hypothesized trading patterns. A resemblance, not a label.">
+        {compare.status === "ready" ? (
+          <PersonaCompare c={compare.data} title="Resemblance from this report" />
+        ) : compare.status === "error" ? (
+          <ErrorNote error={compare.error} />
+        ) : (
+          <Loading what="the comparison" />
+        )}
+        {simFit.status === "ready" && simFit.data && (
+          <div className="mt-8 border-t border-line pt-6">
+            <h3 className="mb-2 text-sm font-medium">Across your simulator sessions</h3>
+            <PersonaCompare c={simFit.data} title="Resemblance from your simulator decisions" />
+          </div>
         )}
       </Section>
 

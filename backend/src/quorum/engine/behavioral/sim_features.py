@@ -13,8 +13,17 @@ from collections import Counter
 import numpy as np
 
 from quorum import rules
-from quorum.engine.behavioral.features import NO_TIMING, _result, _stat_ci, _too_few, _unavailable
+from quorum.engine.behavioral.features import (
+    NO_TIMING,
+    _beyond_stop,
+    _diff_of_shares,
+    _result,
+    _stat_ci,
+    _too_few,
+    _unavailable,
+)
 from quorum.engine.context import Context
+from quorum.engine.evidence import needs_more
 from quorum.schemas.canonical import CanonicalTrade, DecisionEvent
 from quorum.schemas.report import MetricResult
 
@@ -290,6 +299,138 @@ def f22_plan_adherence(ctx: Context) -> MetricResult:
         sum(flags), len(flags), min_n=rules.MIN_N[fid][0], noun="trades with a plan", refs=refs
     )
     return _result(fid, label, m, notes=["evidence lists the trades closed some other way"])
+
+
+# --- simulator variants of F06 and F10 (D-038) ------------------------------------
+
+
+def _entry(d: DecisionEvent) -> bool:
+    return d.action in ("ENTER_LONG", "ENTER_SHORT")
+
+
+def f06_activity_sim(ctx: Context) -> MetricResult:
+    """Risk-on action rate in chop vs in trends; plus entering more often than setups appear."""
+    fid, label = "F06", "Entering in chop rather than in trends"
+    flat = _flat_dps(ctx)
+    chop = [_entry(d) for d in flat if (d.context.setup_quality or 0) < rules.SIM_NO_SETUP]
+    trend = [_entry(d) for d in flat if (d.context.setup_quality or 0) >= rules.SIM_TREND_SETUP]
+    gap_unit = "share of decision points"
+    if len(flat) >= 2 * rules.SIM_F06_MIN:
+        diff = np.array(
+            [
+                float(_entry(d)) - float((d.context.setup_quality or 0) >= rules.SIM_VALID_SETUP)
+                for d in flat
+            ]
+        )
+        gap = _stat_ci(
+            ctx,
+            [diff],
+            _mean_of,
+            float(diff.mean()),
+            gap_unit,
+            len(flat),
+            2 * rules.SIM_F06_MIN,
+            vec=lambda x: x.mean(1),
+        )
+    else:
+        gap = ctx.factory.missing(
+            "insufficient_data",
+            needs_more(len(flat), 2 * rules.SIM_F06_MIN, "decision points while flat"),
+            gap_unit,
+            n_obs=len(flat),
+        )
+    res = _diff_of_shares(
+        ctx,
+        fid,
+        label,
+        chop,
+        trend,
+        rules.SIM_F06_MIN,
+        rules.SIM_F06_MIN,
+        "no_setup",
+        "trend",
+        [],
+        {"action_rate_gap": gap},
+    )
+    return res.model_copy(
+        update={
+            # kept even when chop or trend has too few points (the helper then drops extras)
+            "components": {**res.components, "action_rate_gap": gap},
+            "notes": [
+                *res.notes,
+                "simulator variant: entry rate at no-setup decision points minus the rate at "
+                "trend decision points (while flat)",
+                "action_rate_gap: entry rate over all flat decision points minus the share of "
+                "them with a valid setup",
+            ],
+        }
+    )
+
+
+def _loosened(d: DecisionEvent) -> bool:
+    old, new, side = (
+        d.state_before.position.stop,
+        d.intent.planned_stop,
+        d.state_before.position.side,
+    )
+    if d.action != "MOVE_STOP" or old is None or new is None or side is None:
+        return False
+    return new < old if side == "long" else new > old
+
+
+def f10_stop_discipline_sim(ctx: Context) -> MetricResult:
+    """Entries without a stop, stop loosening per 10 positions, losses beyond the stop."""
+    fid, label = "F10", "Entries made without a stop"
+    need = rules.MIN_N[fid][0]
+    to_trade = _trade_of_decision(ctx)
+    entries = [d for d in _decisions(ctx) if _filled_entry(d)]
+    bare = [d for d in entries if d.intent.planned_stop is None]
+    no_stop = ctx.factory.proportion(
+        len(bare),
+        len(entries),
+        min_n=need,
+        noun="entries",
+        refs=[to_trade[d.event_id] for d in bare if d.event_id in to_trade],
+    )
+    moves = [d for d in _decisions(ctx) if _loosened(d)]
+    if len(entries) >= need:
+        widen = ctx.factory.computed(
+            10.0 * len(moves) / len(entries),
+            "per 10 positions",
+            n_obs=len(entries),
+            min_n=need,
+            forced_strength="weak",
+        )
+    else:
+        widen = ctx.factory.missing(
+            "insufficient_data",
+            needs_more(len(entries), need, "entries"),
+            "per 10 positions",
+            n_obs=len(entries),
+        )
+    losses = [t for t in ctx.trades if t.outcome == "loss" and t.stop_price is not None]
+    flags = [bool(_beyond_stop(t)) for t in losses]
+    beyond = ctx.factory.proportion(
+        sum(flags),
+        len(flags),
+        min_n=need,
+        noun="losing trades with a stop",
+        refs=[t.trade_id for t, f in zip(losses, flags, strict=True) if f],
+    )
+    return _result(
+        fid,
+        label,
+        no_stop,
+        {"no_stop": no_stop, "widen_per_10": widen, "beyond_stop": beyond},
+        [
+            "simulator variant: share of entries without a stop; widen = stop moved further "
+            "from the entry on the losing side",
+        ],
+    )
+
+
+def _mean_of(x: np.ndarray) -> float:
+    return float(np.mean(x))
 
 
 SIM_FEATURES = (

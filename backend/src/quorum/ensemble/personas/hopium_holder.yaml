@@ -1,0 +1,37 @@
+# Hypothesized behavioral pattern, not a person type (PERSONAS.md §2). v0 priors: uncalibrated assumptions.
+slug: hopium_holder
+version: 1
+display: Hopium Holder
+pattern: Holds and averages down losers, cuts winners
+parameters: {lam: 3.5, m_L: 1.0, m_W: 0.9, u: 0.2, s: 0.4, c: 0.2, h: 0.2, l: 0.9, w: 0.6, d: 0.05, a: 0.8, r: 0.2, k: 0.8, q: 0.0}
+decision_rules:
+  - id: H1
+    applies_when: in a losing position
+    effect: HOLD weight l; exits only on liquidation (no EXIT weight while losing)
+    refs: [shefrin_statman_1985]
+  - id: H2
+    applies_when: at least 1R under water and still falling
+    effect: ADD weight a
+    refs: [arkes_blumer_1985]
+  - id: H3
+    applies_when: winning at least 0.5R
+    effect: EXIT w, HOLD 1-w
+    refs: [shefrin_statman_1985, odean_1998]
+  - id: H4
+    applies_when: flat after a decline (24h change below 0)
+    effect: ENTER_LONG 0.6, ENTER_SHORT 0.05, stand aside 0.35
+    refs: []
+  - id: H5
+    applies_when: in a losing position
+    effect: MOVE_STOP_AWAY weight 1-d
+    refs: [odean_1998]
+forbidden_actions: []
+size_bounds: {min: 0.1, max: 3.0}
+bias_whitelist: [disposition_effect, sunk_cost, loss_aversion, confirmation_bias]
+literature_refs:
+  - {id: shefrin_statman_1985, cite: "Shefrin & Statman (1985)", verified: false}
+  - {id: odean_1998, cite: "Odean (1998)", verified: false}
+  - {id: arkes_blumer_1985, cite: "Arkes & Blumer (1985)", verified: false}
+prompt_template_id: persona_v1
+known_limitations:
+  - Not separable from Narrative Maxi without thesis data (PERSONAS.md)

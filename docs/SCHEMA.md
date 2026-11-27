@@ -179,3 +179,18 @@ Report
   behavioral, indices, systematic: list[MetricResult]
 MetricResult { id, label, lens, measured: Measured, components: dict[str, Measured], notes: list[str] }
 ```
+
+## 7. Persona ensemble (P5, D-036)
+
+`POST /api/ensemble/runs {event_id, state, mode, seed}` returns `EnsembleRunOut {run_id, created_at, event, result:
+SimulationResult}` (PERSONAS.md §5). Market facts are `Measured` kind `observed_finding`, data origin `real`; every
+persona number (π, size, emotions, uncertainty, aggregate) is `Measured` kind `model_prediction`, provenance
+`engineering_rule`, data origin `synthetic`. Run metadata (seed, attempts, call latency) stays plain. Stored in
+`ensemble_runs` (whole result) and `agent_reactions` (one row per persona). Contract details: `docs/ENSEMBLE_SPEC.md`.
+
+D-038: `DecisionEvent.state_before.position` gains `stop` (the position's stop before the decision), and a
+guided `MOVE_STOP` records the new stop in `intent.planned_stop`, so stop loosening can be measured.
+
+`Comparison` (P6c): method, gate_passed / gate_reason, scores (PersonaScore: similarity and coverage as `Measured`
+kind `score`, origin from the session), label primary | mixed | loss_holding_pattern | none, top, runner_up,
+margin, summary text, benchmark (archetype method), plain counts n_sessions / n_scored / n_scenarios.

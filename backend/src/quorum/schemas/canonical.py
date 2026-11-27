@@ -160,6 +160,7 @@ class PositionState(BaseModel):
     avg_entry: float | None = None
     unrealized_pct: float = 0.0
     bars_held: int = 0
+    stop: float | None = None  # D-038: current stop before the decision
 
 
 class StreakState(BaseModel):

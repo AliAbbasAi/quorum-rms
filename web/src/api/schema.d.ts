@@ -427,6 +427,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ensemble/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Config */
+        get: operations["config_api_ensemble_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ensemble/events/{event_id}/candles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Candles */
+        get: operations["candles_api_ensemble_events__event_id__candles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ensemble/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Run */
+        post: operations["create_run_api_ensemble_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ensemble/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run */
+        get: operations["get_run_api_ensemble_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ensemble/compare/simulator": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare Simulator
+         * @description Policy fit pooled over the finished simulator sessions (optionally one account's).
+         */
+        get: operations["compare_simulator_api_ensemble_compare_simulator_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -563,6 +651,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare
+         * @description You vs personas from this session's report (METRICS.md §5).
+         */
+        get: operations["compare_api_sessions__session_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/prop": {
         parameters: {
             query?: never;
@@ -618,6 +726,62 @@ export interface components {
              * @default 1
              */
             bars: number;
+        };
+        /** AgentOutputOut */
+        AgentOutputOut: {
+            /** Action */
+            action: string;
+            size_multiplier: components["schemas"]["Measured"];
+            stop_atr_mult: components["schemas"]["Measured"] | null;
+            /** Emotional State */
+            emotional_state: {
+                [key: string]: components["schemas"]["Measured"];
+            };
+            /** Active Biases */
+            active_biases: string[];
+            /** Rationale */
+            rationale: string;
+            /** Evidence Refs */
+            evidence_refs: string[];
+            uncertainty: components["schemas"]["Measured"];
+            /** Llm Status */
+            llm_status: string;
+            /** Rules Fired */
+            rules_fired: string[];
+            /** Override Flags */
+            override_flags: string[];
+        };
+        /** Aggregate */
+        Aggregate: {
+            /** N Ok */
+            n_ok: number;
+            /** Mode Action */
+            mode_action: string | null;
+            /** Action Share */
+            action_share: {
+                [key: string]: components["schemas"]["Measured"];
+            };
+            size_mean: components["schemas"]["Measured"];
+            size_median: components["schemas"]["Measured"];
+            size_iqr: components["schemas"]["Measured"];
+            /** Emotion Mean */
+            emotion_mean: {
+                [key: string]: components["schemas"]["Measured"];
+            };
+            /** Emotion Sd */
+            emotion_sd: {
+                [key: string]: components["schemas"]["Measured"];
+            };
+            disagreement: components["schemas"]["Measured"];
+            polarization: components["schemas"]["Measured"];
+            /** Outliers */
+            outliers: string[];
+            /** Consensus */
+            consensus: string[];
+            /** Disagreements */
+            disagreements: string[];
+            /** Divergence */
+            divergence: string[];
         };
         /** AnalyticsOut */
         AnalyticsOut: {
@@ -697,6 +861,22 @@ export interface components {
             method: "wilson" | "bootstrap";
             /** Seed */
             seed: number | null;
+        };
+        /** CallRecord */
+        CallRecord: {
+            /** Node */
+            node: string;
+            /** Model Id */
+            model_id: string;
+            /** Prompt Hash */
+            prompt_hash: string;
+            /** Latency Ms */
+            latency_ms: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "rejected" | "error" | "timeout";
         };
         /** Candle */
         Candle: {
@@ -792,6 +972,36 @@ export interface components {
              */
             date_order: "auto" | "ymd" | "dmy" | "mdy";
         };
+        /** Comparison */
+        Comparison: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "archetype_similarity" | "policy_fit";
+            /** Gate Passed */
+            gate_passed: boolean;
+            /** Gate Reason */
+            gate_reason: string | null;
+            /** Scores */
+            scores: components["schemas"]["PersonaScore"][];
+            benchmark: components["schemas"]["PersonaScore"] | null;
+            /** Label */
+            label: ("primary" | "mixed" | "loss_holding_pattern" | "none") | null;
+            /** Top */
+            top: string | null;
+            /** Runner Up */
+            runner_up: string | null;
+            margin: components["schemas"]["Measured"] | null;
+            /** Summary */
+            summary: string;
+            /** N Sessions */
+            n_sessions: number;
+            /** N Scored */
+            n_scored: number;
+            /** N Scenarios */
+            n_scenarios: number;
+        };
         /**
          * ConditionStatus
          * @description A non-breach condition: needed to pass a phase, or only to request a reward.
@@ -879,6 +1089,50 @@ export interface components {
             /** Allowed Actions */
             allowed_actions: string[];
         };
+        /** EnsembleConfigOut */
+        EnsembleConfigOut: {
+            /** Events */
+            events: components["schemas"]["EventSpec"][];
+            /** States */
+            states: components["schemas"]["StateOut"][];
+            /** Llm Available */
+            llm_available: boolean;
+            /** Llm Model */
+            llm_model: string | null;
+        };
+        /** EnsembleRunIn */
+        EnsembleRunIn: {
+            /** Event Id */
+            event_id: string;
+            /**
+             * State
+             * @default flat_after_loss
+             */
+            state: string;
+            /**
+             * Mode
+             * @default policy_only
+             * @enum {string}
+             */
+            mode: "policy_only" | "policy_bounded_llm";
+            /**
+             * Seed
+             * @default 1
+             */
+            seed: number;
+        };
+        /** EnsembleRunOut */
+        EnsembleRunOut: {
+            /** Run Id */
+            run_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            event: components["schemas"]["EventSpec"];
+            result: components["schemas"]["SimulationResult"];
+        };
         /** EquityOut */
         EquityOut: {
             /** Session Id */
@@ -912,6 +1166,36 @@ export interface components {
             balance: number;
             /** Drawdown Pct */
             drawdown_pct: number;
+        };
+        /** EventSpec */
+        EventSpec: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Symbol */
+            symbol: string;
+            /** Interval */
+            interval: string;
+            /** As Of */
+            as_of: string;
+            /** Window Days */
+            window_days: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** Fact */
+        Fact: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            value: components["schemas"]["Measured"] | null;
+            /** Text */
+            text: string | null;
         };
         /** GroupOut */
         GroupOut: {
@@ -1156,6 +1440,17 @@ export interface components {
              */
             data_origin: "real" | "synthetic";
         };
+        /** Meta */
+        Meta: {
+            aggregate: components["schemas"]["Aggregate"];
+            /** Summary Text */
+            summary_text: string;
+            /**
+             * Summary Source
+             * @enum {string}
+             */
+            summary_source: "llm" | "template";
+        };
         /** MetricResult */
         MetricResult: {
             /** Id */
@@ -1324,6 +1619,51 @@ export interface components {
             median_units_to_resolution: components["schemas"]["Measured"];
             /** Method */
             method: string;
+        };
+        /** PersonaScore */
+        PersonaScore: {
+            /** Persona */
+            persona: string;
+            /** Display */
+            display: string;
+            similarity: components["schemas"]["Measured"];
+            coverage: components["schemas"]["Measured"];
+            /** Shown */
+            shown: boolean;
+            /** Reason */
+            reason: string | null;
+        };
+        /** PersonaState */
+        PersonaState: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flat" | "flat_after_loss" | "flat_after_losses" | "flat_in_drawdown" | "long_underwater" | "long_in_profit";
+            /** Label */
+            label: string;
+            /**
+             * Position
+             * @enum {string}
+             */
+            position: "flat" | "long" | "short";
+            /** R Open */
+            r_open: number | null;
+            /** Deepening */
+            deepening: boolean;
+            /** Last Trade Dir */
+            last_trade_dir: ("long" | "short") | null;
+            /** Last Outcome */
+            last_outcome: ("win" | "loss") | null;
+            /** Steps Since Last */
+            steps_since_last: number;
+            /** Losses In Row */
+            losses_in_row: number;
+            /**
+             * Drawdown Pct
+             * @default 0
+             */
+            drawdown_pct: number;
         };
         /** PhaseProgress */
         PhaseProgress: {
@@ -1495,6 +1835,49 @@ export interface components {
             generated_at: string;
             ingestion: components["schemas"]["IngestionSummary"] | null;
         };
+        /** Provenance */
+        Provenance: {
+            /**
+             * Llm Mode
+             * @enum {string}
+             */
+            llm_mode: "policy_only" | "policy_bounded_llm";
+            /** Model Ids */
+            model_ids: string[];
+            /** Prompt Hashes */
+            prompt_hashes: string[];
+            /** Persona Hashes */
+            persona_hashes: {
+                [key: string]: string;
+            };
+            /** Calls */
+            calls: components["schemas"]["CallRecord"][];
+        };
+        /** ReactionOut */
+        ReactionOut: {
+            /** Agent Key */
+            agent_key: string;
+            /** Display */
+            display: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "policy_fallback" | "failed" | "timeout" | "invalid";
+            /** Attempts */
+            attempts: number;
+            /** Error */
+            error: string | null;
+            /** Permitted Actions */
+            permitted_actions: string[];
+            /** Pi */
+            pi: {
+                [key: string]: components["schemas"]["Measured"];
+            };
+            /** Size Bounds */
+            size_bounds: components["schemas"]["Measured"][];
+            output: components["schemas"]["AgentOutputOut"] | null;
+        };
         /** Report */
         Report: {
             /** Session Id */
@@ -1621,6 +2004,28 @@ export interface components {
              */
             trading_day_counts: "opened" | "closed";
             provenance: components["schemas"]["ProfileProvenance"] | null;
+        };
+        /** Scenario */
+        Scenario: {
+            /** Event Id */
+            event_id: string;
+            /** Label */
+            label: string;
+            /** Symbol */
+            symbol: string;
+            /** As Of */
+            as_of: string;
+            /** Facts */
+            facts: components["schemas"]["Fact"][];
+            /** Brief Text */
+            brief_text: string;
+            /**
+             * Brief Source
+             * @enum {string}
+             */
+            brief_source: "llm" | "template";
+            /** Snapshot Hash */
+            snapshot_hash: string;
         };
         /** SessionEventOut */
         SessionEventOut: {
@@ -1779,6 +2184,28 @@ export interface components {
             risk: components["schemas"]["RiskStatusOut"] | null;
             data: components["schemas"]["DataStatusOut"];
         };
+        /** SimulationResult */
+        SimulationResult: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "complete" | "partial" | "failed";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "policy_only" | "policy_bounded_llm";
+            /** Seed */
+            seed: number;
+            state: components["schemas"]["PersonaState"];
+            scenario: components["schemas"]["Scenario"];
+            /** Reactions */
+            reactions: components["schemas"]["ReactionOut"][];
+            meta: components["schemas"]["Meta"];
+            coverage: components["schemas"]["Measured"];
+            provenance: components["schemas"]["Provenance"];
+        };
         /** SourceRef */
         SourceRef: {
             /** Url */
@@ -1787,6 +2214,13 @@ export interface components {
             covers: string;
             /** Accessed */
             accessed: string;
+        };
+        /** StateOut */
+        StateOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /**
          * TimelinePoint
@@ -2890,6 +3324,152 @@ export interface operations {
             };
         };
     };
+    config_api_ensemble_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsembleConfigOut"];
+                };
+            };
+        };
+    };
+    candles_api_ensemble_events__event_id__candles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candle"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_run_api_ensemble_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnsembleRunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsembleRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_run_api_ensemble_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnsembleRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_simulator_api_ensemble_compare_simulator_get: {
+        parameters: {
+            query?: {
+                account_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3115,6 +3695,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Report"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_sessions__session_id__compare_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comparison"];
                 };
             };
             /** @description Validation Error */

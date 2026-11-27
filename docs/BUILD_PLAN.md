@@ -10,10 +10,10 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P2 | Prop rule evaluator | ☑ |
 | P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
-| P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
-| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
+| P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☑ (live LLM run deferred, D-040) |
+| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☑ |
 | PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
-| P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
+| P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ (first: live LLM run, D-040) |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
 
 ---
@@ -109,10 +109,39 @@ Backend 306 passed, web 38, e2e 7 with zero axe violations.
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.
 Tests: schema validation, malformed LLM output → fallback, timeout → partial run, numeric guard.
 DoD: one historical event → 3 persona reactions + meta synthesis rendered in the web app; `policy_only` and `policy_bounded_llm` both run.
+Result (2026-11-27, D-036, `docs/ENSEMBLE_SPEC.md`): built; DoD met except one item. FTX collapse (BTCUSDT 15m, as_of
+2022-11-08 20:00 UTC) run on 972 real Binance candles in all 5 persona states and in the browser (`/ensemble`): chart up
+to as_of only, 3 persona tiles, meta panel, provenance. Facts at as_of: 18,238 USDT, -12.47% over 24h, 12.65% below the
+24h high, volatility high, trend down. `policy_only` runs for real; `policy_bounded_llm` runs only against the fake
+client so far (guards, retry, fallback, timeout -> partial all tested): **a live LLM run needs Ali's
+ANTHROPIC_API_KEY in `.env`** — that is the open DoD item. **Deferred by D-040** to a checkpoint before P7. Backend 383 passed (56 new), web 38, e2e 8 with zero axe
+violations, `make lint` clean. Bugs found while testing: the chart's label nested focusable canvas elements (axe
+nested-interactive; now a figure with caption); a fake LLM shared between parallel nodes would race (node name now
+passed per call, each node keeps its own call log).
 
 ## P6 — Full ensemble + audit
 Scope: remaining 5 personas; FTX Nov 2022, spot ETF Jan 2024, one CPI print as scenarios; persona audit suite (PERSONAS.md §7); comparator (user vs personas).
 DoD: audit report generated from code; all 8 personas pass their direction tests (or failures documented honestly).
+P6a (2026-11-27, D-037, `docs/ENSEMBLE_SPEC_P6.md`): the 5 remaining personas with rules, a `flat_in_drawdown` state,
+events spot ETF (2024-01-11 16:00 UTC) and CPI (2022-11-10 14:00 UTC), 8 tiles on `/ensemble`. All 3 events run on 972
+real Binance candles each with all 8 personas in every state (CPI as_of: +5.9% over the last hour, consistent with a
+13:30 UTC release; both dates still to verify against primary sources). Backend 456 passed, web 38, e2e 8 with zero axe
+violations, lint clean. Next: P6b audit, P6c comparator.
+P6b (2026-11-27): persona audit built (`ensemble/audit.py`, `scripts/persona_audit.py`) and run once on 23 real windows
+x 5 seeds x 8 personas = 920 simulator sessions, profiled by the same report engine as uploads; report generated to
+`docs/research/PERSONA_AUDIT.md`, interpretation in `PERSONA_AUDIT_NOTES.md`. Results as observed: identifiability
+pass (85.1%), distinctness fails on the one pair PERSONAS.md predicted (Hopium vs Narrative, 0.025 nats), direction
+12 pass / 7 fail / 6 not testable. Most failures trace to measurement: the F10 simulator variant and the overtrading
+input `sim.action_rate_gap` are specified but not implemented (conflicts C1, C2, waiting for a decision), and two
+indices saturate. Bug found by the audit and fixed: a short position fell through to the benchmark's flat rules.
+D-038 (2026-11-27, Ali: fix first): the F10 and F06 simulator variants implemented (`rules-2026.11.2`); audit re-run
+unchanged otherwise: direction 15 pass / 6 fail / 4 not testable (overtrading and stop discipline now pass); run 1
+kept as `PERSONA_AUDIT_run1_rules-2026.11.1.md`. Remaining failures are index saturation and F19's definition.
+P6c (2026-11-27, D-039): comparator built (archetype similarity per METRICS.md §5 with the benchmark reported
+apart; simulator policy fit by likelihood) with a "You vs personas" section on the report. All 8 personas recovered
+from their own simulator sessions; synthetic histories map to their generating pattern. Backend 484 passed, web 38,
+e2e 8 with zero axe violations, lint clean. **P6 DoD met**: audit generated from code, failures documented. Still to
+verify by hand: the ETF and CPI event times against primary sources.
 
 ## PD — Design phase (after P6, before P7; D-027)
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.

@@ -22,11 +22,11 @@ UI labels describe behavior, never emotions. "FOMO" is not a metric; "chase entr
 | F03 | Same-direction re-entry | Share of losses followed within τ by same symbol + side | Same | trades | 8 L |
 | F04 | Loss-streak escalation | Among loss streaks ≥2, share where last size ≥1.25× first | — | trades | 5 streaks |
 | F05 | Streak size sensitivity | Spearman ρ (signed streak, log next-size ratio) | — | trades | 30 |
-| F06 | Activity burstiness | Share of days with ≥2× median daily trade count | Risk-on action rate chop vs trend | trades | 10 days |
+| F06 | Activity burstiness | Share of days with ≥2× median daily trade count | Entry rate at no-setup DPs minus at trend DPs; component action_rate_gap = entry rate minus valid-setup share (D-038) | trades | 10 days |
 | F07 | Fee drag | Fees ÷ gross profit | Same | fees | 20 |
 | F08 | Hold-time asymmetry | Median loser hold ÷ median winner hold | Median DPs held | trades | 10 + 10 |
 | F09 | Payoff asymmetry | Mean win ÷ mean |loss| (R if stops, else % notional) | Same | trades | 10 + 10 |
-| F10 | Stop discipline | Stop usage rate; share of losses beyond planned stop | Share NONE stops; widen events per 10 positions | stops | 15 |
+| F10 | Stop discipline | Stop usage rate; share of losses beyond planned stop | Share of entries without a stop (headline); stop loosening per 10 positions; beyond-stop share (D-038) | stops | 15 |
 | F11 | Sizing instability | CV of notional (and of risk % if stops) | CV of size choice | trades | 20 |
 | F12 | Averaging down | Share of adds made while underwater | Same | scale_ins | 8 adds |
 | F13 | Chase entries | Entry after ≥2×ATR move in entry direction over prior 8 bars | Same | market_context | 10 |
@@ -60,13 +60,13 @@ Piecewise-linear map from input statistic: anchor a → 0, b → 1, clipped. Not
 | `revenge_tendency` | mean F01 (0→0.5), F02 (0→0.5), F03 (0.2→0.7) |
 | `loss_holding` | mean F08 (1.0→3.0), F10 beyond-stop (0.1→0.5), F12 (0.1→0.5), F19 hold rate (0.3→0.8) |
 | `early_exit` | mean F08 inverse (1.0→0.4), F09 (1.0→0.4), F21 (0.6→0.2) |
-| `overtrading` | mean F06 (0.1→0.4), F07 (0.1→0.5), sim action-rate gap (0.3→0.8) |
+| `overtrading` | mean F06 (0.1→0.4), F07 (0.1→0.5), F06 action_rate_gap (0.3→0.8, simulator) |
 | `risk_escalation` | mean F04 (0.2→0.7), negative side of F05 (0→0.5) |
 | `chasing` | F13 (0.2→0.7) |
 | `hesitation` | F14 skip (0.1→0.6), delay (0→4 DPs) |
 | `patience` | F15 (0.5→0.9) |
 | `sizing_instability` | F11 (0.3→1.0) |
-| `stop_discipline_deficit` | F10 |
+| `stop_discipline_deficit` | mean F10 beyond-stop (0.1→0.5), no-stop share (0.1→0.6), loosening per 10 positions (0→3, simulator) — D-038 |
 | `post_drawdown_caution` | F18 (1.0→0.4) |
 
 An index is computed only from inputs that are `computed` and ≥ Weak; it reports `coverage` = used inputs ÷ defined inputs.

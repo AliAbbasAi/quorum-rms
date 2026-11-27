@@ -30,6 +30,10 @@ export type DecisionIn = S["DecisionIn"];
 export type OrderIn = S["OrderIn"];
 export type TpSlIn = S["TpSlIn"];
 export type ModifyIn = S["ModifyIn"];
+export type EnsembleConfigOut = S["EnsembleConfigOut"];
+export type EnsembleRunIn = S["EnsembleRunIn"];
+export type EnsembleRunOut = S["EnsembleRunOut"];
+export type Comparison = S["Comparison"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -99,6 +103,21 @@ export const api = {
   // Simulator: `q` is the view query, e.g. "tf=1h&tail=3" (replay) or "from_bar=96" (guided)
   simStart(body: Partial<SimStartIn>, q = ""): Promise<SimView> {
     return request(`/sim?${q}`, json(body));
+  },
+  compare(sessionId: string): Promise<Comparison> {
+    return request(`/sessions/${sessionId}/compare`);
+  },
+  compareSimulator(): Promise<Comparison> {
+    return request("/ensemble/compare/simulator");
+  },
+  ensembleConfig(): Promise<EnsembleConfigOut> {
+    return request("/ensemble/config");
+  },
+  ensembleCandles(eventId: string): Promise<Candle[]> {
+    return request(`/ensemble/events/${eventId}/candles`);
+  },
+  ensembleRun(body: EnsembleRunIn): Promise<EnsembleRunOut> {
+    return request("/ensemble/runs", json(body));
   },
   sessionAnalytics(id: string): Promise<AnalyticsOut> {
     return request(`/sessions/${id}/analytics`);

@@ -724,7 +724,10 @@ def decide(
     intent = Intent(
         reason_tag=d.reason_tag,
         confidence_1to5=d.confidence_1to5,
-        planned_stop=pos_after.stop if pos_after and d.action.startswith("ENTER") else None,
+        # D-038: a moved stop is recorded too, so loosening can be measured
+        planned_stop=pos_after.stop
+        if pos_after and (d.action.startswith("ENTER") or d.action == "MOVE_STOP")
+        else None,
         planned_target=pos_after.target if pos_after and d.action.startswith("ENTER") else None,
     )
     event = DecisionEvent(
@@ -772,6 +775,7 @@ def snapshot(st: SimState, bars: Bars, ctx: MarketContext) -> tuple[StateBefore,
             avg_entry=pos.avg_entry if pos else None,
             unrealized_pct=(100 * unrealized(pos, close) / eq) if pos and eq else 0.0,
             bars_held=(b - pos.opened_bar + 1) if pos else 0,
+            stop=pos.stop if pos else None,
         ),
         equity=eq,
         streak=StreakState(losses=st.losses, wins=st.wins),

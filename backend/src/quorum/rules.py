@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final
 
-RULES_VERSION: Final = "rules-2026.11.1"  # .1: breakeven rule D-035
+RULES_VERSION: Final = "rules-2026.11.2"  # .1: breakeven rule D-035; .2: sim F10/F06 D-038
 SCHEMA_VERSION: Final = "1.0.0"
 DEFAULT_SEED: Final = 20261125
 
@@ -75,14 +75,19 @@ INDEX_INPUTS: Final[dict[str, dict[str, tuple[float, float]]]] = {
         "F19.hold_rate": (0.3, 0.8),
     },
     "early_exit": {"F08": (1.0, 0.4), "F09": (1.0, 0.4), "F21": (0.6, 0.2)},
-    "overtrading": {"F06": (0.1, 0.4), "F07": (0.1, 0.5), "sim.action_rate_gap": (0.3, 0.8)},
+    "overtrading": {"F06": (0.1, 0.4), "F07": (0.1, 0.5), "F06.action_rate_gap": (0.3, 0.8)},
     "risk_escalation": {"F04": (0.2, 0.7), "F05.negative": (0.0, 0.5)},
     "chasing": {"F13": (0.2, 0.7)},
     "hesitation": {"F14.skip": (0.1, 0.6), "F14.delay": (0.0, 4.0)},
     "patience": {"F15": (0.5, 0.9)},
     "sizing_instability": {"F11": (0.3, 1.0)},
     # D-016: METRICS.md lists only "F10"; the beyond-stop share is used.
-    "stop_discipline_deficit": {"F10.beyond_stop": (0.1, 0.5)},
+    # D-038: plus entries without a stop and stop loosening (simulator), both assumptions
+    "stop_discipline_deficit": {
+        "F10.beyond_stop": (0.1, 0.5),
+        "F10.no_stop": (0.1, 0.6),
+        "F10.widen_per_10": (0.0, 3.0),
+    },
     "post_drawdown_caution": {"F18": (1.0, 0.4)},
 }
 
@@ -170,6 +175,8 @@ SIM_SETUP_SLOPE_BARS: Final = 10
 SIM_SETUP_PULLBACK_ATR: Final = 0.5
 SIM_VALID_SETUP: Final = 0.9  # setup_quality >= this is a valid setup (F14, persona S1)
 SIM_NO_SETUP: Final = 0.3  # setup_quality < this is no setup (F15 sim)
+SIM_TREND_SETUP: Final = 0.5  # setup_quality >= this: a trend is present (F06 sim, D-038)
+SIM_F06_MIN: Final = 10  # decision points per group for F06 sim (chop / trend)
 SIM_CHASE_BARS: Final = 8  # F13: move over prior 8 bars
 SIM_CHASE_ATR: Final = 2.0  # F13: >= 2 x ATR in entry direction
 SIM_SHOCK_BARS: Final = 4  # F19/F20: adverse move over the last 4 bars

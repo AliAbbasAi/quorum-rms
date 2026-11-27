@@ -1,0 +1,34 @@
+# Normative benchmark policy, not a person type (PERSONAS.md §2). v0 priors: uncalibrated assumptions.
+slug: stable_professional
+version: 1
+display: Stable Professional
+pattern: Fixed risk, stops always, selective (benchmark)
+parameters: {lam: 1.5, m_L: 0.8, m_W: 1.0, u: 0.1, s: 0.9, c: 0.1, h: 0.15, l: 0.05, w: 0.1, d: 0.95, a: 0.0, r: 0.2, k: 0.2, q: 0.3}
+decision_rules:
+  - id: S1
+    applies_when: flat
+    effect: enter only if setup_quality >= 0.9
+    refs: []
+  - id: S2
+    applies_when: any entry
+    effect: size = fixed risk / stop distance (x[1.0, 1.0]); stop always 1.5 ATR
+    refs: []
+  - id: S3
+    applies_when: within 4 steps of a 3rd loss in a row
+    effect: stand aside; size x0.5 afterwards
+    refs: []
+  - id: S4
+    applies_when: in a position
+    effect: HOLD 0.95, EXIT 0.05 (exits at stop or target only); never widens the stop, never adds to losers
+    refs: []
+  - id: S5
+    applies_when: flat and the volatility regime is high
+    effect: stand aside
+    refs: []
+forbidden_actions: [ADD, MOVE_STOP_AWAY]
+size_bounds: {min: 0.1, max: 1.0}
+bias_whitelist: [loss_aversion, status_quo_bias]
+literature_refs: []
+prompt_template_id: persona_v1
+known_limitations:
+  - A reference policy (normative control), not a description of real professionals
