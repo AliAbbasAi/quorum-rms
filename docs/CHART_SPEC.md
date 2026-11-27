@@ -88,6 +88,14 @@ B. **"A toggle bar for how much position we are executing":** the Binance size s
   expandable fill history). The engine now keeps each position's fills (`Position.fills`; API `PositionOut.fills`,
   `opened_time`, `realized`); checked live: cut 0.837 ETH at 1798.21 from 1791.81 = 4.60 realized after the fee.
 
+- **PD-2b.3 ☑ (2026-11-28):** size by risk (% of wallet or USDT; the quantity that loses that amount at the stop;
+  warns when above buying power), reward : risk in the ticket, a 0-100% size slider with ticks, a collapsible positions
+  bar above the chart (side, size, entry, uPnL / ROE, TP / SL, open orders, close all), and "Use these levels" on a
+  selected long/short tool (entry as market / limit / stop as appropriate, SL, TP, risk sizing). The chart's risk-tool
+  size label follows the ticket's risk. Checked live: 1% of 10,008.31 = 100.08 at an 8.49 stop -> 11.79 ETH, which the
+  server's order review confirmed (risk to stop $100.08 · 1.00%). The charting and position work from Ali's review is
+  complete.
+
 ## 7. Order and tests
 
 PD-2b.1 drawing engine (§1) · PD-2b.2 position box and positions panel (§2, §4) · PD-2b.3 risk tools and sizing

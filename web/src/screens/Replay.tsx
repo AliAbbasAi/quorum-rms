@@ -14,6 +14,8 @@ import { Button } from "../components/Button";
 import { CandleChart, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
 import { ChartTools } from "../components/ChartTools";
 import { PositionTable } from "../components/PositionTable";
+import { PositionsBar } from "../components/PositionsBar";
+import { entryType, notionalAt, rewardRisk, riskCash, sizeFromRisk, sliderPct, type RiskUnit } from "../lib/sizing";
 import { loadDrawings, saveDrawings, type Drawing, type Tool } from "../components/drawings";
 import { money } from "../lib/format";
 import { TF_SECONDS } from "../lib/indicators";
@@ -22,7 +24,7 @@ const TFS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 const SPEEDS = [1, 2, 5, 10, 30, 60];
 const MAX_STEP = 60; // minutes revealed per playback request (rules.BT_MAX_STEP)
 const LEVERAGES = [1, 2, 3, 5, 10, 20];
-const PCTS = [25, 50, 75, 100];
+const TICKS = [0, 25, 50, 75, 100];
 const EMA_CHOICES = [20, 50, 200];
 const JUMPS: ["day" | "asia" | "london" | "new_york", string][] = [
   ["day", "Next day"],
@@ -132,6 +134,11 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   // order ticket
   const [type, setType] = useState<OrderType>("market");
   const [size, setSize] = useState("1000");
+  const [sizeMode, setSizeMode] = useState<"usdt" | "risk">("usdt"); // CHART_SPEC §3
+  const [riskVal, setRiskVal] = useState("1");
+  const [riskUnit, setRiskUnit] = useState<RiskUnit>("%");
+  const [riskSel, setRiskSel] = useState<Drawing | null>(null); // a selected long/short tool
+  const [barOpen, setBarOpen] = useState(true);
   const [px, setPx] = useState("");
   const [sl, setSl] = useState("");
   const [tp, setTp] = useState("");
@@ -274,11 +281,30 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const done = view.status !== "active";
   const pos = view.position;
   const last = view.candles[view.candles.length - 1];
-  const sizeNum = num(size);
   const needsPrice = type !== "market";
+  const lastClose = last?.close;
+  // size by risk (CHART_SPEC §3): the quantity that loses the chosen cash if the stop is hit
+  const entryPx = needsPrice ? num(px) : (lastClose ?? null);
+  const cash = riskCash(view.account.equity, num(riskVal), riskUnit);
+  const stopNum = num(sl);
+  const riskSize = entryPx != null && stopNum != null && cash != null ? sizeFromRisk(entryPx, stopNum, cash) : null;
+  const sizeNum = sizeMode === "risk" ? (riskSize ? Math.floor(riskSize.notional) : null) : num(size);
+  const rr = entryPx != null ? rewardRisk(entryPx, stopNum, num(tp)) : null;
+
+  // a long/short tool's entry, stop and target go into the ticket, sized by risk (CHART_SPEC §3)
+  const applyLevels = (d: Drawing) => {
+    const [e, st, tg] = d.pts;
+    if (!e || !st || !tg || !lastClose) return;
+    const kind = entryType(d.kind === "short" ? "short" : "long", e.price, lastClose);
+    setType(kind);
+    setPx(kind === "market" ? "" : e.price.toFixed(2));
+    setSl(st.price.toFixed(2));
+    setTp(tg.price.toFixed(2));
+    setSizeMode("risk");
+    setReduceOnly(false);
+  };
 
   // order review (D-033): the server dry-runs both sides; values are informational
-  const lastClose = last?.close;
   useEffect(() => {
     if (done || !sizeNum || (needsPrice && !num(px))) return;
     let live = true;
@@ -406,6 +432,16 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         count={drawings.length}
       />
       <div className="min-w-0 flex-1">
+        <PositionsBar
+          view={view}
+          open={barOpen}
+          onToggle={() => setBarOpen((o) => !o)}
+          busy={busy}
+          done={done}
+          onCloseAll={() => send((qs) => api.simClose(id, 100, qs), true)}
+          riskSel={riskSel}
+          onUseLevels={applyLevels}
+        />
     <Suspense fallback={<div className="h-[clamp(420px,62vh,680px)]" />}>
       <CandleChart
         view={view}
@@ -417,7 +453,8 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         onDrawingsChange={hidden ? undefined : changeDrawings}
         onToolDone={() => !lock && setTool("none")}
         magnet={magnet}
-        riskCash={view.account.equity * 0.01}
+        riskCash={cash}
+        onSelect={(d) => setRiskSel(d && (d.kind === "long" || d.kind === "short") ? d : null)}
         onReachLeft={loadOlder}
         onDrag={done ? undefined : onDrag}
       />
@@ -458,19 +495,83 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         </div>
       )}
       <div className="mt-3">
-        <Field label="Size" value={size} onChange={setSize} unit="USDT" />
-        <div className="mt-1.5 flex gap-1">
-          {PCTS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setSize(String(Math.floor((maxNotional * p) / 100)))}
-              className="num min-h-8 flex-1 rounded-md border border-line text-xs text-ink-dim hover:text-ink"
-            >
-              {p}%
-            </button>
-          ))}
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-xs text-ink-dim">Size by</span>
+          <span className="flex gap-1" role="group" aria-label="Sizing method">
+            {(
+              [
+                ["usdt", "USDT"],
+                ["risk", "Risk"],
+              ] as const
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={sizeMode === m}
+                onClick={() => setSizeMode(m)}
+                className={`min-h-8 rounded-md border px-2.5 text-xs ${sizeMode === m ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </span>
         </div>
+        {sizeMode === "usdt" ? (
+          <>
+            <Field label="Size" value={size} onChange={setSize} unit="USDT" />
+            <div className="mt-2">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={sliderPct(sizeNum, maxNotional)}
+                onChange={(e) => setSize(String(notionalAt(Number(e.target.value), maxNotional)))}
+                aria-label="Share of buying power"
+                aria-valuetext={`${sliderPct(sizeNum, maxNotional)}% of buying power`}
+                className="w-full accent-cyan"
+              />
+              <div className="flex justify-between">
+                {TICKS.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setSize(String(notionalAt(t, maxNotional)))}
+                    className="num min-h-6 px-1 text-[11px] text-ink-dim hover:text-ink"
+                  >
+                    {t}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <Field label="Risk" value={riskVal} onChange={setRiskVal} unit={riskUnit === "%" ? "% of wallet" : "USDT"} />
+              <span className="flex gap-1" role="group" aria-label="Risk unit">
+                {(["%", "$"] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={riskUnit === u}
+                    onClick={() => setRiskUnit(u)}
+                    className={`num min-h-9 w-9 rounded-md border text-sm ${riskUnit === u ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-ink-dim" aria-live="polite">
+              {stopNum == null
+                ? "Set a stop loss: the size is what loses this amount there."
+                : riskSize
+                  ? `Size ${money(Math.floor(riskSize.notional))} · loses ${money(cash ?? 0)} at the stop${riskSize.notional > maxNotional ? " · above your buying power at this leverage" : ""}`
+                  : "The stop is at the entry price."}
+            </p>
+          </>
+        )}
         {sizeNum && last && (
           <p className="num mt-1 text-xs text-ink-dim">
             ≈ {(sizeNum / (num(px) ?? last.close)).toFixed(4)} {view.symbol.replace("USDT", "")} · margin {money(sizeNum / view.leverage)}
@@ -481,6 +582,12 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         <Field label="Take profit" value={tp} onChange={setTp} />
         <Field label="Stop loss" value={sl} onChange={setSl} />
       </div>
+      {rr != null && (
+        <p className="num mt-2 text-xs text-ink-dim">
+          Reward : risk <span className="text-ink">{rr.toFixed(2)}</span>
+          {cash != null && sizeMode === "risk" ? ` · risking ${money(cash)}` : ""}
+        </p>
+      )}
       <label className="mt-3 flex items-center gap-2 text-xs text-ink-dim">
         <input type="checkbox" checked={reduceOnly} onChange={(e) => setReduceOnly(e.target.checked)} />
         Reduce-only

@@ -397,3 +397,51 @@ test("position box and positions panel: open, add, cut 50%, history", async ({ p
   await expect(fills.getByRole("row")).toHaveCount(4); // header + 3 fills
   await noAxeViolations(page, "positions panel with history");
 });
+
+test("size by risk, size slider, positions bar and use-these-levels", async ({ page }) => {
+  await page.goto("/sim");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByText(/0 h of \d+ h replayed/)).toBeVisible();
+  const runId = page.url().split("/sim/")[1] as string;
+  const order = page.getByRole("region", { name: "Order" });
+  const bar = page.getByRole("status", { name: "Open position summary" });
+  await expect(bar).toContainText("Flat");
+
+  // slider: 50% of buying power
+  const max = await page.evaluate(async (id) => {
+    const v = await fetch(`/api/sim/${id}`).then((r) => r.json());
+    return v.available * v.leverage;
+  }, runId);
+  await order.getByRole("button", { name: "50%" }).click();
+  await expect(order.getByLabel("Size")).toHaveValue(String(Math.floor(max / 2)));
+
+  // size by 1% risk with a stop 1% below the price: qty = 1% of equity / stop distance
+  const { last, equity } = await page.evaluate(async (id) => {
+    const v = await fetch(`/api/sim/${id}`).then((r) => r.json());
+    return { last: v.candles[v.candles.length - 1].close as number, equity: v.account.equity as number };
+  }, runId);
+  await order.getByRole("group", { name: "Sizing method" }).getByRole("button", { name: "Risk" }).click();
+  const stop = Number((last * 0.99).toFixed(2));
+  await order.getByLabel("Stop loss").fill(stop.toFixed(2));
+  const expected = Math.floor(((equity * 0.01) / (last - stop)) * last).toLocaleString("en-US");
+  await expect(order.getByText(`Size $${expected}.00`, { exact: false })).toBeVisible();
+  await order.getByRole("button", { name: "Buy / Long" }).click();
+  await expect(bar).toContainText("LONG");
+  await bar.getByRole("button", { name: "Close all at market" }).click();
+  await expect(bar).toContainText("Flat");
+
+  // long tool, then "Use these levels" fills the ticket, sized by risk
+  const chart = page.locator("figure .touch-none");
+  await chart.scrollIntoViewIfNeeded();
+  const box = (await chart.boundingBox())!;
+  await page.getByRole("toolbar", { name: "Drawing tools" }).getByRole("button", { name: "Long position (risk-reward)" }).click();
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.62, box.y + box.height * 0.6, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Use these levels" }).click();
+  await expect(order.getByLabel("Take profit")).not.toHaveValue("");
+  await expect(order.getByLabel("Stop loss")).not.toHaveValue("");
+  await expect(order.getByText(/Reward : risk 2\.00/)).toBeVisible();
+  await noAxeViolations(page, "ticket in risk mode with a selected risk tool");
+});
