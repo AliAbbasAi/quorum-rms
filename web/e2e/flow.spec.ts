@@ -39,31 +39,40 @@ async function importSample(page: Page): Promise<string> {
   await expect(page.getByText("60 rows found")).toBeVisible();
   await page.getByLabel("Starting balance (recommended)").fill("10000");
   await page.getByRole("button", { name: "Import trades" }).click();
-  await page.waitForURL(/\/s\/[^/]+\/preview$/);
+  await page.waitForURL(/\/s\/[^/]+\/reveal/); // drop -> scan -> levels (PD-3)
   return page.url().split("/s/")[1]!.split("/")[0]!;
 }
 
-test("upload sample -> preview -> reveal completes -> report -> evidence", async ({ page }) => {
+test("upload sample -> scan -> levels -> report -> evidence", async ({ page }) => {
   await page.goto("/upload");
   await noAxeViolations(page, "upload");
   const id = await importSample(page);
 
+  // the brain scans first, with the report's own counts; it can be skipped
+  await expect(page.getByRole("heading", { name: "Scanning your trades" })).toBeVisible();
+  await expect(page.getByText("Reading 60 trades")).toBeVisible();
+  await noAxeViolations(page, "scan");
+  await page.getByRole("button", { name: "Skip to the results" }).click();
+  await expect(page).toHaveURL(new RegExp(`/s/${id}/reveal$`));
+  await expect(page.getByText("Level 1 of 4", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
+  await noAxeViolations(page, "reveal level 1");
+
+  // how the file was read stays one link away
+  await page.getByRole("link", { name: "Check how your file was read" }).click();
   await expect(page.getByRole("heading", { name: "Check your trades" })).toBeVisible();
   await expect(page.getByText("60 of 60", { exact: true })).toBeVisible();
   await expect(page.getByText(/synthetic data/i).first()).toBeVisible();
   await noAxeViolations(page, "preview");
-
   await page.getByRole("button", { name: "Reveal my results →" }).click();
-  await expect(page).toHaveURL(new RegExp(`/s/${id}/reveal$`));
-  await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
-  await noAxeViolations(page, "reveal step 1");
+  await expect(page.getByText("Level 1 of 4", { exact: true })).toBeVisible();
 
   // keyboard: → advances
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Your patterns, ranked" })).toBeVisible();
-  await page.getByRole("button", { name: "Next →" }).click();
+  await page.getByRole("button", { name: "Next level →" }).click();
   await expect(page.getByRole("heading", { name: "Is there an edge?" })).toBeVisible();
-  await page.getByRole("button", { name: "Next →" }).click();
+  await page.getByRole("button", { name: "Next level →" }).click();
   await expect(page.getByRole("heading", { name: "Would it pass an evaluation?" })).toBeVisible();
   await page.getByLabel("Account rules").selectOption("breakout_classic");
   await expect(page.getByText(/Not affiliated with or endorsed by Breakout/)).toBeVisible();
@@ -112,7 +121,9 @@ test("unknown CSV without dates goes through the mapping step", async ({ page })
   await expect(page.getByLabel("My export has no dates or times (trades are listed in order)")).toBeChecked();
   await noAxeViolations(page, "mapping step");
   await page.getByRole("button", { name: "Import trades" }).click();
-  await page.waitForURL(/\/preview$/);
+  await page.waitForURL(/\/reveal/);
+  await page.getByRole("button", { name: "Skip to the results" }).click();
+  await page.getByRole("link", { name: "Check how your file was read" }).click();
   await expect(page.getByText(/no timestamps/).first()).toBeVisible();
 });
 
