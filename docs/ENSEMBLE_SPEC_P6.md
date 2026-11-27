@@ -89,6 +89,11 @@ session; similarity hidden when the gate fails; e2e on `/ensemble` with 8 tiles 
   long; the audit will use the actual position side.
 - Drawdown raises the persona-model fear baseline by 0.2 × q × (drawdown / 20%), so only personas with q > 0 react.
 
+## 5b. P6b built
+
+Audit as specified; events enter the audit as windows whose decision point 11 sees the event time. First run and its
+reading: `docs/research/PERSONA_AUDIT.md` (generated) and `PERSONA_AUDIT_NOTES.md` (hand-written).
+
 ## 6. Open questions
 
 A. Audit scenarios: 20 seeded real windows (recommended) or synthetic price paths (PERSONAS.md wording)?

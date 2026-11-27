@@ -154,7 +154,7 @@ class Scenario(_Strict):
 class PersonaState(_Strict):
     kind: StateKind
     label: str
-    position: Literal["flat", "long"]
+    position: Literal["flat", "long", "short"]
     r_open: float | None  # open P&L in R (None when flat)
     deepening: bool
     last_trade_dir: Literal["long", "short"] | None

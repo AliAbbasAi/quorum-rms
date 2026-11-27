@@ -129,3 +129,12 @@ def test_drawdown_raises_fear_for_the_cautious_persona() -> None:
     calm = compute_policy(ca, STATES["flat_after_losses"], UP_GOOD).baseline_emotions["fear"]
     dd = compute_policy(ca, STATES["flat_in_drawdown"], UP_GOOD).baseline_emotions["fear"]
     assert dd > calm
+
+
+@pytest.mark.parametrize("slug", ALL_PERSONAS)
+def test_short_positions_get_position_actions(slug: str) -> None:
+    """Regression (found by the audit): a short position never falls through to flat rules."""
+    short = STATES["long_underwater"].model_copy(update={"position": "short"})
+    pol = compute_policy(load_persona(slug), short, UP_GOOD)
+    assert set(pol.pi) == {"HOLD", "ADD", "EXIT", "MOVE_STOP_AWAY"}
+    assert sum(pol.pi.values()) == pytest.approx(1.0, abs=1e-5)

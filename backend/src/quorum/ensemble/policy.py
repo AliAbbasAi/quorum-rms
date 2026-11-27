@@ -128,7 +128,7 @@ def _stable(
     size = (1.0, 1.0)
     if st.losses_in_row >= 3:
         size = (0.5, 0.5)
-    if st.position == "long":
+    if st.position != "flat":
         fired.append("S4")
         return {"HOLD": 0.95, "EXIT": 0.05}, size, STOP_ATR_DEFAULT
     if mv.vol_regime == "high":
@@ -197,7 +197,8 @@ def _chaser(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str
             direction = "long" if mv.move_atr_4h > 0 else "short"
             return {_enter(direction): p.c, "STAND_ASIDE": 1 - p.c}, size, None
         return _generic_flat(_gate(spec, mv), mv), size, None
-    if mv.move_atr_4h <= -SHARP_ATR:  # the persona's positions are long
+    against = mv.move_atr_4h if st.position == "long" else -mv.move_atr_4h
+    if against <= -SHARP_ATR:
         fired.append("C3")
         return {"EXIT": 0.6, "HOLD": 0.4}, size, None
     if (st.r_open or 0.0) > 0:

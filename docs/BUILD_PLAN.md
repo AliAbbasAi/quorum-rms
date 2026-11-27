@@ -127,6 +127,13 @@ events spot ETF (2024-01-11 16:00 UTC) and CPI (2022-11-10 14:00 UTC), 8 tiles o
 real Binance candles each with all 8 personas in every state (CPI as_of: +5.9% over the last hour, consistent with a
 13:30 UTC release; both dates still to verify against primary sources). Backend 456 passed, web 38, e2e 8 with zero axe
 violations, lint clean. Next: P6b audit, P6c comparator.
+P6b (2026-11-27): persona audit built (`ensemble/audit.py`, `scripts/persona_audit.py`) and run once on 23 real windows
+x 5 seeds x 8 personas = 920 simulator sessions, profiled by the same report engine as uploads; report generated to
+`docs/research/PERSONA_AUDIT.md`, interpretation in `PERSONA_AUDIT_NOTES.md`. Results as observed: identifiability
+pass (85.1%), distinctness fails on the one pair PERSONAS.md predicted (Hopium vs Narrative, 0.025 nats), direction
+12 pass / 7 fail / 6 not testable. Most failures trace to measurement: the F10 simulator variant and the overtrading
+input `sim.action_rate_gap` are specified but not implemented (conflicts C1, C2, waiting for a decision), and two
+indices saturate. Bug found by the audit and fixed: a short position fell through to the benchmark's flat rules.
 
 ## PD — Design phase (after P6, before P7; D-027)
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.
