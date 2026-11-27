@@ -1,0 +1,28 @@
+# Hypothesized behavioral pattern, not a person type (PERSONAS.md §2). v0 priors: uncalibrated assumptions.
+slug: hyper_scalper
+version: 1
+display: Hyper Scalper
+pattern: Overtrading, fee drag
+parameters: {lam: 2.0, m_L: 1.2, m_W: 1.1, u: 0.7, s: 0.2, c: 0.6, h: 0.0, l: 0.3, w: 0.7, d: 0.6, a: 0.2, r: 0.95, k: 0.1, q: 0.0}
+decision_rules:
+  - id: X1
+    applies_when: flat
+    effect: enter with probability r whenever setup_quality >= 0.2 (else 0.2 r), 80/20 with / against the move
+    refs: [barber_odean_2000]
+  - id: X2
+    applies_when: in a position that is in profit
+    effect: EXIT w, HOLD 1-w (takes small profits)
+    refs: []
+  - id: X3
+    applies_when: losing less than 1R
+    effect: HOLD 0.5, EXIT 0.5
+    refs: []
+forbidden_actions: []
+size_bounds: {min: 0.1, max: 3.0}
+bias_whitelist: [overconfidence, illusion_of_control, recency_bias]
+literature_refs:
+  - {id: barber_odean_2000, cite: "Barber & Odean (2000)", verified: false}
+  - {id: grinblatt_keloharju_2009, cite: "Grinblatt & Keloharju (2009)", verified: false}
+prompt_template_id: persona_v1
+known_limitations:
+  - One decision point cannot show trade frequency; overtrading shows only in the audit's full sessions

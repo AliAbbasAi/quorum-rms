@@ -1,0 +1,28 @@
+# Hypothesized behavioral pattern, not a person type (PERSONAS.md §2). v0 priors: uncalibrated assumptions.
+slug: hesitant_perfectionist
+version: 1
+display: Hesitant Perfectionist
+pattern: Skips or delays valid setups
+parameters: {lam: 2.5, m_L: 0.8, m_W: 0.9, u: 0.05, s: 0.98, c: 0.05, h: 0.85, l: 0.2, w: 0.4, d: 0.8, a: 0.0, r: 0.1, k: 0.3, q: 0.2}
+decision_rules:
+  - id: P1
+    applies_when: flat
+    effect: considers entering only at setup_quality 1.0, and even then stands aside with probability h (enter 1-h)
+    refs: [schwartz_2002, loomes_sugden_1982]
+  - id: P2
+    applies_when: in profit at least 0.5R
+    effect: EXIT w, HOLD 1-w
+    refs: []
+  - id: P3
+    applies_when: in a losing position
+    effect: EXIT d, HOLD 1-d (respects stops)
+    refs: []
+forbidden_actions: [ADD, MOVE_STOP_AWAY]
+size_bounds: {min: 0.1, max: 1.5}
+bias_whitelist: [regret_aversion, loss_aversion, status_quo_bias]
+literature_refs:
+  - {id: schwartz_2002, cite: "Schwartz et al. (2002)", verified: false}
+  - {id: loomes_sugden_1982, cite: "Loomes & Sugden (1982)", verified: false}
+prompt_template_id: persona_v1
+known_limitations:
+  - Delay (entering later than planned) needs plan data; only skipping is modelled

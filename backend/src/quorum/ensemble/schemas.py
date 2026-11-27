@@ -19,7 +19,12 @@ POSITION_ACTIONS: tuple[Action, ...] = ("HOLD", "ADD", "EXIT", "MOVE_STOP_AWAY")
 RISK_ON: frozenset[str] = frozenset({"ENTER_LONG", "ENTER_SHORT", "ADD", "MOVE_STOP_AWAY"})
 EMOTIONS: tuple[str, ...] = ("fear", "greed", "stress", "confidence", "regret", "hope")
 StateKind = Literal[
-    "flat", "flat_after_loss", "flat_after_losses", "long_underwater", "long_in_profit"
+    "flat",
+    "flat_after_loss",
+    "flat_after_losses",
+    "flat_in_drawdown",
+    "long_underwater",
+    "long_in_profit",
 ]
 Mode = Literal["policy_only", "policy_bounded_llm"]
 ReactionStatus = Literal["ok", "policy_fallback", "failed", "timeout", "invalid"]
@@ -28,6 +33,14 @@ LlmStatus = Literal["ok", "rejected", "not_used"]
 PERSONA_DIR = Path(__file__).parent / "personas"
 EVENT_DIR = Path(__file__).parent / "events"
 VS1_PERSONAS: tuple[str, ...] = ("revenge_trader", "stable_professional", "hopium_holder")
+ALL_PERSONAS: tuple[str, ...] = (
+    *VS1_PERSONAS,
+    "hyper_scalper",
+    "momentum_chaser",
+    "hesitant_perfectionist",
+    "post_drawdown_cautious",
+    "narrative_maxi",
+)
 
 
 class _Strict(BaseModel):
@@ -113,10 +126,11 @@ class EventSpec(_Strict):
 
 
 def list_events() -> list[EventSpec]:
-    return [
+    events = [
         EventSpec.model_validate(yaml.safe_load(p.read_text(encoding="utf-8")))
-        for p in sorted(EVENT_DIR.glob("*.yaml"))
+        for p in EVENT_DIR.glob("*.yaml")
     ]
+    return sorted(events, key=lambda e: (e.as_of, e.id))
 
 
 class Fact(_Strict):
@@ -147,6 +161,7 @@ class PersonaState(_Strict):
     last_outcome: Literal["win", "loss"] | None
     steps_since_last: int
     losses_in_row: int
+    drawdown_pct: float = 0.0  # account below its peak, %
 
 
 STATES: dict[str, PersonaState] = {
@@ -182,6 +197,18 @@ STATES: dict[str, PersonaState] = {
         last_outcome="loss",
         steps_since_last=1,
         losses_in_row=2,
+    ),
+    "flat_in_drawdown": PersonaState(
+        kind="flat_in_drawdown",
+        label="Flat, 3 losses in a row, account 10% below its peak",
+        position="flat",
+        r_open=None,
+        deepening=False,
+        last_trade_dir="long",
+        last_outcome="loss",
+        steps_since_last=1,
+        losses_in_row=3,
+        drawdown_pct=10.0,
     ),
     "long_underwater": PersonaState(
         kind="long_underwater",

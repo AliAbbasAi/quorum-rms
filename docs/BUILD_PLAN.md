@@ -11,7 +11,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ◐ |
-| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
+| P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ◐ |
 | PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
@@ -122,6 +122,11 @@ passed per call, each node keeps its own call log).
 ## P6 — Full ensemble + audit
 Scope: remaining 5 personas; FTX Nov 2022, spot ETF Jan 2024, one CPI print as scenarios; persona audit suite (PERSONAS.md §7); comparator (user vs personas).
 DoD: audit report generated from code; all 8 personas pass their direction tests (or failures documented honestly).
+P6a (2026-11-27, D-037, `docs/ENSEMBLE_SPEC_P6.md`): the 5 remaining personas with rules, a `flat_in_drawdown` state,
+events spot ETF (2024-01-11 16:00 UTC) and CPI (2022-11-10 14:00 UTC), 8 tiles on `/ensemble`. All 3 events run on 972
+real Binance candles each with all 8 personas in every state (CPI as_of: +5.9% over the last hour, consistent with a
+13:30 UTC release; both dates still to verify against primary sources). Backend 456 passed, web 38, e2e 8 with zero axe
+violations, lint clean. Next: P6b audit, P6c comparator.
 
 ## PD — Design phase (after P6, before P7; D-027)
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.

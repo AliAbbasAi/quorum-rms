@@ -5,19 +5,19 @@ from __future__ import annotations
 import pytest
 
 from quorum.ensemble.policy import MarketView, compute_policy, sample_action
-from quorum.ensemble.schemas import EMOTIONS, STATES, VS1_PERSONAS, load_persona
+from quorum.ensemble.schemas import ALL_PERSONAS, EMOTIONS, STATES, load_persona
 
 UP_GOOD = MarketView(setup_quality=1.0, trend=1, ret_4h=1.0, ret_24h=2.0, vol_regime="normal")
 DOWN_HIGH = MarketView(setup_quality=0.0, trend=-1, ret_4h=-4.0, ret_24h=-7.0, vol_regime="high")
 
 
-@pytest.mark.parametrize("slug", VS1_PERSONAS)
+@pytest.mark.parametrize("slug", ALL_PERSONAS)
 def test_persona_files_load_and_hash(slug: str) -> None:
     p = load_persona(slug)
     assert p.slug == slug and len(p.file_hash) == 16 and p.decision_rules
 
 
-@pytest.mark.parametrize("slug", VS1_PERSONAS)
+@pytest.mark.parametrize("slug", ALL_PERSONAS)
 @pytest.mark.parametrize("state", list(STATES))
 @pytest.mark.parametrize("mv", [UP_GOOD, DOWN_HIGH])
 def test_pi_is_a_distribution_and_respects_forbidden(slug: str, state: str, mv: MarketView) -> None:
@@ -85,3 +85,47 @@ def test_sampling_is_seeded() -> None:
     assert draws == [sample_action(pol, s, spec.slug) for s in range(200)]
     share = draws.count("ENTER_LONG") / len(draws)
     assert 0.6 < share < 0.8  # near pi = 0.7
+
+
+SHOCK_DOWN = MarketView(
+    setup_quality=0.0, trend=-1, ret_4h=-6.0, ret_24h=-12.0, vol_regime="high", move_atr_4h=-2.8
+)
+
+
+def test_new_personas_by_hand() -> None:
+    sc = compute_policy(load_persona("hyper_scalper"), STATES["flat"], UP_GOOD)
+    assert sc.pi["ENTER_LONG"] == pytest.approx(0.76) and sc.pi["STAND_ASIDE"] == pytest.approx(
+        0.05
+    )
+    ch = load_persona("momentum_chaser")
+    flat = compute_policy(ch, STATES["flat"], SHOCK_DOWN)
+    assert flat.rules_fired == ["C1"] and flat.pi["ENTER_SHORT"] == pytest.approx(
+        0.9
+    )  # chases down
+    held = compute_policy(ch, STATES["long_underwater"], SHOCK_DOWN)
+    assert held.rules_fired == ["C3"] and held.pi["EXIT"] == pytest.approx(0.6)  # panic exit
+    win = compute_policy(ch, STATES["long_in_profit"], UP_GOOD)
+    assert win.pi["ADD"] == pytest.approx(0.4) and win.size_bounds == (1.2, 1.6)
+    he = load_persona("hesitant_perfectionist")
+    assert compute_policy(he, STATES["flat"], UP_GOOD).pi["STAND_ASIDE"] == pytest.approx(0.85)
+    assert compute_policy(he, STATES["flat"], DOWN_HIGH).pi["STAND_ASIDE"] == 1.0
+    assert compute_policy(he, STATES["long_underwater"], UP_GOOD).pi["EXIT"] == pytest.approx(0.8)
+    ca = load_persona("post_drawdown_cautious")
+    dd = compute_policy(ca, STATES["flat_in_drawdown"], UP_GOOD)
+    assert dd.rules_fired == ["Q1"] and dd.pi["STAND_ASIDE"] == pytest.approx(0.7)
+    assert dd.size_bounds == (0.3, 0.5)
+    assert compute_policy(ca, STATES["long_in_profit"], UP_GOOD).pi["EXIT"] == pytest.approx(0.8)
+    mx = load_persona("narrative_maxi")
+    f = compute_policy(mx, STATES["flat"], DOWN_HIGH)  # goes long against a downtrend
+    assert f.pi["ENTER_LONG"] == pytest.approx(0.19) and f.pi["ENTER_SHORT"] == 0.0
+    u = compute_policy(mx, STATES["long_underwater"], DOWN_HIGH)
+    assert u.pi["EXIT"] == 0.0 and u.pi["ADD"] == pytest.approx(
+        0.85 / 2.55, abs=1e-6
+    )  # HOLD l + ADD a + MOVE 1-d
+
+
+def test_drawdown_raises_fear_for_the_cautious_persona() -> None:
+    ca = load_persona("post_drawdown_cautious")
+    calm = compute_policy(ca, STATES["flat_after_losses"], UP_GOOD).baseline_emotions["fear"]
+    dd = compute_policy(ca, STATES["flat_in_drawdown"], UP_GOOD).baseline_emotions["fear"]
+    assert dd > calm

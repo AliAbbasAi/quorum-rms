@@ -16,7 +16,7 @@ from quorum.ensemble.meta import Meta, build_meta, pred
 from quorum.ensemble.policy import MarketView
 from quorum.ensemble.scenario import build_scenario
 from quorum.ensemble.schemas import (
-    VS1_PERSONAS,
+    ALL_PERSONAS,
     AgentOutput,
     CallRecord,
     EventSpec,
@@ -172,7 +172,7 @@ def run_ensemble(
     mode: Mode,
     seed: int,
     llm: LLMClient | None,
-    slugs: tuple[str, ...] = VS1_PERSONAS,
+    slugs: tuple[str, ...] = ALL_PERSONAS,
 ) -> SimulationResult:
     if mode == "policy_bounded_llm" and llm is None:
         raise ValueError("policy_bounded_llm needs an LLM client")

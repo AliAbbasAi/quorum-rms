@@ -96,6 +96,7 @@ def compute_facts(bars: Bars, as_of: int) -> tuple[list[Fact], MarketView, str]:
         ret_4h=val("ret_4h"),
         ret_24h=val("ret_24h"),
         vol_regime=ctx.vol_regime[i],
+        move_atr_4h=val("move_atr_4h"),
     )
     return facts, mv, snapshot_hash(seen)
 

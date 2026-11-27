@@ -193,7 +193,7 @@ export function UploadScreen() {
           <Link href="/sim" className="text-cyan underline">Practice in the replay simulator</Link>
         </p>
         <p className="mt-2 text-sm">
-          <Link href="/ensemble" className="text-cyan underline">See how three trading personas react to a historical moment</Link>
+          <Link href="/ensemble" className="text-cyan underline">See how eight trading personas react to a historical moment</Link>
         </p>
         <p className="mt-4 text-xs text-ink-dim">Files are stored on this computer only.</p>
       </div>

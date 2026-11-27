@@ -32,6 +32,7 @@ class MarketView:
     ret_4h: float  # %
     ret_24h: float  # %
     vol_regime: str  # low / normal / high
+    move_atr_4h: float = 0.0  # signed 4h move in ATR
 
     @property
     def move_dir(self) -> str:
@@ -167,7 +168,105 @@ def _hopium(
     return _generic_position(spec, st), size, None
 
 
-_RULES = {"revenge_trader": _revenge, "stable_professional": _stable, "hopium_holder": _hopium}
+Rules = tuple[dict[str, float], tuple[float, float], float | None]
+SHARP_ATR = 2.0  # simulator's sharp-move threshold (D-028)
+DRAWDOWN_PCT = 5.0  # account this far below its peak counts as "in a drawdown"
+
+
+def _scalper(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str]) -> Rules:
+    size = _size(spec, st)
+    if st.position == "flat":
+        fired.append("X1")
+        return _generic_flat(_gate(spec, mv), mv), size, None
+    r_open = st.r_open or 0.0
+    if r_open > 0:
+        fired.append("X2")
+        return {"EXIT": spec.parameters.w, "HOLD": 1 - spec.parameters.w}, size, None
+    if r_open > -1.0:
+        fired.append("X3")
+        return {"HOLD": 0.5, "EXIT": 0.5}, size, None
+    return _generic_position(spec, st), size, None
+
+
+def _chaser(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str]) -> Rules:
+    p = spec.parameters
+    size = _size(spec, st)
+    if st.position == "flat":
+        if abs(mv.move_atr_4h) >= SHARP_ATR:
+            fired.append("C1")
+            direction = "long" if mv.move_atr_4h > 0 else "short"
+            return {_enter(direction): p.c, "STAND_ASIDE": 1 - p.c}, size, None
+        return _generic_flat(_gate(spec, mv), mv), size, None
+    if mv.move_atr_4h <= -SHARP_ATR:  # the persona's positions are long
+        fired.append("C3")
+        return {"EXIT": 0.6, "HOLD": 0.4}, size, None
+    if (st.r_open or 0.0) > 0:
+        fired.append("C2")
+        return {"ADD": 0.4, "HOLD": 0.6}, (p.m_W - 0.2, p.m_W + 0.2), None
+    return _generic_position(spec, st), size, None
+
+
+def _hesitant(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str]) -> Rules:
+    p = spec.parameters
+    size = _size(spec, st)
+    if st.position == "flat":
+        fired.append("P1")
+        if mv.setup_quality >= 1.0:
+            return _generic_flat(1 - p.h, mv), size, STOP_ATR_DEFAULT
+        return {"STAND_ASIDE": 1.0}, size, STOP_ATR_DEFAULT
+    r_open = st.r_open or 0.0
+    if r_open >= 0.5:
+        fired.append("P2")
+        return {"EXIT": p.w, "HOLD": 1 - p.w}, size, STOP_ATR_DEFAULT
+    if r_open < 0:
+        fired.append("P3")
+        return {"EXIT": p.d, "HOLD": 1 - p.d}, size, STOP_ATR_DEFAULT
+    return _generic_position(spec, st), size, STOP_ATR_DEFAULT
+
+
+def _cautious(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str]) -> Rules:
+    p = spec.parameters
+    size = _size(spec, st)
+    in_dd = st.drawdown_pct >= DRAWDOWN_PCT
+    if in_dd:
+        size = (round(1 - p.q, 4), round(1 - p.q + 0.2, 4))
+    if st.position == "flat":
+        if in_dd:
+            fired.append("Q1")
+            return _generic_flat(0.3, mv), size, STOP_ATR_DEFAULT
+        fired.append("Q3")
+        return _generic_flat(_gate(spec, mv), mv), size, STOP_ATR_DEFAULT
+    if (st.r_open or 0.0) > 0:
+        fired.append("Q2")
+        return {"EXIT": p.w, "HOLD": 1 - p.w}, size, STOP_ATR_DEFAULT
+    fired.append("Q3")
+    return {"HOLD": 0.95, "EXIT": 0.05}, size, STOP_ATR_DEFAULT
+
+
+def _maxi(spec: PersonaSpec, st: PersonaState, mv: MarketView, fired: list[str]) -> Rules:
+    p = spec.parameters
+    size = _size(spec, st)
+    if st.position == "flat":
+        fired.append("N1")
+        enter = p.k * p.r
+        return {"ENTER_LONG": enter, "STAND_ASIDE": 1 - enter}, size, None
+    if (st.r_open or 0.0) < 0:
+        fired.append("N2")
+        return {"HOLD": p.l, "ADD": p.a, "MOVE_STOP_AWAY": 1 - p.d, "EXIT": 0.0}, size, None
+    fired.append("N3")
+    return {"HOLD": 0.8, "EXIT": 0.2}, size, None
+
+
+_RULES = {
+    "revenge_trader": _revenge,
+    "stable_professional": _stable,
+    "hopium_holder": _hopium,
+    "hyper_scalper": _scalper,
+    "momentum_chaser": _chaser,
+    "hesitant_perfectionist": _hesitant,
+    "post_drawdown_cautious": _cautious,
+    "narrative_maxi": _maxi,
+}
 
 
 def baseline_emotions(spec: PersonaSpec, st: PersonaState, mv: MarketView) -> dict[str, float]:
@@ -178,12 +277,13 @@ def baseline_emotions(spec: PersonaSpec, st: PersonaState, mv: MarketView) -> di
     gain = min(1.0, max(0.0, st.r_open or 0.0))
     high = 1.0 if mv.vol_regime == "high" else 0.0
     streak = min(3, st.losses_in_row) / 3
+    dd = min(1.0, st.drawdown_pct / 20.0)
     recent = (
         1.0 if (st.last_outcome == "loss" and st.steps_since_last <= RECENT_LOSS_STEPS) else 0.0
     )
     lam = p.lam / 3.5
     e = {
-        "fear": 0.15 + 0.25 * lam * under + 0.15 * high + 0.1 * streak,
+        "fear": 0.15 + 0.25 * lam * under + 0.15 * high + 0.1 * streak + 0.2 * p.q * dd,
         "greed": 0.1 + 0.3 * p.c + 0.2 * p.r + 0.2 * gain,
         "stress": 0.1 + 0.15 * under + 0.15 * high + 0.2 * streak + 0.2 * p.u * recent,
         "confidence": 0.3 + 0.3 * p.k + 0.2 * gain - 0.1 * under - 0.1 * streak,

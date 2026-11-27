@@ -1556,7 +1556,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "flat" | "flat_after_loss" | "flat_after_losses" | "long_underwater" | "long_in_profit";
+            kind: "flat" | "flat_after_loss" | "flat_after_losses" | "flat_in_drawdown" | "long_underwater" | "long_in_profit";
             /** Label */
             label: string;
             /**
@@ -1576,6 +1576,11 @@ export interface components {
             steps_since_last: number;
             /** Losses In Row */
             losses_in_row: number;
+            /**
+             * Drawdown Pct
+             * @default 0
+             */
+            drawdown_pct: number;
         };
         /** PhaseProgress */
         PhaseProgress: {

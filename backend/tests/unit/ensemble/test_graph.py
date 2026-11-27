@@ -12,7 +12,14 @@ from quorum.ensemble.guards import bad_numbers, numeric_guard
 from quorum.ensemble.llm import FakeLLM, LLMError
 from quorum.ensemble.meta import aggregate
 from quorum.ensemble.scenario import as_of_ms, compute_facts
-from quorum.ensemble.schemas import STATES, AgentOutput, EventSpec, Reaction
+from quorum.ensemble.schemas import (
+    ALL_PERSONAS,
+    STATES,
+    VS1_PERSONAS,
+    AgentOutput,
+    EventSpec,
+    Reaction,
+)
 from tests.market_fixture import btc_bars
 
 BARS = btc_bars()
@@ -92,11 +99,7 @@ def test_policy_only_is_deterministic_and_complete() -> None:
     a = run_ensemble(EVENT, BARS, STATES["flat_after_loss"], "policy_only", 3, None)
     b = run_ensemble(EVENT, BARS, STATES["flat_after_loss"], "policy_only", 3, None)
     assert a == b and a.status == "complete" and a.coverage.value == 1.0
-    assert [r.agent_key for r in a.reactions] == [
-        "revenge_trader",
-        "stable_professional",
-        "hopium_holder",
-    ]
+    assert tuple(r.agent_key for r in a.reactions) == ALL_PERSONAS
     assert all(r.output and r.output.llm_status == "not_used" for r in a.reactions)
     assert a.provenance.calls == [] and a.scenario.brief_source == "template"
     r0 = a.reactions[0]
@@ -108,7 +111,9 @@ def test_llm_valid_answers_are_used() -> None:
     llm = FakeLLM(
         {s: _from_prompt(None) for s in ("revenge_trader", "stable_professional", "hopium_holder")}
     )  # type: ignore[misc]
-    res = run_ensemble(EVENT, BARS, STATES["flat_after_loss"], "policy_bounded_llm", 3, llm)
+    res = run_ensemble(
+        EVENT, BARS, STATES["flat_after_loss"], "policy_bounded_llm", 3, llm, VS1_PERSONAS
+    )
     assert res.status == "complete"
     assert all(r.status == "ok" and r.output and r.output.llm_status == "ok" for r in res.reactions)
     assert res.scenario.brief_source == "template"  # no scripted brief -> template, run continues
@@ -161,7 +166,7 @@ def test_timeout_and_failure_make_a_partial_run() -> None:
         raise LLMError("timed out", "timeout")
 
     llm = FakeLLM({"revenge_trader": slow, "stable_professional": _from_prompt(None)})  # type: ignore[dict-item]
-    res = run_ensemble(EVENT, BARS, STATES["flat"], "policy_bounded_llm", 3, llm)
+    res = run_ensemble(EVENT, BARS, STATES["flat"], "policy_bounded_llm", 3, llm, VS1_PERSONAS)
     st = {r.agent_key: r.status for r in res.reactions}
     assert st == {
         "revenge_trader": "timeout",
@@ -183,7 +188,7 @@ def test_llm_brief_and_narration_guarded() -> None:
             "hopium_holder": _from_prompt(None),
         }
     )  # type: ignore[dict-item]
-    res = run_ensemble(EVENT, BARS, STATES["flat"], "policy_bounded_llm", 3, llm)
+    res = run_ensemble(EVENT, BARS, STATES["flat"], "policy_bounded_llm", 3, llm, VS1_PERSONAS)
     assert res.scenario.brief_source == "llm" and res.scenario.brief_text == good_brief
     assert res.meta.summary_source == "llm" and res.meta.summary_text == "All 3 personas answered."
 

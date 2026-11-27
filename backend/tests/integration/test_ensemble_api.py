@@ -23,6 +23,7 @@ META = {  # identifiers and run metadata, not metrics
     "PersonaState.r_open",
     "PersonaState.steps_since_last",
     "PersonaState.losses_in_row",
+    "PersonaState.drawdown_pct",
 }
 
 
@@ -59,7 +60,7 @@ def test_run_is_stored_and_measured_only(tmp_path: Path) -> None:
     )
     assert r.status_code == 200, r.text
     out = EnsembleRunOut.model_validate(r.json())
-    assert out.result.status == "complete" and len(out.result.reactions) == 3
+    assert out.result.status == "complete" and len(out.result.reactions) == 8
     again = cl.get(f"/api/ensemble/runs/{out.run_id}")
     assert (
         again.status_code == 200

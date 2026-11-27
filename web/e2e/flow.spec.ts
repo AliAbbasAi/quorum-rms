@@ -231,14 +231,23 @@ test("backtest start can be picked by clicking a candle", async ({ page }) => {
   await noAxeViolations(page, "start picker");
 });
 
-test("persona ensemble: fixture event, three persona tiles, meta panel", async ({ page }) => {
+test("persona ensemble: fixture event, eight persona tiles, meta panel", async ({ page }) => {
   await page.goto("/ensemble");
   await expect(page.getByRole("heading", { name: "Persona ensemble" })).toBeVisible();
   await page.getByRole("combobox", { name: "Event", exact: true }).selectOption({ label: "Test window (fixture file)" });
   await page.getByRole("combobox", { name: "Persona starting state" }).selectOption("long_underwater");
   await expect(page.getByText(/candles up to the event time \(Test window/)).toBeVisible();
   await page.getByRole("button", { name: "Run the ensemble" }).click();
-  for (const name of ["Revenge Trader", "Stable Professional", "Hopium Holder"]) {
+  for (const name of [
+    "Revenge Trader",
+    "Stable Professional",
+    "Hopium Holder",
+    "Hyper Scalper",
+    "Momentum Chaser",
+    "Hesitant Perfectionist",
+    "Post-Drawdown Cautious",
+    "Narrative Maxi",
+  ]) {
     await expect(page.getByRole("article", { name })).toBeVisible();
   }
   await expect(page.getByRole("region", { name: "Meta agent" })).toContainText("personas answered");

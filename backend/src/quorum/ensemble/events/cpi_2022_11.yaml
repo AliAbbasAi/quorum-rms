@@ -1,0 +1,9 @@
+# Historical event (ENSEMBLE_SPEC_P6 §2). Label and time written by hand [verify against the BLS calendar];
+# every number shown is computed from Binance candles that had closed by as_of.
+id: cpi_2022_11
+label: US CPI release, Nov 2022
+symbol: BTCUSDT
+interval: 15m
+as_of: "2022-11-10T14:00:00Z"
+window_days: 7
+note: Label and date only (to verify); no claim about the news is made by the system.

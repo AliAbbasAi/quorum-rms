@@ -20,6 +20,11 @@ const EDGE: Record<string, string> = {
   revenge_trader: "border-l-red",
   stable_professional: "border-l-cyan",
   hopium_holder: "border-l-amber",
+  hyper_scalper: "border-l-green",
+  momentum_chaser: "border-l-cyan-deep",
+  hesitant_perfectionist: "border-l-ink-dim",
+  post_drawdown_cautious: "border-l-ink",
+  narrative_maxi: "border-l-amber",
 };
 const STATUS_LABEL: Record<string, string> = {
   ok: "ok",
@@ -116,7 +121,7 @@ function Result({ run }: { run: EnsembleRunOut }) {
       <p className="text-sm text-ink-dim">
         Persona state: {res.state.label}. Mode: {res.mode === "policy_only" ? "policy only" : "policy-bounded LLM"}, seed {res.seed}. Status {res.status}, coverage {f2(res.coverage)}.
       </p>
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {res.reactions.map((r) => (
           <PersonaTile key={r.agent_key} r={r} />
         ))}
@@ -174,7 +179,7 @@ export function EnsembleScreen() {
     <div>
       <h1 className="text-2xl font-medium">Persona ensemble</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-dim">
-        Three hypothesized behavioral patterns react to the same historical moment from the same starting state. Each persona's rules set the
+        Eight hypothesized behavioral patterns react to the same historical moment from the same starting state. Each persona's rules set the
         probabilities; the LLM mode may only choose among the permitted actions and explain them.
       </p>
       <div className="mt-6 grid gap-4 sm:grid-cols-4">
