@@ -187,3 +187,6 @@ SimulationResult}` (PERSONAS.md §5). Market facts are `Measured` kind `observed
 persona number (π, size, emotions, uncertainty, aggregate) is `Measured` kind `model_prediction`, provenance
 `engineering_rule`, data origin `synthetic`. Run metadata (seed, attempts, call latency) stays plain. Stored in
 `ensemble_runs` (whole result) and `agent_reactions` (one row per persona). Contract details: `docs/ENSEMBLE_SPEC.md`.
+
+D-038: `DecisionEvent.state_before.position` gains `stop` (the position's stop before the decision), and a
+guided `MOVE_STOP` records the new stop in `intent.planned_stop`, so stop loosening can be measured.

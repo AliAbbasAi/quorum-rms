@@ -488,11 +488,14 @@ def f10_stop_discipline(ctx: Context) -> MetricResult:
     beyond = ctx.factory.proportion(
         sum(flags), len(flags), min_n=need, noun="losing trades with a stop", refs=refs
     )
+    no_stop = ctx.factory.proportion(
+        sum(t.stop_price is None for t in ctx.trades), ctx.n, min_n=need, noun="trades"
+    )
     return _result(
         fid,
         label,
         beyond,
-        {"stop_usage_rate": usage, "beyond_stop": beyond},
+        {"stop_usage_rate": usage, "beyond_stop": beyond, "no_stop": no_stop},
         [f"beyond = exit more than {F10_SLIPPAGE_ALLOWANCE - 1:.0%} past the stop distance"],
     )
 
@@ -656,13 +659,24 @@ FEATURES: tuple[Callable[[Context], MetricResult], ...] = (
 
 
 def compute_features(ctx: Context) -> list[MetricResult]:
-    from quorum.engine.behavioral.sim_features import SIM_FEATURES, f15_selectivity_sim
+    from quorum.engine.behavioral.sim_features import (
+        SIM_FEATURES,
+        f06_activity_sim,
+        f10_stop_discipline_sim,
+        f15_selectivity_sim,
+    )
+
+    sim_variant = {
+        f06_activity_burstiness: f06_activity_sim,  # D-038
+        f10_stop_discipline: f10_stop_discipline_sim,  # D-038
+        f15_selectivity: f15_selectivity_sim,  # D-028
+    }
 
     out = []
     for f in FEATURES:
-        # F15 has a journal variant (minutes) and a simulator variant (share, D-028)
-        if f is f15_selectivity and ctx.has("non_trade_decisions"):
-            out.append(f15_selectivity_sim(ctx))
+        # journal and simulator variants (METRICS.md §2): decision points decide
+        if f in sim_variant and ctx.has("non_trade_decisions"):
+            out.append(sim_variant[f](ctx))
         else:
             out.append(f(ctx))
     out += [f(ctx) for f in SIM_FEATURES]

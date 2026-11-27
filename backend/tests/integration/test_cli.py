@@ -68,7 +68,7 @@ def test_cli_subprocess_on_synthetic_csv(tmp_path: Path) -> None:
     assert _walk_numbers(data) == []
     every = [r.measured for r in [*report.behavioral, *report.indices, *report.systematic]]
     assert all(m.data_origin == "synthetic" for m in every)
-    assert all(m.rules_version == "rules-2026.11.1" for m in every)
+    assert all(m.rules_version == "rules-2026.11.2" for m in every)
 
 
 def test_cli_stdout_and_import_error(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

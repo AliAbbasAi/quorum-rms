@@ -1563,7 +1563,7 @@ export interface components {
              * Position
              * @enum {string}
              */
-            position: "flat" | "long";
+            position: "flat" | "long" | "short";
             /** R Open */
             r_open: number | null;
             /** Deepening */

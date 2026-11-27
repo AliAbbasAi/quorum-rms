@@ -1,6 +1,6 @@
 # Persona audit — reading the results (hand-written, 2026-11-27)
 
-Companion to the generated `PERSONA_AUDIT.md` (first full run: 23 real windows × 5 seeds × 8 personas = 920
+Companion to the generated audit reports. Run 1 (`PERSONA_AUDIT_run1_rules-2026.11.1.md`, first full run: 23 real windows × 5 seeds × 8 personas = 920
 sessions, 2 min 16 s). Behaviour is scripted (`data_origin = synthetic`); these notes interpret the personas as
 constructs and say where the **measurement** rather than the persona is the problem. Nothing was tuned after the
 run; parameters are unchanged from D-037.
@@ -40,7 +40,7 @@ run; parameters are unchanged from D-037.
 7. **Not enough events.** Post-drawdown caution needs entries made in a > 10% drawdown of the pooled account; the
    cautious persona almost never reaches one, so its defining index is not testable.
 
-## Conflicts to decide (CLAUDE.md: report, do not silently pick)
+## Conflicts found (resolved by D-038, see Run 2 below)
 
 - **C1. F10 simulator variant** (METRICS.md §2) is specified but not implemented.
 - **C2. `sim.action_rate_gap`** (overtrading input, `rules.py`) is specified but not implemented; METRICS.md's F06
@@ -53,3 +53,20 @@ Both affect human simulator reports too, not only the audit. Fixing them is an e
 
 Persona parameters, thresholds and anchors are as approved. Re-running with tuned values to make checks pass would
 turn the audit into a fit; any change goes through DECISIONS.md and is reported next to this first run.
+
+## Run 2 (rules-2026.11.2, after fixing C1 and C2 — D-038)
+
+Same windows, seeds and persona files; only the two simulator metrics changed. Report: `PERSONA_AUDIT.md`.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Direction | 12 pass / 7 fail / 6 not testable | **15 pass / 6 fail / 4 not testable** |
+| Overtrading, Hyper Scalper vs benchmark | 0.262 vs 0.518 (fail) | **0.343 vs 0.071 (pass)**; the scalper is now the highest of all 8 |
+| Stop discipline, Revenge / Hopium vs benchmark | not testable | **0.333 / 0.610 vs 0.000 (pass)** |
+| Distinctness / identifiability | 1 pair below / 85.1% | unchanged (they read decisions, not metrics) |
+
+Still failing, all explained above: hesitation and patience saturate (5); F19 and loss holding count the benchmark's
+holding to its stop (6); the benchmark's overtrading 0.071 is not the lowest because Hopium Holder (0.022) and
+Narrative Maxi (0.007) rarely enter at all; its revenge tendency 0.019 vs the Hesitant Perfectionist's 0.000.
+Bug found while building D-038 and fixed: when chop or trend had too few decision points, the shared
+difference-of-shares helper dropped the action-rate gap component.

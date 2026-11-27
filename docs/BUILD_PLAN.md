@@ -134,6 +134,9 @@ pass (85.1%), distinctness fails on the one pair PERSONAS.md predicted (Hopium v
 12 pass / 7 fail / 6 not testable. Most failures trace to measurement: the F10 simulator variant and the overtrading
 input `sim.action_rate_gap` are specified but not implemented (conflicts C1, C2, waiting for a decision), and two
 indices saturate. Bug found by the audit and fixed: a short position fell through to the benchmark's flat rules.
+D-038 (2026-11-27, Ali: fix first): the F10 and F06 simulator variants implemented (`rules-2026.11.2`); audit re-run
+unchanged otherwise: direction 15 pass / 6 fail / 4 not testable (overtrading and stop discipline now pass); run 1
+kept as `PERSONA_AUDIT_run1_rules-2026.11.1.md`. Remaining failures are index saturation and F19's definition.
 
 ## PD — Design phase (after P6, before P7; D-027)
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.
