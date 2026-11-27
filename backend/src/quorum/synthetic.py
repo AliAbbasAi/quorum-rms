@@ -132,7 +132,7 @@ def generate_session(cfg: SynthConfig) -> CanonicalSession:
         net = gross - (fees or 0.0)
         stop_price = entry - sign * stop_dist if cfg.with_stops else None
         risk = stop_dist * qty if cfg.with_stops else None
-        outcome = classify_outcome(net, risk, notional)
+        outcome = classify_outcome(net, risk, notional, fees)
 
         trades.append(
             CanonicalTrade(

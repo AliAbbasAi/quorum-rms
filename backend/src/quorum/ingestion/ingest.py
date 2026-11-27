@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import io
+import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -15,7 +18,7 @@ from quorum.ingestion.aggregate import Fill, aggregate_fills
 from quorum.ingestion.build import build_trade, trade_key
 from quorum.ingestion.canonicalize import compute_capabilities
 from quorum.ingestion.errors import IngestError, RowError
-from quorum.ingestion.mapping import ColumnMapping, Record, extract_row
+from quorum.ingestion.mapping import ColumnMapping, Record, extract_row, resolve_formats
 from quorum.ingestion.parse import norm_header
 from quorum.ingestion.presets import ALL_PRESET_IDS, ROUNDTRIP_PRESETS, detect
 from quorum.ingestion.presets import binance_futures_trade_history as binance
@@ -40,14 +43,52 @@ class IngestResult(BaseModel):
     warnings: list[str]
 
 
-def read_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+DELIMITERS = (",", ";", "\t", "|")
+UTF16_BOMS = (b"\xff\xfe", b"\xfe\xff")
+
+
+def _decode(data: bytes) -> str:
+    if data[:2] in UTF16_BOMS:  # Excel "Unicode text" (UTF-16 with BOM)
+        return data.decode("utf-16")
     try:
-        text = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = data.decode("latin-1")
+        return data.decode("cp1252", errors="replace")
+
+
+def _layout(text: str) -> tuple[str, int]:
+    """(delimiter, header line index). The delimiter is the one that splits most of the first
+    lines into the same number (>= 3) of fields; the header is the first line with that many
+    fields, so title lines above it (report name, account) are skipped (D-035)."""
+    lines = [ln for ln in text.splitlines()[:60]]
+    best: tuple[int, str, int] | None = None
+    for d in DELIMITERS:
+        counts = [len(next(csv.reader([ln], delimiter=d))) if ln.strip() else 0 for ln in lines]
+        common = Counter(c for c in counts if c >= 3).most_common(1)
+        if not common:
+            continue
+        n, hits = common[0]
+        if best is None or (hits, n) > (best[0], best[2]):
+            best = (hits, d, n)
+    if best is None:
+        raise IngestError("could not find a table in this file (need at least 3 columns)")
+    _, delim, n = best
+    counts = [len(next(csv.reader([ln], delimiter=delim))) if ln.strip() else 0 for ln in lines]
+    header = next(i for i, c in enumerate(counts) if c == n)
+    return delim, header
+
+
+def read_csv(data: bytes) -> tuple[list[str], list[dict[str, str]]]:
+    text = _decode(data)
+    delim, header = _layout(text)
     try:
         df = pd.read_csv(
-            io.StringIO(text), dtype=str, keep_default_na=False, sep=None, engine="python"
+            io.StringIO(text),
+            dtype=str,
+            keep_default_na=False,
+            sep=delim,
+            skiprows=header,
+            engine="python",
         )
     except (pd.errors.ParserError, pd.errors.EmptyDataError, ValueError) as exc:
         raise IngestError(f"could not read CSV: {exc}") from exc
@@ -115,6 +156,19 @@ def read_table(data: bytes, filename: str | None = None) -> tuple[list[str], lis
     return read_xlsx(data) if is_xlsx else read_csv(data)
 
 
+_SUMMARY_RE = re.compile(r"^(grand\s+)?(sub)?(total|sum)s?\b", re.I)
+
+
+def skip_kind(row: dict[str, str]) -> str | None:
+    """'blank' for a row with no values, 'summary' for a Total / Sum line (D-035), else None."""
+    cells = [v.strip() for v in row.values() if v and v.strip()]
+    if not cells:
+        return "blank"
+    if _SUMMARY_RE.match(cells[0]):
+        return "summary"
+    return None
+
+
 def _roundtrip_records(
     rows: list[dict[str, str]],
     preset_id: str,
@@ -130,10 +184,13 @@ def _roundtrip_records(
                 for f in unmapped
             ],
         )
+    mapping = resolve_formats(rows, mapping)
     records: list[tuple[int, Record]] = []
     errors: list[RowError] = []
     warns: list[RowError] = []
     for i, row in enumerate(rows, start=1):
+        if skip_kind(row):
+            continue
         rec, errs, w = extract_row(row, i, mapping)
         warns.extend(w)
         if errs:
@@ -176,6 +233,8 @@ def _fill_records(
     fills: list[Fill] = []
     errors: list[RowError] = []
     for i, row in enumerate(rows, start=1):
+        if skip_kind(row):
+            continue
         fill, errs = binance.parse_fill(row, i, cols, timezone)
         if fill is None:
             errors.extend(errs)
@@ -197,7 +256,7 @@ def ingest_bytes(
 ) -> IngestResult:
     sha = hashlib.sha256(data).hexdigest()
     headers, rows = read_table(data, filename)
-    if not rows:
+    if not rows or all(skip_kind(r) for r in rows):
         raise IngestError("file has no data rows")
 
     preset_id = preset or (mapping.preset if mapping else None) or detect(headers)
@@ -250,7 +309,10 @@ def ingest_bytes(
         seen.add(key)
         trades.append(trade)
 
-    n_rows = len(rows)
+    kinds = [skip_kind(r) for r in rows]
+    n_rows = len(rows) - sum(k is not None for k in kinds)
+    if "summary" in kinds:
+        warnings.append(f"{kinds.count('summary')} total / summary rows skipped")
     bad_rows = {e.row for e in errors}
     n_valid = n_rows - len(bad_rows)
     if not trades:

@@ -9,13 +9,14 @@ from __future__ import annotations
 
 from typing import Final
 
-RULES_VERSION: Final = "rules-2026.11.0"
+RULES_VERSION: Final = "rules-2026.11.1"  # .1: breakeven rule D-035
 SCHEMA_VERSION: Final = "1.0.0"
 DEFAULT_SEED: Final = 20261125
 
 # --- outcomes -------------------------------------------------------------
 SCRATCH_MAX_R: Final = 0.1  # |net pnl| <= 0.1R -> scratch
-SCRATCH_MAX_NOTIONAL_FRAC: Final = 0.001  # <= 0.1% of notional when R unknown
+SCRATCH_MAX_FEE_FRAC: Final = 0.25  # D-035: <= 25% of the trade's own fees when R unknown
+SCRATCH_MAX_NOTIONAL_FRAC: Final = 0.0002  # D-035: <= 0.02% of notional when R and fees unknown
 
 # --- shared behavioral context -------------------------------------------
 TAU_MAX_MINUTES: Final = 15.0  # fast re-entry window cap

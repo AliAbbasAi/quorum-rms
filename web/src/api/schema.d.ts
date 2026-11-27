@@ -779,6 +779,18 @@ export interface components {
             time_mode: "timestamps" | "sequence";
             /** Derived Fields */
             derived_fields?: string[];
+            /**
+             * Decimal
+             * @default auto
+             * @enum {string}
+             */
+            decimal: "auto" | "point" | "comma";
+            /**
+             * Date Order
+             * @default auto
+             * @enum {string}
+             */
+            date_order: "auto" | "ymd" | "dmy" | "mdy";
         };
         /**
          * ConditionStatus

@@ -105,7 +105,9 @@ def build_trade(
         values["r_multiple"] = net / risk
         derived.update({"risk_amount", "r_multiple"})
 
-    values["outcome"] = classify_outcome(net, risk, notional)
+    values["outcome"] = classify_outcome(
+        net, risk, notional, abs(fees) if fees is not None else None
+    )
     values["pnl_source"] = pnl_source
     values["instrument_type"] = instrument_type
     values["source_row"] = row_no

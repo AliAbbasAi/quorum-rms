@@ -8,10 +8,15 @@ from quorum import rules
 from quorum.schemas.canonical import AccountInfo, CanonicalTrade, Capability, Outcome
 
 
-def classify_outcome(net_pnl: float, risk_amount: float | None, notional: float) -> Outcome:
-    """SCHEMA.md §2: scratch if |net| <= 0.1R, or <= 0.1% of notional when R is unknown."""
+def classify_outcome(
+    net_pnl: float, risk_amount: float | None, notional: float, fees: float | None = None
+) -> Outcome:
+    """Breakeven (scratch) rule, D-035: |net| <= 0.1R when the trade has a stop; otherwise
+    |net| <= 25% of the trade's own fees when they are known; otherwise <= 0.02% of notional."""
     if risk_amount is not None and risk_amount > 0:
         threshold = rules.SCRATCH_MAX_R * risk_amount
+    elif fees is not None and fees > 0:
+        threshold = rules.SCRATCH_MAX_FEE_FRAC * fees
     else:
         threshold = rules.SCRATCH_MAX_NOTIONAL_FRAC * notional
     if abs(net_pnl) <= threshold:
