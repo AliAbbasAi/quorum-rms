@@ -10,7 +10,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P2 | Prop rule evaluator | ☑ |
 | P3 | API + web: upload → reveal → report (working prototype UI, D-027) | ☑ |
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
-| P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☐ |
+| P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ◐ |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☐ |
 | PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ |
@@ -109,6 +109,15 @@ Backend 306 passed, web 38, e2e 7 with zero axe violations.
 Scope: persona YAML schema, policy engine, 3 personas (revenge_trader, stable_professional, hopium_holder), scenario layer, LangGraph graph, LLM guards, meta aggregate + narration, fake LLM for tests.
 Tests: schema validation, malformed LLM output → fallback, timeout → partial run, numeric guard.
 DoD: one historical event → 3 persona reactions + meta synthesis rendered in the web app; `policy_only` and `policy_bounded_llm` both run.
+Result (2026-11-27, D-036, `docs/ENSEMBLE_SPEC.md`): built; DoD met except one item. FTX collapse (BTCUSDT 15m, as_of
+2022-11-08 20:00 UTC) run on 972 real Binance candles in all 5 persona states and in the browser (`/ensemble`): chart up
+to as_of only, 3 persona tiles, meta panel, provenance. Facts at as_of: 18,238 USDT, -12.47% over 24h, 12.65% below the
+24h high, volatility high, trend down. `policy_only` runs for real; `policy_bounded_llm` runs only against the fake
+client so far (guards, retry, fallback, timeout -> partial all tested): **a live LLM run needs Ali's
+ANTHROPIC_API_KEY in `.env`** — that is the open DoD item. Backend 383 passed (56 new), web 38, e2e 8 with zero axe
+violations, `make lint` clean. Bugs found while testing: the chart's label nested focusable canvas elements (axe
+nested-interactive; now a figure with caption); a fake LLM shared between parallel nodes would race (node name now
+passed per call, each node keeps its own call log).
 
 ## P6 — Full ensemble + audit
 Scope: remaining 5 personas; FTX Nov 2022, spot ETF Jan 2024, one CPI print as scenarios; persona audit suite (PERSONAS.md §7); comparator (user vs personas).

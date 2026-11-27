@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Annotated
 
@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from quorum.api.accounts import accounts_router
 from quorum.api.analytics import analytics_router
+from quorum.api.ensemble import ensemble_router
 from quorum.api.schemas import (
     EquityOut,
     EquityPoint,
@@ -49,6 +50,7 @@ from quorum.engine.prop.evaluator import evaluate
 from quorum.engine.prop.ruleset import load_ruleset, preset_ids
 from quorum.engine.prop.sim_eval import evaluate_sim
 from quorum.engine.systematic.metrics import equity_curve
+from quorum.ensemble.llm import LLMClient
 from quorum.ingestion.errors import IngestError
 from quorum.ingestion.ingest import ingest_bytes, read_table
 from quorum.ingestion.mapping import ALL_FIELDS, REQUIRED_FIELDS
@@ -80,6 +82,7 @@ def create_app(
     db_url: str | None = None,
     uploads_dir: Path | None = None,
     sim_market: SimMarket | None = None,
+    llm_factory: Callable[[], LLMClient | None] | None = None,
 ) -> FastAPI:
     db = Database(db_url)
     env_dir = os.environ.get("QUORUM_UPLOADS_DIR")
@@ -93,6 +96,7 @@ def create_app(
     app.include_router(sim_router(sim_market))
     app.include_router(accounts_router())
     app.include_router(analytics_router())
+    app.include_router(ensemble_router(sim_market, llm_factory))
 
     @app.exception_handler(IngestError)
     async def _ingest_error(_: Request, exc: IngestError) -> JSONResponse:

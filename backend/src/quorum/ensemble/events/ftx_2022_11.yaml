@@ -1,0 +1,9 @@
+# Historical event (ENSEMBLE_SPEC §2). Only the label and the time are written by hand; every number shown
+# is computed from Binance candles that had closed by as_of.
+id: ftx_2022_11
+label: FTX collapse, Nov 2022
+symbol: BTCUSDT
+interval: 15m
+as_of: "2022-11-08T20:00:00Z"
+window_days: 7
+note: Label and date only; no claim about the news is made by the system.

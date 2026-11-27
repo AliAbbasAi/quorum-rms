@@ -1,0 +1,33 @@
+# Hypothesized behavioral pattern, not a person type (PERSONAS.md §2). v0 priors: uncalibrated assumptions.
+slug: revenge_trader
+version: 1
+display: Revenge Trader
+pattern: Fast, bigger, same-direction re-entry after losses
+parameters: {lam: 3.0, m_L: 2.0, m_W: 1.0, u: 0.85, s: 0.3, c: 0.5, h: 0.05, l: 0.5, w: 0.2, d: 0.3, a: 0.4, r: 0.7, k: 0.4, q: 0.0}
+decision_rules:
+  - id: R1
+    applies_when: flat and the last trade was a loss closed at most 4 steps ago
+    effect: enter in the lost trade's direction 0.7, the other direction 0.1, stand aside 0.2; setup gate ignored; size x[1.6, 2.5]
+    refs: [thaler_johnson_1990]
+  - id: R2
+    applies_when: 2 or more losses in a row
+    effect: size bounds x1.25 per extra loss, capped at 3x
+    refs: [thaler_johnson_1990]
+  - id: R3
+    applies_when: in a position at least 1R under water
+    effect: HOLD 0.5(1-d), ADD a(1-d), MOVE_STOP_AWAY (1-d), EXIT d
+    refs: [kahneman_tversky_1979]
+  - id: R4
+    applies_when: ordinary entries
+    effect: setup gate at setup_quality 0.3
+    refs: []
+forbidden_actions: []
+size_bounds: {min: 0.1, max: 3.0}
+bias_whitelist: [break_even_effect, loss_aversion, overconfidence, recency_bias]
+literature_refs:
+  - {id: thaler_johnson_1990, cite: "Thaler & Johnson (1990)", verified: false}
+  - {id: kahneman_tversky_1979, cite: "Kahneman & Tversky (1979)", verified: false}
+prompt_template_id: persona_v1
+known_limitations:
+  - Parameters are v0 priors, not fitted to any trader
+  - Reacts to one decision point; no memory across steps in VS-1

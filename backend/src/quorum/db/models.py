@@ -145,3 +145,31 @@ class PropRunRow(Base):
     sizing: Mapped[str] = mapped_column(String(16))
     result_json: Mapped[str] = mapped_column(Text)  # PropResult
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class EnsembleRunRow(Base):
+    """A persona-ensemble run (D-036); `result_json` is the SimulationResult. Immutable."""
+
+    __tablename__ = "ensemble_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    event_id: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(32))
+    mode: Mapped[str] = mapped_column(String(24))
+    seed: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(16))
+    result_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AgentReactionRow(Base):
+    """One persona's reaction in an ensemble run (ARCHITECTURE §6 `agent_reactions`)."""
+
+    __tablename__ = "agent_reactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("ensemble_runs.id"), index=True)
+    agent_key: Mapped[str] = mapped_column(String(40))
+    status: Mapped[str] = mapped_column(String(16))
+    attempts: Mapped[int] = mapped_column(Integer)
+    reaction_json: Mapped[str] = mapped_column(Text)
