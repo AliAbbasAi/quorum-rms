@@ -232,6 +232,17 @@ class DecisionPointOut(BaseModel):
     allowed_actions: list[str]
 
 
+class PositionFillOut(BaseModel):
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    time: int  # shifted epoch seconds of the candle that holds the fill
+    effect: Literal["open", "add", "reduce", "close"]
+    qty: float
+    price: float
+    fee: float
+    realized: float | None
+
+
 class PositionOut(BaseModel):
     model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
 
@@ -244,6 +255,9 @@ class PositionOut(BaseModel):
     adds: int
     liquidation_price: float | None  # free play (D-030)
     margin: float  # position notional / leverage
+    opened_time: int  # shifted epoch seconds of the bar the position opened on
+    realized: float  # P&L already taken by partial closes, after their fees
+    fills: list[PositionFillOut]  # CHART_SPEC §4: open, adds and cuts, oldest first
 
 
 class OpenOrderOut(BaseModel):
@@ -570,6 +584,21 @@ def _view(
             adds=pos.adds,
             liquidation_price=liquidation_price(st) if st.mode == "free" else None,
             margin=pos.qty * price / st.leverage,
+            opened_time=ts(
+                pos.opened_ms if pos.opened_ms is not None else int(bars.open_time[pos.opened_bar])
+            ),
+            realized=sum(f.realized or 0.0 for f in pos.fills),
+            fills=[
+                PositionFillOut(
+                    time=ts(f.ms),
+                    effect=f.effect,
+                    qty=f.qty,
+                    price=f.price,
+                    fee=f.fee,
+                    realized=f.realized,
+                )
+                for f in pos.fills
+            ],
         )
         if pos
         else None,

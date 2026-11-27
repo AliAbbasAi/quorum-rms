@@ -62,6 +62,19 @@ class DecisionIn(BaseModel):
     confidence_1to5: int | None = Field(default=None, ge=1, le=5)
 
 
+class PositionFill(BaseModel):
+    """One fill of an open position (CHART_SPEC §4): how much was added or cut, and when."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ms: int  # replay time of the fill
+    effect: Literal["open", "add", "reduce", "close"]
+    qty: float
+    price: float
+    fee: float
+    realized: float | None = None  # gross P&L minus fee of a reduce / close
+
+
 class Position(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -87,6 +100,7 @@ class Position(BaseModel):
     opened_ms: int | None = None  # free play: filled at a bar's close, not at an open
     tpsl_from_bar: int = 0  # free play: TP/SL are checked from this bar on (D-030 rule 7)
     funding: float = 0.0  # D-032: funding received (+) / paid (-) while open
+    fills: list[PositionFill] = Field(default_factory=list)  # CHART_SPEC §4
 
 
 class DPState(BaseModel):
@@ -332,7 +346,9 @@ def book(
         st.outbox_ledger.append(OutLedger(kind=kind, amount=amount, at_ms=st.now_ms, ref=ref))
 
 
-def _close_qty(st: SimState, qty: float, price: float, fee_rate: float | None = None) -> None:
+def _close_qty(
+    st: SimState, qty: float, price: float, fee_rate: float | None = None, ms: int | None = None
+) -> None:
     pos = st.position
     assert pos is not None
     qty = min(qty, pos.qty)
@@ -346,6 +362,16 @@ def _close_qty(st: SimState, qty: float, price: float, fee_rate: float | None = 
     pos.exit_qty += qty
     pos.exit_value += qty * price
     pos.qty -= qty
+    pos.fills.append(
+        PositionFill(
+            ms=st.now_ms if ms is None else ms,
+            effect="close" if pos.qty <= 1e-12 else "reduce",
+            qty=qty,
+            price=price,
+            fee=fee,
+            realized=gross - fee,
+        )
+    )
 
 
 def _finish_trade(
@@ -489,6 +515,15 @@ def _execute(st: SimState, bars: Bars, ctx: MarketContext, d: DecisionIn, dec_id
                 fees=fee,
                 best_price=price,
                 entry_decision_id=dec_id,
+                fills=[
+                    PositionFill(
+                        ms=int(bars.open_time[fill_bar]),
+                        effect="open",
+                        qty=qty,
+                        price=price,
+                        fee=fee,
+                    )
+                ],
             )
         else:
             pos = st.position
@@ -499,6 +534,11 @@ def _execute(st: SimState, bars: Bars, ctx: MarketContext, d: DecisionIn, dec_id
             pos.adds += 1
             pos.adds_underwater += int(underwater)
             pos.fees += fee
+            pos.fills.append(
+                PositionFill(
+                    ms=int(bars.open_time[fill_bar]), effect="add", qty=qty, price=price, fee=fee
+                )
+            )
         return Execution(fill_price=price, fee=fee, result="filled")
 
     held = st.position
@@ -515,11 +555,11 @@ def _execute(st: SimState, bars: Bars, ctx: MarketContext, d: DecisionIn, dec_id
         if d.reduce_fraction is None:
             raise SimError("choose how much to reduce")
         qty = pos.qty * d.reduce_fraction / 100.0
-        _close_qty(st, qty, price)
+        _close_qty(st, qty, price, ms=int(bars.open_time[fill_bar]))
         return Execution(fill_price=price, fee=_fee(qty, price), result="filled")
     # EXIT
     fee = _fee(pos.qty, price)
-    _close_qty(st, pos.qty, price)
+    _close_qty(st, pos.qty, price, ms=int(bars.open_time[fill_bar]))
     _finish_trade(st, bars, fill_bar, "manual", int(bars.open_time[fill_bar]), dec_id)
     return Execution(fill_price=price, fee=fee, result="filled")
 
@@ -625,7 +665,7 @@ def _advance(
                 reason, px = hit
                 if reason in ("stop", "target") and exit_slip:  # stop / take-profit market orders
                     px -= _sign(pos.side) * px * exit_slip
-                _close_qty(st, pos.qty, px, exit_fee)
+                _close_qty(st, pos.qty, px, exit_fee, ms=int(bars.open_time[i]))
                 _finish_trade(st, bars, i, reason, int(bars.close_time[i]), None)
                 exited = True
         else:
@@ -682,7 +722,11 @@ def _advance(
                 )
                 if st.position is not None:  # firms close everything on a hard breach
                     _close_qty(
-                        st, st.position.qty, low if st.position.side == "long" else h, exit_fee
+                        st,
+                        st.position.qty,
+                        low if st.position.side == "long" else h,
+                        exit_fee,
+                        ms=int(bars.open_time[i]),
                     )
                     _finish_trade(st, bars, i, "manual", int(bars.close_time[i]), None)
                 st.status = "breached"

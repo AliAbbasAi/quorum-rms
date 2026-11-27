@@ -443,6 +443,29 @@ export function CandleChart({
     d.update();
   }, [tool]);
 
+  // the open position as a box with its fills (CHART_SPEC §2)
+  useEffect(() => {
+    const d = drawRef.current;
+    if (!d) return;
+    const p = view.position;
+    const last = view.candles[view.candles.length - 1];
+    d.position =
+      p && last
+        ? {
+            side: p.side,
+            entry: p.avg_entry,
+            stop: p.stop,
+            target: p.target,
+            qty: p.qty,
+            upnl: p.unrealized,
+            start: p.opened_time,
+            end: last.time + 8 * (TF_SECONDS[tf ?? view.interval] ?? 900), // a few bars ahead, like a platform
+            fills: p.fills.map((f) => ({ time: f.time, price: f.price, effect: f.effect, qty: f.qty })),
+          }
+        : null;
+    d.update();
+  }, [view.position, view.candles, tf, view.interval]);
+
   // markers and price lines
   useEffect(() => {
     const series = seriesRef.current;

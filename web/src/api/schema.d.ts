@@ -1699,6 +1699,24 @@ export interface components {
             /** Max Days */
             max_days: number | null;
         };
+        /** PositionFillOut */
+        PositionFillOut: {
+            /** Time */
+            time: number;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "open" | "add" | "reduce" | "close";
+            /** Qty */
+            qty: number;
+            /** Price */
+            price: number;
+            /** Fee */
+            fee: number;
+            /** Realized */
+            realized: number | null;
+        };
         /** PositionOut */
         PositionOut: {
             /**
@@ -1722,6 +1740,12 @@ export interface components {
             liquidation_price: number | null;
             /** Margin */
             margin: number;
+            /** Opened Time */
+            opened_time: number;
+            /** Realized */
+            realized: number;
+            /** Fills */
+            fills: components["schemas"]["PositionFillOut"][];
         };
         /**
          * ProfileProvenance

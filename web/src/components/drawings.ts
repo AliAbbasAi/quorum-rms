@@ -37,6 +37,19 @@ export interface Palette {
   handle: string;
 }
 
+/** The open position drawn as a box (CHART_SPEC §2). */
+export interface PositionOverlay {
+  side: "long" | "short";
+  entry: number;
+  stop: number | null;
+  target: number | null;
+  qty: number;
+  upnl: number;
+  start: number; // time the position opened
+  end: number; // time of the last candle
+  fills: { time: number; price: number; effect: "open" | "add" | "reduce" | "close"; qty: number }[];
+}
+
 export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   private chart: IChartApi | null = null;
   private series: ISeriesApi<"Candlestick"> | null = null;
@@ -44,6 +57,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   drawings: Drawing[] = [];
   preview: Drawing | null = null;
   selected: string | null = null;
+  position: PositionOverlay | null = null;
   map = new TimeMap([], 900);
   riskCash: number | null = null; // wallet risk used by the long/short tools' size label
   base = "";
@@ -89,6 +103,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
           ctx.save();
           ctx.lineWidth = Math.max(1, hr * 1.5);
           ctx.font = `${Math.round(11 * vr)}px DM Mono, monospace`;
+          if (this.position) this.paintPosition(ctx, this.position, hr, vr);
           for (const d of all) {
             const pts = d.pts.map((q) => this.toScreen(q));
             this.paint(ctx, d, pts, hr, vr, bitmapSize.width, bitmapSize.height);
@@ -215,6 +230,51 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
         return;
       }
     }
+  }
+
+  private paintPosition(ctx: CanvasRenderingContext2D, p: PositionOverlay, hr: number, vr: number): void {
+    const c = this.colors;
+    const a = this.toScreen({ time: p.start, price: p.entry });
+    const b = this.toScreen({ time: p.end, price: p.entry });
+    if (!a || !b) return;
+    const x0 = a.x * hr;
+    const x1 = Math.max(b.x * hr, x0 + 6 * hr);
+    const ey = a.y * vr;
+    const zone = (to: number | null, color: string) => {
+      if (to == null) return;
+      const y = this.series?.priceToCoordinate(to);
+      if (y == null) return;
+      ctx.fillStyle = `${color}26`;
+      ctx.fillRect(x0, Math.min(ey, y * vr), x1 - x0, Math.abs(y * vr - ey));
+    };
+    zone(p.target, c.buy);
+    zone(p.stop, c.sell);
+    const long = p.side === "long";
+    ctx.strokeStyle = long ? c.buy : c.sell;
+    ctx.lineWidth = Math.max(1, hr * 1.5);
+    ctx.beginPath();
+    ctx.moveTo(x0, ey);
+    ctx.lineTo(x1, ey);
+    ctx.stroke();
+    for (const f of p.fills) {
+      const q = this.toScreen({ time: f.time, price: f.price });
+      if (!q) continue;
+      const adds = f.effect === "open" || f.effect === "add";
+      ctx.fillStyle = adds ? c.buy : c.sell;
+      ctx.beginPath();
+      ctx.arc(q.x * hr, q.y * vr, 3.5 * hr, 0, Math.PI * 2);
+      ctx.fill();
+      if (f.effect === "add" || f.effect === "reduce") {
+        this.label(ctx, `${adds ? "+" : "−"}${f.qty.toFixed(4)}`, q.x * hr + 6 * hr, q.y * vr - 6 * vr, adds ? c.buy : c.sell);
+      }
+    }
+    const risk = p.stop != null ? Math.abs(p.entry - p.stop) * p.qty : 0;
+    const r = risk > 0 ? ` (${p.upnl >= 0 ? "+" : ""}${(p.upnl / risk).toFixed(2)}R)` : "";
+    const text = `${long ? "LONG" : "SHORT"} ${p.qty.toFixed(4)} ${this.base} · ${p.upnl >= 0 ? "+" : ""}${p.upnl.toFixed(2)}${r}`;
+    // inside the box when it is wide enough, otherwise just left of it (the right edge holds price tags)
+    const w = ctx.measureText(text).width;
+    const lx = x1 - x0 > w + 16 * hr ? x0 + 6 * hr : Math.max(4 * hr, x0 - w - 10 * hr);
+    this.label(ctx, text, lx, ey - 8 * vr, p.upnl < 0 ? c.sell : c.buy);
   }
 
   private handles(ctx: CanvasRenderingContext2D, s: (XY | null)[], hr: number, vr: number): void {

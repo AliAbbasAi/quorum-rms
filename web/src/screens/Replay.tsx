@@ -13,6 +13,7 @@ import { HistoryTabs } from "../components/HistoryTabs";
 import { Button } from "../components/Button";
 import { CandleChart, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
 import { ChartTools } from "../components/ChartTools";
+import { PositionTable } from "../components/PositionTable";
 import { loadDrawings, saveDrawings, type Drawing, type Tool } from "../components/drawings";
 import { money } from "../lib/format";
 import { TF_SECONDS } from "../lib/indicators";
@@ -556,18 +557,17 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   const orders = view.open_orders;
   const position = (
     <div className="grid content-start gap-4 lg:grid-cols-2">
-      <Panel title="Position">
+      <section aria-label="Position" className="lg:col-span-2">
         {pos ? (
-          <>
-            <Row k="Side" v={`${pos.side === "long" ? "Long" : "Short"} · ${view.leverage}×`} />
-            <Row k="Size" v={pos.qty.toFixed(4)} />
-            <Row k="Entry" v={price(pos.avg_entry)} />
-            <Row k="Liquidation" v={pos.liquidation_price != null ? price(pos.liquidation_price) : "none"} />
-            <Row k="Margin" v={money(pos.margin)} />
-            <Row k="Unrealised P&L" v={money(pos.unrealized)} tone={pos.unrealized < 0 ? "red" : pos.unrealized > 0 ? "green" : undefined} />
-            {!done && (
-              <>
-                <div className="mt-3 grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+          <PositionTable
+            view={view}
+            pos={pos}
+            busy={busy}
+            done={done}
+            onClose={(p) => send((qs) => api.simClose(id, p, qs), true)}
+            tpsl={
+              <div>
+                <div className="grid max-w-md grid-cols-[1fr_1fr_auto] items-end gap-2">
                   <Field label="Take profit" value={editTp} onChange={setEditTp} />
                   <Field label="Stop loss" value={editSl} onChange={setEditSl} />
                   <Button variant="secondary" disabled={busy} sound="tick" onClick={() => send((qs) => api.simTpsl(id, { stop_price: num(editSl), target_price: num(editTp) }, qs), true)}>
@@ -575,28 +575,14 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
                   </Button>
                 </div>
                 <p className="mt-1 text-xs text-ink-dim">Or drag the TP / SL lines on the chart.</p>
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-ink-dim">Close</span>
-                  {([25, 50, 75, 100] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => send((qs) => api.simClose(id, p, qs), true)}
-                      className="num min-h-9 rounded-md border border-line px-2.5 text-sm text-ink-dim hover:text-ink disabled:opacity-50"
-                    >
-                      {p === 100 ? "All" : `${p}%`}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
+              </div>
+            }
+          />
         ) : (
-          <p className="text-sm text-ink-dim">Flat</p>
+          <p className="text-sm text-ink-dim">No open position (flat).</p>
         )}
-      </Panel>
-      <Panel title={`Open orders · ${orders.length}`}>
+      </section>
+      <Panel title={`Open orders · ${orders.length}`} className="lg:col-span-2">
         {orders.length === 0 ? (
           <p className="text-sm text-ink-dim">None.</p>
         ) : (

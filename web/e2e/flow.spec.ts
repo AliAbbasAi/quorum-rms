@@ -372,3 +372,28 @@ test("chart drawings: drag, click-click, into the future, magnet, move, delete, 
   expect((t!.price - e!.price) / (e!.price - s!.price)).toBeCloseTo(2, 6);
   await noAxeViolations(page, "chart with drawings");
 });
+
+test("position box and positions panel: open, add, cut 50%, history", async ({ page }) => {
+  await page.goto("/sim");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByText(/0 h of \d+ h replayed/)).toBeVisible();
+  const order = page.getByRole("region", { name: "Order" });
+  const position = page.getByRole("region", { name: "Position" });
+
+  await order.getByLabel("Size").fill("1000");
+  await order.getByRole("button", { name: "Buy / Long" }).click();
+  await expect(position.getByText(/Long · 10×/)).toBeVisible();
+  await page.getByRole("button", { name: "Next candle" }).click();
+  await order.getByRole("button", { name: "Buy / Long" }).click(); // add
+  await page.getByRole("button", { name: "Next candle" }).click();
+  await position.getByRole("button", { name: "50%" }).click(); // cut half
+  await expect(position.getByText(/Added 0\.\d+ · cut 0\.\d+/)).toBeVisible();
+
+  await position.getByRole("button", { name: /History · 3/ }).click();
+  const fills = page.getByRole("table", { name: "Fills of this position" });
+  await expect(fills).toContainText("Open");
+  await expect(fills).toContainText("Add");
+  await expect(fills).toContainText("Cut");
+  await expect(fills.getByRole("row")).toHaveCount(4); // header + 3 fills
+  await noAxeViolations(page, "positions panel with history");
+});

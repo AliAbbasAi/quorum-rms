@@ -82,6 +82,12 @@ B. **"A toggle bar for how much position we are executing":** the Binance size s
   line, horizontal ray, vertical line, Fibonacci, price range, long / short risk-reward (2R default, size label from
   1% of equity until the ticket's risk setting lands in PD-2b.3). Tool rail on the chart's left edge.
 
+- **PD-2b.2 ☑ (2026-11-28):** position box on the chart (TP/SL zones from the opening candle to a few bars ahead,
+  entry tag with size, uPnL and R, every add / cut marked with its quantity) and a Binance-style positions panel
+  (size, entry, mark, liquidation, margin, PnL with ROE, TP/SL, close 25-100%, "added / cut / realized so far",
+  expandable fill history). The engine now keeps each position's fills (`Position.fills`; API `PositionOut.fills`,
+  `opened_time`, `realized`); checked live: cut 0.837 ETH at 1798.21 from 1791.81 = 4.60 realized after the fee.
+
 ## 7. Order and tests
 
 PD-2b.1 drawing engine (§1) · PD-2b.2 position box and positions panel (§2, §4) · PD-2b.3 risk tools and sizing
