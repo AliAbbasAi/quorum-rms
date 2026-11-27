@@ -136,11 +136,11 @@ text alternatives for the brain and the mascot; colour never the only signal; mi
 | Step | Delivers |
 |---|---|
 | **PD-1** ☑ | Landing: particle brain, scroll burst, two doors, how-it-works, honesty note (landing JS 76 KB gzip; other screens load on demand) |
-| **PD-2** | Terminal re-layout (Binance-style), new tokens and fonts applied app-wide |
+| **PD-2** ☑ | Terminal re-layout (Binance-style): ticker bar with 24h stats, equity and prop-room meters; chart + positions/closed/history tabs left, order ticket + account + limits right; full width; buy/sell colours; app shell with the particle mark |
 | **PD-3** | Door A flow: drop → scan → level-style reveal → profile |
 | **PD-4** | Progress layer: discipline XP, levels, streaks, badges, celebrations, mascot |
 | **PD-5** | Profile, prop check, you vs personas, ensemble with persona characters |
-| **PD-6** | Polish, study mode (progress off), Lighthouse ≥ 90 accessibility, sign-off walkthrough |
+| **PD-6** | Polish (incl. folding the chart toolbar into a menu on phones), study mode (progress off), Lighthouse ≥ 90 accessibility, sign-off walkthrough |
 
 DoD (BUILD_PLAN PD): Ali signs off the design from screenshots and a live walkthrough before the face-validity study.
 

@@ -301,7 +301,7 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
   const last = view.candles[view.candles.length - 1];
   return (
     <figure className="h-full">
-      <div ref={host} className="h-[460px] w-full touch-none" />
+      <div ref={host} className="h-[clamp(420px,62vh,680px)] w-full touch-none" />
       <figcaption className="sr-only">
         {view.symbol} {tf ?? view.interval} candles, {view.candles.length} shown
         {last ? `, last close ${last.close}` : ""}.{view.dates_hidden ? " Dates are shifted to hide the real period." : ""}

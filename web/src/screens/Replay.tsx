@@ -341,7 +341,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
   };
 
   const controls = (
-    <div className="grid gap-2 rounded-lg border border-line bg-surface-1 px-3 py-2">
+    <div className="grid gap-2 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={togglePlay} disabled={done} sound={null} aria-keyshortcuts="Space">
           {playing ? "Pause" : "Play"}
@@ -429,7 +429,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
             type="button"
             aria-pressed={type === tp_}
             onClick={() => setType(tp_)}
-            className={`min-h-9 flex-1 rounded-md border text-sm ${type === tp_ ? "border-cyan bg-surface-2 text-ink" : "border-line text-ink-dim hover:text-ink"}`}
+            className={`-mb-px min-h-10 flex-1 border-b-2 text-sm ${type === tp_ ? "border-cyan text-ink" : "border-line text-ink-dim hover:text-ink"}`}
           >
             {label}
           </button>
@@ -479,10 +479,10 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
         Reduce-only
       </label>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Button onClick={() => submit("buy")} disabled={busy || !sizeNum || (needsPrice && !num(px))} sound="confirm">
+        <Button variant="buy" onClick={() => submit("buy")} disabled={busy || !sizeNum || (needsPrice && !num(px))} sound="confirm">
           Buy / Long
         </Button>
-        <Button variant="secondary" onClick={() => submit("sell")} disabled={busy || !sizeNum || (needsPrice && !num(px))} sound="confirm">
+        <Button variant="sell" onClick={() => submit("sell")} disabled={busy || !sizeNum || (needsPrice && !num(px))} sound="confirm">
           Sell / Short
         </Button>
       </div>
@@ -549,7 +549,7 @@ export function ReplayTerminal({ initial }: { initial: SimView }) {
 
   const orders = view.open_orders;
   const position = (
-    <div className="grid content-start gap-4">
+    <div className="grid content-start gap-4 lg:grid-cols-2">
       <Panel title="Position">
         {pos ? (
           <>

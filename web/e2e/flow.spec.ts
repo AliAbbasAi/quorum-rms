@@ -147,7 +147,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
 
   await page.getByRole("button", { name: "End session" }).click();
   await expect(page.getByText("Session finished.")).toBeVisible();
-  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Closed trades · 1/ })).toBeVisible();
   await noAxeViolations(page, "simulator finished");
   await page.getByRole("link", { name: "Open the report" }).click();
   await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
@@ -165,7 +165,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await page.getByRole("button", { name: "Next candle" }).click(); // one 15m candle
   await expect(page.getByText("2024-03-14 Thu 00:15 UTC")).toBeVisible();
   await page.getByRole("group", { name: "Timeframe" }).getByRole("button", { name: "1H" }).click();
-  await expect(page.getByText(/perpetual · 1H/)).toBeVisible();
+  await expect(page.getByText(/Perp · 1H/)).toBeVisible();
   await page.getByRole("button", { name: "Next candle" }).click(); // to the next full hour
   await expect(page.getByText("2024-03-14 Thu 01:00 UTC")).toBeVisible();
 
@@ -174,18 +174,20 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await expect(page.getByRole("table", { name: "Order review" })).toContainText("Margin"); // D-033
   await order.getByRole("button", { name: "Buy / Long" }).click(); // 1,000 USDT market
   await expect(position.getByText(/Long · 10×/)).toBeVisible();
+  await page.getByRole("tab", { name: "History", exact: true }).click(); // history sits in the terminal's bottom tabs (PD-2)
   const history = page.getByRole("region", { name: "Session history" });
   await expect(history.getByRole("tabpanel")).toContainText("filled");
   await history.getByRole("tab", { name: "Fills" }).click();
   await expect(history.getByRole("tabpanel")).toContainText("open");
   await history.getByRole("tab", { name: "Events" }).click();
   await expect(history.getByRole("tabpanel")).toContainText("session started");
+  await page.getByRole("tab", { name: "Positions & orders" }).click();
 
   // one-way mode: selling twice the size closes the long and opens a short
   await order.getByLabel("Size").fill("2000");
   await order.getByRole("button", { name: "Sell / Short" }).click();
   await expect(position.getByText(/Short · 10×/)).toBeVisible();
-  await expect(page.getByRole("region", { name: /Closed trades · 1/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Closed trades · 1/ })).toBeVisible();
 
   // a wrong-side stop is refused with the reason
   await position.getByLabel("Stop loss").fill("1");
@@ -207,7 +209,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await page.getByRole("button", { name: "Pause" }).click();
 
   await position.getByRole("button", { name: "All" }).click();
-  await expect(page.getByRole("region", { name: /Closed trades · 2/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Closed trades · 2/ })).toBeVisible();
   await expect(position.getByText("Flat")).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();
