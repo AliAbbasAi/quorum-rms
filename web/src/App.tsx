@@ -5,6 +5,7 @@ import { ToastProvider } from "./components/ToastFeedback";
 import { match, usePath } from "./lib/router";
 import { AccountScreen, SessionAnalyticsScreen } from "./screens/Analytics";
 import { DevComponents } from "./screens/DevComponents";
+import { EnsembleScreen } from "./screens/Ensemble";
 import { PreviewScreen } from "./screens/Preview";
 import { PropScreen } from "./screens/PropCheck";
 import { ReportScreen } from "./screens/Report";
@@ -22,6 +23,7 @@ function Routes() {
   if ((p = match("/s/:id/prop", path))) return <PropScreen id={p.id as string} />;
   if ((p = match("/s/:id/analytics", path))) return <SessionAnalyticsScreen id={p.id as string} />;
   if ((p = match("/accounts/:id", path))) return <AccountScreen id={p.id as string} />;
+  if (path === "/ensemble") return <EnsembleScreen />;
   if (path === "/sim") return <SimStartScreen />;
   if ((p = match("/sim/:id", path))) return <TerminalScreen id={p.id as string} />;
   if (path === "/dev/components") return <DevComponents />;
