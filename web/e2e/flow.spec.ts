@@ -13,9 +13,13 @@ import { expect, test, type Page } from "@playwright/test";
 const SAMPLE = path.resolve(import.meta.dirname, "../../data/synthetic/fixtures/revenge_n60_s7.csv");
 
 async function noAxeViolations(page: Page, where: string) {
-  // Judge the resting state: wait until no element is mid-fade (opacity < 1 from an animation).
+  // Judge the resting state: wait until no element is mid-fade (0 < opacity < 1). Elements at 0 are
+  // hidden on purpose (the landing's doors before you scroll) and are not waited for.
   await page.waitForFunction(() =>
-    [...document.querySelectorAll<HTMLElement>("[style*='opacity']")].every((e) => parseFloat(getComputedStyle(e).opacity) >= 1),
+    [...document.querySelectorAll<HTMLElement>("[style*='opacity']")].every((e) => {
+      const o = parseFloat(getComputedStyle(e).opacity);
+      return o >= 1 || o <= 0;
+    }),
   );
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   const summary = results.violations.map((v) => {
@@ -29,7 +33,7 @@ async function noAxeViolations(page: Page, where: string) {
 }
 
 async function importSample(page: Page): Promise<string> {
-  await page.goto("/");
+  await page.goto("/upload");
   await page.getByLabel("Choose a trade history file").setInputFiles(SAMPLE);
   await expect(page.getByText("Detected: Standard columns")).toBeVisible();
   await expect(page.getByText("60 rows found")).toBeVisible();
@@ -40,7 +44,7 @@ async function importSample(page: Page): Promise<string> {
 }
 
 test("upload sample -> preview -> reveal completes -> report -> evidence", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/upload");
   await noAxeViolations(page, "upload");
   const id = await importSample(page);
 
@@ -102,7 +106,7 @@ test("unknown CSV without dates goes through the mapping step", async ({ page })
   const file = path.join(os.tmpdir(), `quorum-e2e-nodates-${process.pid}.csv`);
   fs.writeFileSync(file, rows.join("\n"));
 
-  await page.goto("/");
+  await page.goto("/upload");
   await page.getByLabel("Choose a trade history file").setInputFiles(file);
   await expect(page.getByText("Format not recognised: match your columns below")).toBeVisible();
   await expect(page.getByLabel("My export has no dates or times (trades are listed in order)")).toBeChecked();
@@ -120,7 +124,7 @@ test("reduced motion shows values immediately; dev components page is accessible
 });
 
 test("guided simulator: decide at decision points, end, open the report", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/upload");
   await page.getByRole("link", { name: "Practice in the replay simulator" }).click();
   await page.getByText("Guided", { exact: true }).click();
   await page.getByRole("button", { name: "Start session" }).click();
@@ -255,4 +259,31 @@ test("persona ensemble: fixture event, eight persona tiles, meta panel", async (
   await expect(page.getByRole("region", { name: "Meta agent" })).toContainText("personas answered");
   await expect(page.getByRole("article", { name: "Stable Professional" })).toContainText("Hold");
   await noAxeViolations(page, "ensemble");
+});
+
+test("landing: brain bursts on scroll into two doors that lead to upload and the simulator", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Your trades have habits/ })).toBeVisible();
+  await noAxeViolations(page, "landing top");
+  await page.mouse.wheel(0, 4000);
+  const drop = page.getByRole("link", { name: /Drop your trades/ });
+  await expect(drop).toBeVisible();
+  await expect.poll(async () => Number(await page.locator("#doors").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
+  await noAxeViolations(page, "landing doors");
+  await drop.click();
+  await expect(page).toHaveURL(/\/upload$/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Skip to the two choices" }).focus();
+  await page.keyboard.press("Enter"); // jumps past the brain to the doors
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeFocused();
+});
+
+test("landing under reduced motion shows the doors without scrolling tricks", async ({ browser }) => {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const page = await context.newPage();
+  await page.goto("/");
+  await page.getByRole("link", { name: /Trade the simulator/ }).click();
+  await expect(page).toHaveURL(/\/sim$/);
+  await context.close();
 });

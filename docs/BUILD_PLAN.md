@@ -12,7 +12,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☑ (live LLM run deferred, D-040) |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☑ |
-| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
+| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ◐ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ (first: live LLM run, D-040) |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
 

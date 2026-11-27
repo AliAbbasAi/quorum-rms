@@ -1,22 +1,31 @@
+import { Suspense, lazy } from "react";
+
 import { HapticProvider } from "./components/HapticProvider";
-import { Shell } from "./components/Shell";
+import { Loading, Shell } from "./components/Shell";
 import { SoundProvider } from "./components/SoundProvider";
 import { ToastProvider } from "./components/ToastFeedback";
 import { match, usePath } from "./lib/router";
-import { AccountScreen, SessionAnalyticsScreen } from "./screens/Analytics";
-import { DevComponents } from "./screens/DevComponents";
-import { EnsembleScreen } from "./screens/Ensemble";
-import { PreviewScreen } from "./screens/Preview";
-import { PropScreen } from "./screens/PropCheck";
-import { ReportScreen } from "./screens/Report";
-import { RevealScreen } from "./screens/Reveal";
-import { SimStartScreen, TerminalScreen } from "./screens/Terminal";
-import { UploadScreen } from "./screens/Upload";
+import { Landing } from "./screens/Landing";
+
+// Every screen but the landing loads on demand, so the first page stays light (DESIGN.md §6).
+const AccountScreen = lazy(() => import("./screens/Analytics").then((m) => ({ default: m.AccountScreen })));
+const SessionAnalyticsScreen = lazy(() =>
+  import("./screens/Analytics").then((m) => ({ default: m.SessionAnalyticsScreen })),
+);
+const DevComponents = lazy(() => import("./screens/DevComponents").then((m) => ({ default: m.DevComponents })));
+const EnsembleScreen = lazy(() => import("./screens/Ensemble").then((m) => ({ default: m.EnsembleScreen })));
+const PreviewScreen = lazy(() => import("./screens/Preview").then((m) => ({ default: m.PreviewScreen })));
+const PropScreen = lazy(() => import("./screens/PropCheck").then((m) => ({ default: m.PropScreen })));
+const ReportScreen = lazy(() => import("./screens/Report").then((m) => ({ default: m.ReportScreen })));
+const RevealScreen = lazy(() => import("./screens/Reveal").then((m) => ({ default: m.RevealScreen })));
+const SimStartScreen = lazy(() => import("./screens/Terminal").then((m) => ({ default: m.SimStartScreen })));
+const TerminalScreen = lazy(() => import("./screens/Terminal").then((m) => ({ default: m.TerminalScreen })));
+const UploadScreen = lazy(() => import("./screens/Upload").then((m) => ({ default: m.UploadScreen })));
 
 function Routes() {
   const path = usePath();
   let p: Record<string, string> | null;
-  if (path === "/" || path === "") return <UploadScreen />;
+  if (path === "/upload") return <UploadScreen />;
   if ((p = match("/s/:id/preview", path))) return <PreviewScreen id={p.id as string} />;
   if ((p = match("/s/:id/reveal", path))) return <RevealScreen id={p.id as string} />;
   if ((p = match("/s/:id/report", path))) return <ReportScreen id={p.id as string} />;
@@ -36,13 +45,21 @@ function Routes() {
 }
 
 export default function App() {
+  const path = usePath();
+  const landing = path === "/" || path === "";
   return (
     <SoundProvider>
       <HapticProvider>
         <ToastProvider>
-          <Shell>
-            <Routes />
-          </Shell>
+          {landing ? (
+            <Landing />
+          ) : (
+            <Shell>
+              <Suspense fallback={<Loading what="the page" />}>
+                <Routes />
+              </Suspense>
+            </Shell>
+          )}
         </ToastProvider>
       </HapticProvider>
     </SoundProvider>
