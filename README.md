@@ -17,9 +17,9 @@ Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi 
 
 ## Status
 
-Phases P1 (engine), P2 (prop evaluator) and P3 (API + web app) done; P4 (replay simulator) next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md).
+P1 to P6 (engine, prop evaluator, API and web app, replay simulator, persona ensemble and audit) and PD (design, signed off 2026-11-28) are done; P7 (PDF report and validation study) is next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) and the screen tour in [`docs/design/SIGNOFF.md`](docs/design/SIGNOFF.md).
 
-## Run the app (P3)
+## Run the app
 
 ```
 make setup     # backend (uv) + web (npm) + Playwright browser
@@ -29,7 +29,8 @@ make dev       # API on :8000, web on http://localhost:5173
 If PowerShell says `make` is not recognised (a terminal opened before the tools were installed), run
 `python scripts/dev.py` from the repo root instead, or open a new terminal.
 
-Open http://localhost:5173, drop a CSV or .xlsx trade history, and follow upload → preview → reveal → report → prop check.
+Open http://localhost:5173 and pick a door: drop a CSV or .xlsx trade history (no file? use `data/synthetic/fixtures/revenge_n60_s7.csv`), or trade the replay simulator.
+Windows: install `uv` with `pip install uv`, GNU make with `winget install ezwinports.make`, Node with `winget install OpenJS.NodeJS.LTS`.
 Uploads and the local database stay in `data/private/` (gitignored).
 
 ## Run the engine from the command line
