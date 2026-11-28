@@ -70,7 +70,7 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
       </ol>
 
       {r.breach && (
-        <section className="rounded-2xl border border-line border-l-4 border-l-amber bg-surface-1 p-5" aria-label="Breach">
+        <section className="rounded-2xl border border-amber/40 bg-surface-1 p-5" aria-label="Breach">
           <h3 className="text-sm font-medium text-amber">Breach: {RULE_TEXT[r.breach.rule] ?? r.breach.rule}</h3>
           <p className="num mt-2 text-sm">
             {r.breach.value.value !== null && r.breach.value.value !== undefined ? r.breach.value.value.toFixed(2) : "—"} vs limit{" "}
