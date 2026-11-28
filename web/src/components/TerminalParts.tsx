@@ -6,6 +6,7 @@ import type { DragHandler } from "./CandleChart";
 import { money } from "../lib/format";
 import { Link } from "../lib/router";
 import { Button } from "./Button";
+import { SessionProgress } from "./Progress";
 import { ErrorNote } from "./Shell";
 
 export const CandleChart = lazy(() => import("./CandleChart").then((m) => ({ default: m.CandleChart })));
@@ -267,6 +268,7 @@ export function TerminalLayout({
               )}
             </p>
           )}
+          {view.session_id && <SessionProgress runId={view.run_id} />}
         </div>
       )}
 

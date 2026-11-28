@@ -34,6 +34,8 @@ export type EnsembleConfigOut = S["EnsembleConfigOut"];
 export type EnsembleRunIn = S["EnsembleRunIn"];
 export type EnsembleRunOut = S["EnsembleRunOut"];
 export type Comparison = S["Comparison"];
+export type ProgressOut = S["ProgressOut"];
+export type RunProgressOut = S["RunProgressOut"];
 
 export class ApiError extends Error {
   readonly status: number;
@@ -109,6 +111,13 @@ export const api = {
   },
   compareSimulator(): Promise<Comparison> {
     return request("/ensemble/compare/simulator");
+  },
+  // Progress layer (D-042): game state from finished simulator sessions, never a measurement
+  progress(): Promise<ProgressOut> {
+    return request("/progress");
+  },
+  progressRun(runId: string): Promise<RunProgressOut> {
+    return request(`/progress/runs/${runId}`);
   },
   ensembleConfig(): Promise<EnsembleConfigOut> {
     return request("/ensemble/config");

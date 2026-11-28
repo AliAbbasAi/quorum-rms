@@ -1,8 +1,13 @@
 /** /dev/components (DESIGN §7): every component and state on one page. Sample data is labelled. */
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import { useState } from "react";
+
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
+import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
+import { Quo } from "../components/Quo";
 import { RevealSequence } from "../components/RevealSequence";
 import { StrengthDots } from "../components/StrengthDots";
 import { useToast } from "../components/ToastFeedback";
@@ -95,6 +100,29 @@ export function DevComponents() {
           />
         </div>
       </Section>
+
+      <Section title="Quo and the level-up moment">
+        <QuoStates />
+      </Section>
+    </div>
+  );
+}
+
+function QuoStates() {
+  const reduce = Boolean(useReducedMotion());
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-end gap-8 rounded-lg border border-line p-6">
+      {(["idle", "jump", "burst"] as const).map((m) => (
+        <figure key={m} className="grid justify-items-center gap-2">
+          <Quo size={140} mood={m} reduced={reduce} />
+          <figcaption className="text-xs text-ink-dim">{m}</figcaption>
+        </figure>
+      ))}
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Show a level-up (sample)
+      </Button>
+      <AnimatePresence>{open && <LevelUp level={3} line="12 stops respected in a row." onClose={() => setOpen(false)} />}</AnimatePresence>
     </div>
   );
 }

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from quorum.api.accounts import accounts_router
 from quorum.api.analytics import analytics_router
 from quorum.api.ensemble import ensemble_router
+from quorum.api.progress import progress_router
 from quorum.api.schemas import (
     EquityOut,
     EquityPoint,
@@ -98,6 +99,7 @@ def create_app(
     app.include_router(accounts_router())
     app.include_router(analytics_router())
     app.include_router(ensemble_router(sim_market, llm_factory))
+    app.include_router(progress_router())
 
     @app.exception_handler(IngestError)
     async def _ingest_error(_: Request, exc: IngestError) -> JSONResponse:

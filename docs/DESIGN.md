@@ -1,6 +1,6 @@
 # Design system & interaction model — PD (design phase)
 
-> **Status: approved 2026-11-27 (defaults for §9: progress off in study mode, mascot "Quo", hero copy as below). PD-1 built.** Replaces the prototype-era design (D-027; the old version is
+> **Status: approved 2026-11-27 (defaults for §9: progress off in study mode, mascot "Quo", hero copy as below). PD-1 to PD-4 built.** Replaces the prototype-era design (D-027; the old version is
 > in git history). The engine (ingestion, metrics, prop check, simulator, personas) is unchanged; PD redesigns the
 > experience around it. Nothing here changes a number, a rule or a measurement.
 
@@ -93,6 +93,11 @@ assemble, jump, wobble, and burst. It reacts to progress moments and explains em
 existing mascot** (not a bird, not green-owl-shaped); designed from scratch. The 8 personas become characters in the
 same particle language (DESIGN §6 of the old doc), each with its own colour edge.
 
+Built (PD-4, `components/Quo.tsx`): a rounded droplet of ~300 particles (520 when large) with a traced outline and a
+brighter core, two ink eyes that blink, and a small spark orbiting its head. Moods: **idle** (breathes and bobs),
+**jump** (crouch, leap, land), **burst** (flies apart and gathers again). Cyan by default, lime in level-up moments. One
+still frame under reduced motion. All three moods are on `/dev/components`.
+
 ## 5. Visual tokens
 
 | Token | Value | Use |
@@ -138,7 +143,7 @@ text alternatives for the brain and the mascot; colour never the only signal; mi
 | **PD-1** ☑ | Landing: particle brain, scroll burst, two doors, how-it-works, honesty note (landing JS 76 KB gzip; other screens load on demand) |
 | **PD-2** ☑ | Terminal re-layout (Binance-style): ticker bar with 24h stats, equity and prop-room meters; chart + positions/closed/history tabs left, order ticket + account + limits right; full width; buy/sell colours; app shell with the particle mark |
 | **PD-3** ☑ | Door A flow: drop page with a particle swarm (gathers on drag-over, spins while reading) → brain scan with the report's own counts (skippable, skipped under reduced motion) → results as levels (node path, "Level 2 of 4", particle pop coloured by meaning: amber habit, cyan neutral, lime strength) → full report; the trade preview stays one link away |
-| **PD-4** | Progress layer: discipline XP, levels, streaks, badges, celebrations, mascot |
+| **PD-4** ☑ | Progress layer (D-042): discipline XP from finished simulator sessions (stop respected +10, calm after a loss +5, stood aside without a setup +2 capped at 20, inside prop limits +25); levels at 50·(n−1)²; two streaks and four badges; progress card beside the start form; what a session earned in the finished banner, with calm notes when a streak restarts; full-screen level-up (Quo jumps, lime burst, closes itself under 2 s, Continue or Esc, once per session); Progress switch in the header (on by default, off in study mode at PD-6) |
 | **PD-5** | Profile, prop check, you vs personas, ensemble with persona characters |
 | **PD-6** | Polish (incl. folding the chart toolbar into a menu on phones), study mode (progress off), Lighthouse ≥ 90 accessibility, sign-off walkthrough |
 

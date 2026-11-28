@@ -1,6 +1,7 @@
 import { Suspense, lazy } from "react";
 
 import { HapticProvider } from "./components/HapticProvider";
+import { ProgressProvider } from "./components/ProgressProvider";
 import { Loading, Shell } from "./components/Shell";
 import { SoundProvider } from "./components/SoundProvider";
 import { ToastProvider } from "./components/ToastFeedback";
@@ -49,19 +50,21 @@ export default function App() {
   const landing = path === "/" || path === "";
   return (
     <SoundProvider>
-      <HapticProvider>
-        <ToastProvider>
-          {landing ? (
-            <Landing />
-          ) : (
-            <Shell>
-              <Suspense fallback={<Loading what="the page" />}>
-                <Routes />
-              </Suspense>
-            </Shell>
-          )}
-        </ToastProvider>
-      </HapticProvider>
+      <ProgressProvider>
+        <HapticProvider>
+          <ToastProvider>
+            {landing ? (
+              <Landing />
+            ) : (
+              <Shell>
+                <Suspense fallback={<Loading what="the page" />}>
+                  <Routes />
+                </Suspense>
+              </Shell>
+            )}
+          </ToastProvider>
+        </HapticProvider>
+      </ProgressProvider>
     </SoundProvider>
   );
 }

@@ -134,9 +134,24 @@ test("reduced motion shows values immediately; dev components page is accessible
   await noAxeViolations(page, "dev components");
 });
 
+test("level-up moment: dialog, accessible, Esc closes and focus returns", async ({ page }) => {
+  await page.goto("/dev/components");
+  const open = page.getByRole("button", { name: "Show a level-up (sample)" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Level 3" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Continue" })).toBeFocused();
+  await noAxeViolations(page, "level up");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
 test("guided simulator: decide at decision points, end, open the report", async ({ page }) => {
   await page.goto("/upload");
   await page.getByRole("link", { name: "Practice in the replay simulator" }).click();
+  // progress layer (PD-4): the start screen shows the discipline level
+  await expect(page.getByRole("heading", { name: /Discipline level \d+/ })).toBeVisible();
   await page.getByText("Guided", { exact: true }).click();
   await page.getByRole("button", { name: "Start session" }).click();
   await expect(page.getByRole("region", { name: /Decision 1/ })).toBeVisible();
@@ -159,7 +174,12 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await page.getByRole("button", { name: "End session" }).click();
   await expect(page.getByText("Session finished.")).toBeVisible();
   await expect(page.getByRole("tab", { name: /Closed trades · 1/ })).toBeVisible();
+  await expect(page.getByText("Discipline XP", { exact: true })).toBeVisible(); // what this session earned
   await noAxeViolations(page, "simulator finished");
+  // the progress layer can be switched off, and everything about XP goes with it
+  await page.getByRole("switch", { name: "Progress" }).click();
+  await expect(page.getByText("Discipline XP", { exact: true })).toBeHidden();
+  await page.getByRole("switch", { name: "Progress" }).click();
   await page.getByRole("link", { name: "Open the report" }).click();
   await expect(page.getByRole("heading", { name: "Report", level: 1 })).toBeVisible();
   // 2 decisions: too few to measure, so it sits in the collapsed "not measurable" list

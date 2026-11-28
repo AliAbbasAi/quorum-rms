@@ -15,9 +15,9 @@ const COLORS = {
 } as const;
 export type Tone = keyof typeof COLORS;
 
-const rgba = (tone: Tone, a: number) => `rgba(${COLORS[tone].join(", ")}, ${a.toFixed(3)})`;
+export const rgba = (tone: Tone, a: number) => `rgba(${COLORS[tone].join(", ")}, ${a.toFixed(3)})`;
 
-function useCanvas(draw: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => boolean, reduced: boolean, deps: unknown[]) {
+export function useCanvas(draw: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => boolean, reduced: boolean, deps: unknown[]) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;

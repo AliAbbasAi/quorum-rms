@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Link, usePath } from "../lib/router";
 import { Mark } from "./Mark";
+import { useProgress } from "./ProgressProvider";
 import { useSound } from "./SoundProvider";
 
 const MAIN: [string, string][] = [
@@ -21,6 +22,7 @@ const TABS: [string, string][] = [
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePath();
   const { enabled, setEnabled } = useSound();
+  const progress = useProgress();
   const sessionId = path.match(/^\/s\/([^/]+)/)?.[1];
   // the simulator terminal uses the whole width, like a trading platform (DESIGN.md §2.2)
   const terminal = /^\/sim\/[^/]+/.test(path);
@@ -73,18 +75,10 @@ export function Shell({ children }: { children: ReactNode }) {
               })}
             </nav>
           )}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={enabled}
-            onClick={() => setEnabled(!enabled)}
-            className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink-dim hover:text-ink"
-          >
-            <span className={`relative h-5 w-9 rounded-full ${enabled ? "bg-cyan" : "bg-line"}`} aria-hidden="true">
-              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-[left] ${enabled ? "left-4.5" : "left-0.5"}`} />
-            </span>
-            Sound
-          </button>
+          <span className="flex items-center gap-1">
+            <Switch on={progress.enabled} set={progress.setEnabled} label="Progress" />
+            <Switch on={enabled} set={setEnabled} label="Sound" />
+          </span>
         </div>
       </header>
       <main id="main" className={`${frame} w-full flex-1 ${terminal ? "py-3" : "py-10"}`}>
@@ -96,6 +90,24 @@ export function Shell({ children }: { children: ReactNode }) {
         </p>
       </footer>
     </div>
+  );
+}
+
+function Switch({ on, set, label }: { on: boolean; set: (on: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => set(!on)}
+      className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm text-ink-dim hover:text-ink"
+      title={label}
+    >
+      <span className={`relative h-5 w-9 rounded-full ${on ? "bg-cyan" : "bg-line"}`} aria-hidden="true">
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-[left] ${on ? "left-4.5" : "left-0.5"}`} />
+      </span>
+      <span className="sr-only sm:not-sr-only">{label}</span>
+    </button>
   );
 }
 

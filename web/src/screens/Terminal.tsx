@@ -7,6 +7,7 @@ import { Suspense, lazy, useId, useState } from "react";
 
 import { api, type DecisionIn, type RuleSet, type SimView } from "../api/client";
 import { Button } from "../components/Button";
+import { ProgressCard } from "../components/Progress";
 import { ErrorNote, Loading } from "../components/Shell";
 import { Chips, Panel, Row, TerminalLayout, price } from "../components/TerminalParts";
 import { ReplayTerminal } from "./Replay";
@@ -93,221 +94,227 @@ export function SimStartScreen() {
   };
 
   return (
-    <div className="max-w-xl">
-      <h1 className="text-3xl font-medium">Practice on replayed market data</h1>
-      <p className="mt-3 text-ink-dim">
-        Real Binance futures candles. At the end you get the same report as for an uploaded history, plus
-        the patterns only a replay can show.
-      </p>
-      <div className="mt-8 grid gap-5">
-        <fieldset>
-          <legend className="mb-2 text-sm text-ink-dim">Mode</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                ["free", "Backtest", "History on 1m to 1D, replay from a start you pick, trade like on a futures platform."],
-                ["guided", "Guided", "The chart stops every 4 candles and asks what you want to do."],
-              ] as const
-            ).map(([value, title, text]) => (
-              <label
-                key={value}
-                className={`cursor-pointer rounded-md border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan ${mode === value ? "border-cyan bg-surface-2" : "border-line"}`}
-              >
-                <input type="radio" name="mode" value={value} checked={mode === value} onChange={() => setMode(value)} className="sr-only" />
-                <span className="block text-ink">{title}</span>
-                <span className="mt-1 block text-xs text-ink-dim">{text}</span>
+    // the progress card sits beside the form on wide screens, after it on phones (PD-4)
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,36rem)_22rem] lg:items-start">
+      <div className="min-w-0 max-w-xl">
+        <h1 className="text-3xl font-medium">Practice on replayed market data</h1>
+        <p className="mt-3 text-ink-dim">
+          Real Binance futures candles. At the end you get the same report as for an uploaded history, plus
+          the patterns only a replay can show.
+        </p>
+        <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-5">
+          <fieldset>
+            <legend className="mb-2 text-sm text-ink-dim">Mode</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ["free", "Backtest", "History on 1m to 1D, replay from a start you pick, trade like on a futures platform."],
+                  ["guided", "Guided", "The chart stops every 4 candles and asks what you want to do."],
+                ] as const
+              ).map(([value, title, text]) => (
+                <label
+                  key={value}
+                  className={`cursor-pointer rounded-md border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cyan ${mode === value ? "border-cyan bg-surface-2" : "border-line"}`}
+                >
+                  <input type="radio" name="mode" value={value} checked={mode === value} onChange={() => setMode(value)} className="sr-only" />
+                  <span className="block text-ink">{title}</span>
+                  <span className="mt-1 block text-xs text-ink-dim">{text}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {mode === "free" && (
+            <div className="grid gap-4 rounded-md border border-line p-4">
+              <label className="grid gap-2" htmlFor={`${ids}-start`}>
+                <span className="text-sm text-ink-dim">Replay starts at (UTC, empty = random from 2023 to 2025)</span>
+                <input
+                  id={`${ids}-start`}
+                  type="datetime-local"
+                  value={startAt}
+                  min="2021-01-01T00:00"
+                  onChange={(e) => setStartAt(e.target.value)}
+                  className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
+                />
               </label>
-            ))}
-          </div>
-        </fieldset>
-        {mode === "free" && (
-          <div className="grid gap-4 rounded-md border border-line p-4">
-            <label className="grid gap-2" htmlFor={`${ids}-start`}>
-              <span className="text-sm text-ink-dim">Replay starts at (UTC, empty = random from 2023 to 2025)</span>
+              {symbol ? (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-xs text-ink-dim">
+                    <span>Or pick it on the chart</span>
+                    <div className="flex gap-1" role="group" aria-label="Picker timeframe">
+                      {(["1d", "4h"] as const).map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={pickerTf === t}
+                          onClick={() => setPickerTf(t)}
+                          className={`num min-h-8 rounded-md border px-2 ${pickerTf === t ? "border-cyan text-ink" : "border-line hover:text-ink"}`}
+                        >
+                          {t.toUpperCase()}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {preview.status === "ready" && preview.data ? (
+                    <Suspense fallback={<div className="h-48" />}>
+                      <StartPicker candles={preview.data} value={startAt} onPick={setStartAt} />
+                    </Suspense>
+                  ) : preview.status === "error" ? (
+                    <ErrorNote error={preview.error} />
+                  ) : (
+                    <p className="h-48 text-xs text-ink-dim">Loading candles…</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-ink-dim">Choose a market below (BTC or ETH) to pick the start on a chart.</p>
+              )}
+              <label className="grid gap-2" htmlFor={`${ids}-window`}>
+                <span className="text-sm text-ink-dim">Replay window</span>
+                <select
+                  id={`${ids}-window`}
+                  value={windowDays}
+                  onChange={(e) => setWindowDays(Number(e.target.value))}
+                  className="min-h-11 w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 text-ink"
+                >
+                  {[1, 3, 7, 14, 30, 60, 90].map((d) => (
+                    <option key={d} value={d}>
+                      {d} {d === 1 ? "day" : "days"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <fieldset>
+                <legend className="mb-2 text-sm text-ink-dim">Dates</legend>
+                <div className="flex gap-4 text-sm">
+                  {(["shown", "hidden"] as const).map((d) => (
+                    <label key={d} className="flex items-center gap-2">
+                      <input type="radio" name="dates" checked={dates === d} onChange={() => setDates(d)} />
+                      {d === "shown" ? "Show real dates" : "Hide dates (for studies)"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-sm text-ink-dim">Your practice limits (optional, refused orders show why)</legend>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      ["Max position (USDT)", maxNotional, setMaxNotional],
+                      ["Max trades per day", maxTrades, setMaxTrades],
+                      ["Max risk per trade (%)", maxRisk, setMaxRisk],
+                    ] as [string, string, (v: string) => void][]
+                  ).map(([label, value, set]) => (
+                    <label key={label} className="grid gap-1 text-xs text-ink-dim">
+                      {label}
+                      <input
+                        inputMode="decimal"
+                        value={value}
+                        onChange={(e) => set(e.target.value)}
+                        placeholder="none"
+                        className="num min-h-10 w-full min-w-0 rounded-md border border-line bg-surface-2 px-2 text-sm text-ink"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <p className="text-xs text-ink-dim">The chart opens with up to two years of history before the start. Study it, then press Play.</p>
+            </div>
+          )}
+          <label className="grid gap-2" htmlFor={`${ids}-profile`}>
+            <span className="text-sm text-ink-dim">Play under prop rules (optional)</span>
+            <select
+              id={`${ids}-profile`}
+              value={profileId}
+              onChange={(e) => setProfileId(e.target.value)}
+              className="min-h-11 w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 text-ink"
+            >
+              <option value="">No limits</option>
+              {profiles.status === "ready" &&
+                profiles.data.map((p: RuleSet) => (
+                  <option key={p.id} value={p.id}>
+                    {p.display_name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label className="grid gap-2" htmlFor={`${ids}-account`}>
+            <span className="text-sm text-ink-dim">Account</span>
+            <select
+              id={`${ids}-account`}
+              value={accountId}
+              onChange={(e) => setAccountId(e.target.value)}
+              className="min-h-11 w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 text-ink"
+            >
+              <option value="">New account</option>
+              {accounts.status === "ready" &&
+                accounts.data.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name} · {money(a.balance)} · {a.status}
+                    {a.active_session_id ? " · session running" : ""}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {chosen ? (
+            <div className="flex flex-wrap items-center gap-3 text-xs text-ink-dim">
+              <span>
+                <Link href={`/accounts/${chosen.id}`} className="text-cyan underline">
+                  Account analytics
+                </Link>{" "}
+                · Started with <span className="num text-ink">{money(chosen.starting_balance)}</span> · {chosen.sessions} sessions ·
+                fees <span className="num">{money(chosen.fees)}</span> · funding <span className="num">{money(chosen.funding)}</span>
+              </span>
+              {(chosen.status !== "active" || Math.abs(chosen.balance - chosen.starting_balance) > 0.005) && !chosen.active_session_id && (
+                <Button
+                  variant="secondary"
+                  sound="tick"
+                  onClick={() => void api.resetAccount(chosen.id).then(() => setAccountsTick((t) => t + 1), (e: Error) => setError(e))}
+                >
+                  Reset to {money(chosen.starting_balance)}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <label className="grid gap-2" htmlFor={`${ids}-size`}>
+              <span className="text-sm text-ink-dim">Starting balance (USDT)</span>
               <input
-                id={`${ids}-start`}
-                type="datetime-local"
-                value={startAt}
-                min="2021-01-01T00:00"
-                onChange={(e) => setStartAt(e.target.value)}
+                id={`${ids}-size`}
+                inputMode="decimal"
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
                 className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
               />
             </label>
-            {symbol ? (
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs text-ink-dim">
-                  <span>Or pick it on the chart</span>
-                  <div className="flex gap-1" role="group" aria-label="Picker timeframe">
-                    {(["1d", "4h"] as const).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        aria-pressed={pickerTf === t}
-                        onClick={() => setPickerTf(t)}
-                        className={`num min-h-8 rounded-md border px-2 ${pickerTf === t ? "border-cyan text-ink" : "border-line hover:text-ink"}`}
-                      >
-                        {t.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                {preview.status === "ready" && preview.data ? (
-                  <Suspense fallback={<div className="h-48" />}>
-                    <StartPicker candles={preview.data} value={startAt} onPick={setStartAt} />
-                  </Suspense>
-                ) : preview.status === "error" ? (
-                  <ErrorNote error={preview.error} />
-                ) : (
-                  <p className="h-48 text-xs text-ink-dim">Loading candles…</p>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-ink-dim">Choose a market below (BTC or ETH) to pick the start on a chart.</p>
-            )}
-            <label className="grid gap-2" htmlFor={`${ids}-window`}>
-              <span className="text-sm text-ink-dim">Replay window</span>
-              <select
-                id={`${ids}-window`}
-                value={windowDays}
-                onChange={(e) => setWindowDays(Number(e.target.value))}
-                className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-              >
-                {[1, 3, 7, 14, 30, 60, 90].map((d) => (
-                  <option key={d} value={d}>
-                    {d} {d === 1 ? "day" : "days"}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset>
-              <legend className="mb-2 text-sm text-ink-dim">Dates</legend>
-              <div className="flex gap-4 text-sm">
-                {(["shown", "hidden"] as const).map((d) => (
-                  <label key={d} className="flex items-center gap-2">
-                    <input type="radio" name="dates" checked={dates === d} onChange={() => setDates(d)} />
-                    {d === "shown" ? "Show real dates" : "Hide dates (for studies)"}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend className="mb-2 text-sm text-ink-dim">Your practice limits (optional, refused orders show why)</legend>
-              <div className="grid grid-cols-3 gap-2">
-                {(
-                  [
-                    ["Max position (USDT)", maxNotional, setMaxNotional],
-                    ["Max trades per day", maxTrades, setMaxTrades],
-                    ["Max risk per trade (%)", maxRisk, setMaxRisk],
-                  ] as [string, string, (v: string) => void][]
-                ).map(([label, value, set]) => (
-                  <label key={label} className="grid gap-1 text-xs text-ink-dim">
-                    {label}
-                    <input
-                      inputMode="decimal"
-                      value={value}
-                      onChange={(e) => set(e.target.value)}
-                      placeholder="none"
-                      className="num min-h-10 rounded-md border border-line bg-surface-2 px-2 text-sm text-ink"
-                    />
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <p className="text-xs text-ink-dim">The chart opens with up to two years of history before the start. Study it, then press Play.</p>
-          </div>
-        )}
-        <label className="grid gap-2" htmlFor={`${ids}-profile`}>
-          <span className="text-sm text-ink-dim">Play under prop rules (optional)</span>
-          <select
-            id={`${ids}-profile`}
-            value={profileId}
-            onChange={(e) => setProfileId(e.target.value)}
-            className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-          >
-            <option value="">No limits</option>
-            {profiles.status === "ready" &&
-              profiles.data.map((p: RuleSet) => (
-                <option key={p.id} value={p.id}>
-                  {p.display_name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label className="grid gap-2" htmlFor={`${ids}-account`}>
-          <span className="text-sm text-ink-dim">Account</span>
-          <select
-            id={`${ids}-account`}
-            value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
-            className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-          >
-            <option value="">New account</option>
-            {accounts.status === "ready" &&
-              accounts.data.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} · {money(a.balance)} · {a.status}
-                  {a.active_session_id ? " · session running" : ""}
-                </option>
-              ))}
-          </select>
-        </label>
-        {chosen ? (
-          <div className="flex flex-wrap items-center gap-3 text-xs text-ink-dim">
-            <span>
-              <Link href={`/accounts/${chosen.id}`} className="text-cyan underline">
-                Account analytics
-              </Link>{" "}
-              · Started with <span className="num text-ink">{money(chosen.starting_balance)}</span> · {chosen.sessions} sessions ·
-              fees <span className="num">{money(chosen.fees)}</span> · funding <span className="num">{money(chosen.funding)}</span>
-            </span>
-            {(chosen.status !== "active" || Math.abs(chosen.balance - chosen.starting_balance) > 0.005) && !chosen.active_session_id && (
-              <Button
-                variant="secondary"
-                sound="tick"
-                onClick={() => void api.resetAccount(chosen.id).then(() => setAccountsTick((t) => t + 1), (e: Error) => setError(e))}
-              >
-                Reset to {money(chosen.starting_balance)}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <label className="grid gap-2" htmlFor={`${ids}-size`}>
-            <span className="text-sm text-ink-dim">Starting balance (USDT)</span>
-            <input
-              id={`${ids}-size`}
-              inputMode="decimal"
-              value={size}
-              onChange={(e) => setSize(e.target.value)}
-              className="num min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-            />
+          )}
+          <label className="grid gap-2" htmlFor={`${ids}-symbol`}>
+            <span className="text-sm text-ink-dim">Market</span>
+            <select
+              id={`${ids}-symbol`}
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              className="min-h-11 w-full min-w-0 rounded-md border border-line bg-surface-2 px-3 text-ink"
+            >
+              <option value="">Random</option>
+              <option value="BTCUSDT">BTCUSDT perpetual</option>
+              <option value="ETHUSDT">ETHUSDT perpetual</option>
+            </select>
           </label>
-        )}
-        <label className="grid gap-2" htmlFor={`${ids}-symbol`}>
-          <span className="text-sm text-ink-dim">Market</span>
-          <select
-            id={`${ids}-symbol`}
-            value={symbol}
-            onChange={(e) => setSymbol(e.target.value)}
-            className="min-h-11 rounded-md border border-line bg-surface-2 px-3 text-ink"
-          >
-            <option value="">Random</option>
-            <option value="BTCUSDT">BTCUSDT perpetual</option>
-            <option value="ETHUSDT">ETHUSDT perpetual</option>
-          </select>
-        </label>
-        {profileId && (
-          <p className="text-xs text-ink-dim">
-            Rules modelled on public firm pages for practice only. Not affiliated with, endorsed by or a
-            substitute for any firm.
-          </p>
-        )}
-        {error && <ErrorNote error={error} />}
-        <div>
-          <Button onClick={start} disabled={busy} sound="confirm">
-            {busy ? "Loading candles…" : "Start session"}
-          </Button>
+          {profileId && (
+            <p className="text-xs text-ink-dim">
+              Rules modelled on public firm pages for practice only. Not affiliated with, endorsed by or a
+              substitute for any firm.
+            </p>
+          )}
+          {error && <ErrorNote error={error} />}
+          <div>
+            <Button onClick={start} disabled={busy} sound="confirm">
+              {busy ? "Loading candles…" : "Start session"}
+            </Button>
+          </div>
         </div>
       </div>
+      <aside aria-label="Your progress" className="lg:sticky lg:top-6">
+        <ProgressCard />
+      </aside>
     </div>
   );
 }

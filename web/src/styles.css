@@ -50,6 +50,11 @@ body {
   min-height: 100vh;
 }
 
+/* a fieldset defaults to min-width: min-content, which pushes forms wider than a phone */
+fieldset {
+  min-width: 0;
+}
+
 /* Every number is set in tabular DM Mono (DESIGN §2). */
 .num {
   font-family: var(--font-mono);
