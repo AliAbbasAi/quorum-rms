@@ -9,12 +9,13 @@ const MAIN: [string, string][] = [
   ["/sim", "Simulator"],
   ["/upload", "Upload"],
   ["/ensemble", "Personas"],
+  ["/sessions", "History"],
 ];
 
 const TABS: [string, string][] = [
   ["preview", "Preview"],
   ["reveal", "Reveal"],
-  ["report", "Report"],
+  ["report", "Profile"],
   ["prop", "Prop check"],
   ["analytics", "Analytics"],
 ];

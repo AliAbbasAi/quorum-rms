@@ -35,6 +35,7 @@ export type EnsembleRunIn = S["EnsembleRunIn"];
 export type EnsembleRunOut = S["EnsembleRunOut"];
 export type Comparison = S["Comparison"];
 export type ProgressOut = S["ProgressOut"];
+export type SessionListItem = S["SessionListItem"];
 export type RunProgressOut = S["RunProgressOut"];
 
 export class ApiError extends Error {
@@ -80,6 +81,9 @@ export const api = {
   },
   ingest(uploadId: string, body: IngestIn): Promise<SessionOut> {
     return request(`/uploads/${uploadId}/ingest`, json(body));
+  },
+  sessions(limit = 50): Promise<SessionListItem[]> {
+    return request(`/sessions?limit=${limit}`);
   },
   session(id: string): Promise<SessionOut> {
     return request(`/sessions/${id}`);

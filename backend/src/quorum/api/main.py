@@ -30,6 +30,7 @@ from quorum.api.schemas import (
     IngestFailure,
     IngestIn,
     PropIn,
+    SessionListItem,
     SessionOut,
     TradeOut,
     TradesOut,
@@ -243,6 +244,30 @@ def create_app(
         return _session_out(s, row)
 
     # --- sessions ------------------------------------------------------------------------
+
+    @app.get("/api/sessions", response_model=list[SessionListItem])
+    def list_sessions(s: DB, limit: int = Query(50, ge=1, le=500)) -> list[SessionListItem]:
+        """Stored sessions, newest first (PD-5 history). Read-only."""
+        rows = s.scalars(select(SessionRow).order_by(SessionRow.created_at.desc()).limit(limit))
+        out: list[SessionListItem] = []
+        for row in rows:
+            canonical = CanonicalSession.model_validate_json(row.session_json)
+            upload = s.get(UploadRow, row.upload_id) if row.upload_id else None
+            sim = row.preset == "simulator"
+            out.append(
+                SessionListItem(
+                    session_id=row.id,
+                    kind="simulator" if sim else "upload",
+                    title="Simulator session"
+                    if sim
+                    else (upload.filename if upload else (canonical.source.filename or "Upload")),
+                    preset=row.preset,
+                    data_origin=canonical.data_origin,
+                    n_trades=len(canonical.trades),
+                    created_at=row.created_at,
+                )
+            )
+        return out
 
     @app.get("/api/sessions/{session_id}", response_model=SessionOut)
     def get_session(session_id: str, s: DB) -> SessionOut:

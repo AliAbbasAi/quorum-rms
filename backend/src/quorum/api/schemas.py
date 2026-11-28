@@ -63,6 +63,20 @@ class SessionOut(BaseModel):
     created_at: datetime
 
 
+class SessionListItem(BaseModel):
+    """One stored session in the history list (PD-5): identity and counts, no metrics."""
+
+    model_config = ConfigDict(extra="forbid", json_schema_serialization_defaults_required=True)
+
+    session_id: str
+    kind: Literal["upload", "simulator"]
+    title: str
+    preset: str
+    data_origin: Literal["real", "synthetic"]
+    n_trades: int
+    created_at: datetime
+
+
 class TradeOut(BaseModel):
     """One imported trade, echoed with where each field came from (D-024)."""
 

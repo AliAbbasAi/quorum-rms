@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
+import { PersonaAvatar } from "../components/PersonaAvatar";
 import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { Quo } from "../components/Quo";
@@ -12,6 +13,7 @@ import { RevealSequence } from "../components/RevealSequence";
 import { StrengthDots } from "../components/StrengthDots";
 import { useToast } from "../components/ToastFeedback";
 import { UploadDropzone } from "../components/UploadDropzone";
+import { PERSONAS } from "../lib/personas";
 import { useTitle } from "../lib/router";
 
 const base: Omit<M, "value" | "status" | "evidence_strength"> = {
@@ -99,6 +101,18 @@ export function DevComponents() {
             finishLabel="Finish"
           />
         </div>
+      </Section>
+
+      <Section title="Persona characters">
+        <ul className="grid grid-cols-2 gap-4 rounded-lg border border-line p-6 sm:grid-cols-4">
+          {PERSONAS.map((p) => (
+            <li key={p.key} className="grid justify-items-center gap-2 text-center">
+              <PersonaAvatar persona={p.key} size={112} />
+              <span className="text-sm">{p.name}</span>
+              <span className="text-xs text-ink-dim">{p.motion}</span>
+            </li>
+          ))}
+        </ul>
       </Section>
 
       <Section title="Quo and the level-up moment">

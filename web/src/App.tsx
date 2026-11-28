@@ -19,6 +19,7 @@ const PreviewScreen = lazy(() => import("./screens/Preview").then((m) => ({ defa
 const PropScreen = lazy(() => import("./screens/PropCheck").then((m) => ({ default: m.PropScreen })));
 const ReportScreen = lazy(() => import("./screens/Report").then((m) => ({ default: m.ReportScreen })));
 const RevealScreen = lazy(() => import("./screens/Reveal").then((m) => ({ default: m.RevealScreen })));
+const SessionsScreen = lazy(() => import("./components/SessionList").then((m) => ({ default: m.SessionsScreen })));
 const SimStartScreen = lazy(() => import("./screens/Terminal").then((m) => ({ default: m.SimStartScreen })));
 const TerminalScreen = lazy(() => import("./screens/Terminal").then((m) => ({ default: m.TerminalScreen })));
 const UploadScreen = lazy(() => import("./screens/Upload").then((m) => ({ default: m.UploadScreen })));
@@ -34,6 +35,7 @@ function Routes() {
   if ((p = match("/s/:id/analytics", path))) return <SessionAnalyticsScreen id={p.id as string} />;
   if ((p = match("/accounts/:id", path))) return <AccountScreen id={p.id as string} />;
   if (path === "/ensemble") return <EnsembleScreen />;
+  if (path === "/sessions") return <SessionsScreen />;
   if (path === "/sim") return <SimStartScreen />;
   if ((p = match("/sim/:id", path))) return <TerminalScreen id={p.id as string} />;
   if (path === "/dev/components") return <DevComponents />;

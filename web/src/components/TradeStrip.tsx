@@ -1,6 +1,6 @@
 /**
  * Signature detail: one tick per trade, in order. The trades behind a finding are lit amber;
- * a breach trade is red. Used only under findings and breaches.
+ * a breach trade is white (calm, DESIGN.md §3). Used only under findings and breaches.
  */
 interface Props {
   order: string[]; // trade ids in sequence
@@ -31,7 +31,7 @@ export function TradeStrip({ order, lit = [], breach = null, label }: Props) {
             y={id === breach ? 0 : on.has(id) ? 1 : 3}
             width={1 - gap}
             height={id === breach ? 10 : on.has(id) ? 8 : 4}
-            fill={id === breach ? "var(--color-red)" : on.has(id) ? "var(--color-amber)" : "var(--color-line)"}
+            fill={id === breach ? "var(--color-ink)" : on.has(id) ? "var(--color-amber)" : "var(--color-line)"}
           />
         ))}
       </svg>

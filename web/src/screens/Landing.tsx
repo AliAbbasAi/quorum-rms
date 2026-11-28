@@ -8,35 +8,10 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 
 import { Mark } from "../components/Mark";
+import { PersonaAvatar } from "../components/PersonaAvatar";
 import { ParticleStage } from "../landing/ParticleStage";
+import { PERSONAS } from "../lib/personas";
 import { Link, navigate } from "../lib/router";
-
-const PERSONAS: [string, string, string][] = [
-  ["Revenge Trader", "Re-enters fast, bigger and the same way after a loss", "#f6465d"],
-  ["Hopium Holder", "Holds and averages down losers, cuts winners early", "#f5a524"],
-  ["Hyper Scalper", "Trades constantly; the fees eat the edge", "#2ebd85"],
-  ["Momentum Chaser", "Jumps in after the big move has already happened", "#0e8ea3"],
-  ["Hesitant Perfectionist", "Waits for the perfect setup and still skips it", "#9a9ca3"],
-  ["Post-Drawdown Cautious", "Shrinks and exits early after a losing run", "#f4f4f1"],
-  ["Narrative Maxi", "Holds against the price because the story says so", "#f5a524"],
-  ["Stable Professional", "The benchmark: fixed risk, stops always, selective", "#22d3ee"],
-];
-
-function Swarm({ color, seed }: { color: string; seed: number }) {
-  // a persona's placeholder character: a little swarm in its colour (characters come in PD-5)
-  const dots = Array.from({ length: 14 }, (_, i) => {
-    const a = (i * 2.399 + seed) % (2 * Math.PI);
-    const r = 4 + ((i * 7 + seed * 3) % 9);
-    return [20 + Math.cos(a) * r, 20 + Math.sin(a) * r * 0.85, 1.2 + ((i + seed) % 3) * 0.5] as const;
-  });
-  return (
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
-      {dots.map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y} r={r} fill={color} opacity={0.5 + (i % 4) * 0.12} />
-      ))}
-    </svg>
-  );
-}
 
 function DoorIcon({ kind }: { kind: "file" | "chart" }) {
   return kind === "file" ? (
@@ -254,11 +229,11 @@ export function Landing() {
           Eight hypothesized trading patterns, not types of people. Seven are habits; one is the disciplined benchmark.
         </p>
         <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PERSONAS.map(([name, line, color], i) => (
-            <li key={name} className="rounded-2xl border border-line bg-surface-1 p-5">
-              <Swarm color={color} seed={i + 1} />
-              <p className="mt-3 font-medium">{name}</p>
-              <p className="mt-1 text-sm text-ink-dim">{line}</p>
+          {PERSONAS.map((p) => (
+            <li key={p.key} className="rounded-2xl border border-line bg-surface-1 p-5">
+              <PersonaAvatar persona={p.key} size={56} />
+              <p className="mt-3 font-medium">{p.name}</p>
+              <p className="mt-1 text-sm text-ink-dim">{p.line}</p>
             </li>
           ))}
         </ul>
