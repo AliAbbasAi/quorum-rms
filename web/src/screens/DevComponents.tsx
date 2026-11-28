@@ -51,7 +51,7 @@ export function DevComponents() {
   return (
     <div className="space-y-12">
       <div>
-        <h1 className="text-3xl font-medium">Components</h1>
+        <h1 className="font-display text-4xl font-black">Components</h1>
         <p className="mt-2 text-ink-dim">Every state of the DESIGN §7 set. All values on this page are synthetic samples.</p>
       </div>
       <Section title="Button">

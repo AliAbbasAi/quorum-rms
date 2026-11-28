@@ -509,3 +509,30 @@ test("size by risk, size slider, positions bar and use-these-levels", async ({ p
   await expect(order.getByText(/Reward : risk 2\.00/)).toBeVisible();
   await noAxeViolations(page, "ticket in risk mode with a selected risk tool");
 });
+
+test("study mode: progress and sound switches hidden, no XP, until ?study=0", async ({ page }) => {
+  await page.goto("/sim?study=1");
+  await expect(page.getByText("Study mode")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Progress" })).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Sound" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /Discipline level/ })).toHaveCount(0);
+  await page.goto("/sim"); // stays on in this browser
+  await expect(page.getByText("Study mode")).toBeVisible();
+  await noAxeViolations(page, "study mode");
+  await page.goto("/sim?study=0");
+  await expect(page.getByRole("switch", { name: "Progress" })).toBeVisible();
+});
+
+test("phone: the drawing tools fold into one menu button", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/sim");
+  await page.getByRole("button", { name: "Start session" }).click();
+  await expect(page.getByText(/0 h of \d+ h replayed/)).toBeVisible();
+  const menu = page.getByRole("button", { name: "Drawing tools: Cursor" });
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("toolbar", { name: "Drawing tools" }).getByRole("button", { name: "Rectangle" }).click();
+  await expect(page.getByRole("button", { name: "Drawing tools: Rectangle" })).toHaveAttribute("aria-expanded", "false");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await noAxeViolations(page, "phone terminal");
+});

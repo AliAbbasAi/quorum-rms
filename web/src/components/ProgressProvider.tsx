@@ -4,6 +4,8 @@
  */
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
+import { STUDY_MODE } from "../lib/study";
+
 const KEY = "quorum.progress";
 const SEEN = "quorum.levelups";
 
@@ -15,7 +17,8 @@ interface ProgressCtx {
 const Ctx = createContext<ProgressCtx>({ enabled: true, setEnabled: () => {} });
 
 export function ProgressProvider({ children }: { children: ReactNode }) {
-  const [enabled, setState] = useState(() => localStorage.getItem(KEY) !== "off");
+  // study mode (D-044): the progress layer stays off so it cannot bias participants' ratings
+  const [enabled, setState] = useState(() => !STUDY_MODE && localStorage.getItem(KEY) !== "off");
   const setEnabled = useCallback((on: boolean) => {
     localStorage.setItem(KEY, on ? "on" : "off");
     setState(on);

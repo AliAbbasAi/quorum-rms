@@ -1,8 +1,9 @@
 /**
  * Drawing tool rail (CHART_SPEC §1): a slim vertical toolbar on the chart's left edge, like a
- * charting platform. Every button has a text label for screen readers and a tooltip.
+ * charting platform. Every button has a text label for screen readers and a tooltip. On phones the
+ * rail folds into one button showing the current tool, which opens the tools as a grid (PD-6).
  */
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import type { Tool } from "./chart/geometry";
 
@@ -39,8 +40,8 @@ export const TOOL_LABELS: [Tool, string][] = [
 ];
 
 function RailButton({
-  label, pressed, onClick, children, disabled,
-}: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  label, pressed, onClick, children, disabled, big,
+}: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode; disabled?: boolean; big?: boolean }) {
   return (
     <button
       type="button"
@@ -49,7 +50,7 @@ function RailButton({
       aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
-      className={`grid h-8 w-8 place-items-center rounded-md disabled:opacity-40 ${
+      className={`grid ${big ? "h-11 w-11" : "h-8 w-8"} place-items-center rounded-md disabled:opacity-40 ${
         pressed ? "bg-surface-3 text-cyan" : "text-ink-dim hover:bg-surface-2 hover:text-ink"
       }`}
     >
@@ -67,14 +68,27 @@ export function ChartTools({
   hidden: boolean; onHidden: (v: boolean) => void;
   onClear: () => void; count: number;
 }) {
-  return (
-    <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className="flex flex-col gap-0.5 border-r border-line p-1">
-      {TOOL_LABELS.map(([t, label]) => (
-        <RailButton key={t} label={label} pressed={tool === t} onClick={() => onTool(t)}>
-          {ICONS[t]}
-        </RailButton>
-      ))}
-      <span className="my-1 h-px bg-line" aria-hidden="true" />
+  const [open, setOpen] = useState(false);
+  const menuId = useId();
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  const current = TOOL_LABELS.find(([t]) => t === tool)?.[1] ?? "Cursor";
+  const extras = (
+    <>
       <RailButton label="Magnet: snap to open, high, low or close (or hold Ctrl)" pressed={magnet} onClick={() => onMagnet(!magnet)}>
         <svg {...S}><path d="M6 4v8a6 6 0 0 0 12 0V4M6 8h4M14 8h4" /></svg>
       </RailButton>
@@ -87,6 +101,56 @@ export function ChartTools({
       <RailButton label={`Delete all drawings (${count})`} onClick={onClear} disabled={count === 0}>
         <svg {...S}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></svg>
       </RailButton>
-    </div>
+    </>
+  );
+  return (
+    <>
+      <div role="toolbar" aria-label="Drawing tools" aria-orientation="vertical" className="hidden flex-col gap-0.5 border-r border-line p-1 sm:flex">
+        {TOOL_LABELS.map(([t, label]) => (
+          <RailButton key={t} label={label} pressed={tool === t} onClick={() => onTool(t)}>
+            {ICONS[t]}
+          </RailButton>
+        ))}
+        <span className="my-1 h-px bg-line" aria-hidden="true" />
+        {extras}
+      </div>
+      {/* phones: one button, the tools open as a grid over the chart */}
+      <div ref={wrap} className="relative border-r border-line p-1 sm:hidden">
+        <button
+          type="button"
+          aria-label={`Drawing tools: ${current}`}
+          aria-expanded={open}
+          aria-controls={menuId}
+          onClick={() => setOpen((o) => !o)}
+          className={`grid h-11 w-11 place-items-center rounded-md ${open || tool !== "none" ? "bg-surface-3 text-cyan" : "text-ink-dim"}`}
+        >
+          {ICONS[tool]}
+        </button>
+        {open && (
+          <div
+            id={menuId}
+            role="toolbar"
+            aria-label="Drawing tools"
+            className="absolute left-full top-1 z-30 ml-1 grid w-[13.5rem] grid-cols-4 gap-1 rounded-xl border border-line bg-surface-1 p-2 shadow-lg"
+          >
+            {TOOL_LABELS.map(([t, label]) => (
+              <RailButton
+                key={t}
+                label={label}
+                pressed={tool === t}
+                onClick={() => {
+                  onTool(t);
+                  setOpen(false);
+                }}
+                big
+              >
+                {ICONS[t]}
+              </RailButton>
+            ))}
+            {extras}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

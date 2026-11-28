@@ -26,7 +26,6 @@ function Bar({ r, lead, strong, onOpen, hint }: { r: MetricResult; lead: boolean
       <button
         type="button"
         onClick={() => onOpen(r)}
-        aria-label={`${r.label}: ${v.toFixed(2)} on a 0 to 1 scale${partial ? `, ${partial}` : ""}`}
         className="grid w-full grid-cols-[minmax(0,14rem)_1fr_3rem_3rem] items-center gap-4 rounded-md px-3 py-3 text-left transition-colors hover:bg-surface-1"
       >
         <span className="min-w-0">
@@ -40,7 +39,11 @@ function Bar({ r, lead, strong, onOpen, hint }: { r: MetricResult; lead: boolean
             style={{ width: `${Math.max(2, shown * 100)}%` }}
           />
         </span>
-        <span className={`num justify-self-end text-sm ${strong ? "text-ink" : "text-ink-dim"}`}>{shown.toFixed(2)}</span>
+        <span className={`num justify-self-end text-sm ${strong ? "text-ink" : "text-ink-dim"}`}>
+          {shown.toFixed(2)}
+          {/* the visible text is the accessible name (WCAG 2.5.3); the scale is said, not shown */}
+          <span className="sr-only"> on a 0 to 1 scale</span>
+        </span>
         <span className="justify-self-end" title={coverage !== undefined && coverage !== null ? `${Math.round(coverage * 100)}% of its inputs measurable` : undefined}>
           <StrengthDots strength={r.measured.evidence_strength} />
         </span>

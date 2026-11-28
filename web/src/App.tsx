@@ -7,6 +7,7 @@ import { SoundProvider } from "./components/SoundProvider";
 import { ToastProvider } from "./components/ToastFeedback";
 import { match, usePath } from "./lib/router";
 import { Landing } from "./screens/Landing";
+import { NotFound } from "./screens/NotFound";
 
 // Every screen but the landing loads on demand, so the first page stays light (DESIGN.md §6).
 const AccountScreen = lazy(() => import("./screens/Analytics").then((m) => ({ default: m.AccountScreen })));
@@ -39,12 +40,7 @@ function Routes() {
   if (path === "/sim") return <SimStartScreen />;
   if ((p = match("/sim/:id", path))) return <TerminalScreen id={p.id as string} />;
   if (path === "/dev/components") return <DevComponents />;
-  return (
-    <div>
-      <h1 className="text-2xl font-medium">Page not found</h1>
-      <p className="mt-2 text-ink-dim">That address does not exist here.</p>
-    </div>
-  );
+  return <NotFound />;
 }
 
 export default function App() {

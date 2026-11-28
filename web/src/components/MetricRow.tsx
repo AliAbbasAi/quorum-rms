@@ -27,7 +27,6 @@ export function MetricRow({ r, hint, onOpen }: Props) {
         type="button"
         onClick={() => onOpen(r)}
         className="grid w-full grid-cols-[1fr_auto] items-baseline gap-x-6 gap-y-1 px-4 py-4 text-left transition-colors hover:bg-surface-1 sm:grid-cols-[1fr_11rem_14rem_4rem]"
-        aria-label={`${r.label}: ${computed ? formatValue(m.value as number, m.unit) : (m.reason ?? "not measurable")}`}
       >
         <span className="min-w-0">
           <span className="block text-sm text-ink">{r.label}</span>
@@ -39,7 +38,10 @@ export function MetricRow({ r, hint, onOpen }: Props) {
             {refs > 0 ? ` · ${refs} trade${refs === 1 ? "" : "s"} behind this` : ""}
           </span>
         </span>
-        <span className="num justify-self-end whitespace-nowrap text-lg text-ink">{computed ? formatValue(shown ?? 0, m.unit) : "—"}</span>
+        {/* the visible text is the accessible name (WCAG 2.5.3) */}
+        <span className="num justify-self-end whitespace-nowrap text-lg text-ink">
+          {computed ? formatValue(shown ?? 0, m.unit) : <span aria-label={m.reason ?? "not measurable"}>—</span>}
+        </span>
         <span className="num hidden justify-self-end whitespace-nowrap text-xs text-ink-dim sm:block">
           {computed && ci ? `${formatValue(ci.low, m.unit)} to ${formatValue(ci.high, m.unit)}` : ""}
         </span>

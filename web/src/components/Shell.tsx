@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { Link, usePath } from "../lib/router";
 import { Mark } from "./Mark";
+import { STUDY_MODE } from "../lib/study";
 import { useProgress } from "./ProgressProvider";
 import { useSound } from "./SoundProvider";
 
@@ -76,10 +77,16 @@ export function Shell({ children }: { children: ReactNode }) {
               })}
             </nav>
           )}
-          <span className="flex items-center gap-1">
-            <Switch on={progress.enabled} set={progress.setEnabled} label="Progress" />
-            <Switch on={enabled} set={setEnabled} label="Sound" />
-          </span>
+          {STUDY_MODE ? (
+            <span className="rounded-full border border-line px-3 py-1 text-xs text-ink-dim" title="Progress and sounds are off for the study">
+              Study mode
+            </span>
+          ) : (
+            <span className="flex items-center gap-1">
+              <Switch on={progress.enabled} set={progress.setEnabled} label="Progress" />
+              <Switch on={enabled} set={setEnabled} label="Sound" />
+            </span>
+          )}
         </div>
       </header>
       <main id="main" className={`${frame} w-full flex-1 ${terminal ? "py-3" : "py-10"}`}>

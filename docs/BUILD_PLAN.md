@@ -148,6 +148,11 @@ Scope: one information architecture for the whole product with the trading termi
 Tests: e2e and axe on every screen; Lighthouse accessibility ≥ 90; existing behaviour unchanged unless a feature is deliberately removed (logged in DECISIONS).
 DoD: Ali signs off the design from screenshots and a live walkthrough before the face-validity study starts.
 
+PD-1 to PD-6 (2026-11-27 to 2026-11-28, D-041 to D-044): landing, Binance-style terminal and drawing engine, Door A
+flow, progress layer, profile and history, expressive persona characters, study mode, phone polish. Backend 493 passed,
+web unit 60, e2e 17 with axe, Lighthouse accessibility 100 on all 13 screens, lint clean. **Remaining for PD DoD:**
+Ali's sign-off from `docs/design/SIGNOFF.md` and a live walkthrough.
+
 ## P7 — Report + validation
 Scope: WeasyPrint PDF; `research/PROVENANCE.md` (archetype → bias → source → rule); historical replay comparison write-up (facts vs model output vs interpretation, separated); face-validity study protocol, consent form, survey, results analysis script.
 DoD: PDF exports for a real session; study run with real participants; results reported as observed, including null results.

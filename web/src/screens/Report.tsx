@@ -37,16 +37,18 @@ function Section({ id, title, lead, children }: { id: string; title: string; lea
   );
 }
 
-function Tile({ label, children, onOpen, aria }: { label: string; children: ReactNode; onOpen?: () => void; aria?: string }) {
+function Tile({ label, children, onOpen }: { label: string; children: ReactNode; onOpen?: () => void }) {
+  // the visible text is the accessible name (WCAG 2.5.3); the action is added as hidden text
   const body = (
     <>
       <span className="block text-xs text-ink-dim">{label}</span>
       <span className="mt-2 block">{children}</span>
+      {onOpen && <span className="sr-only">. Show the evidence</span>}
     </>
   );
   const cls = "block h-full w-full rounded-2xl border border-line bg-surface-1 p-5 text-left";
   return onOpen ? (
-    <button type="button" onClick={onOpen} aria-label={aria} className={`${cls} transition-colors hover:border-ink-dim`}>
+    <button type="button" onClick={onOpen} className={`${cls} transition-colors hover:border-ink-dim`}>
       {body}
     </button>
   ) : (
@@ -110,7 +112,6 @@ export function ReportScreen({ id }: { id: string }) {
           <Tile
             label="Strongest pattern"
             onOpen={top ? () => setDrawer(top) : undefined}
-            aria={top ? `Strongest pattern: ${top.label}, ${(top.measured.value ?? 0).toFixed(2)} on a 0 to 1 scale. Show the evidence` : undefined}
           >
             {top ? (
               <>
@@ -129,7 +130,6 @@ export function ReportScreen({ id }: { id: string }) {
           <Tile
             label="Edge (expectancy per trade)"
             onOpen={expectancy && isComputed(expectancy) ? () => setDrawer(expectancy) : undefined}
-            aria={expectancy && isComputed(expectancy) ? `Expectancy ${formatValue(expectancy.measured.value as number, expectancy.measured.unit)}. Show the evidence` : undefined}
           >
             {expectancy && isComputed(expectancy) ? (
               <>
