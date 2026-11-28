@@ -91,20 +91,30 @@ activity or risk (a design that rewards trading more would build the very leaks 
 An original character made of the same particles (working name **"Quo"**): a small glowing creature that can
 assemble, jump, wobble, and burst. It reacts to progress moments and explains empty states. **No likeness to any
 existing mascot** (not a bird, not green-owl-shaped); designed from scratch. The 8 personas become characters in the
-same particle language. Built in PD-5 (`components/PersonaAvatar.tsx`, `lib/personas.ts`): the colour carries one
-meaning, **amber for the seven habit patterns, cyan for the Stable Professional benchmark**; each character is told
-apart by how it moves, and the movement is the habit (Revenge flinches then lunges bigger; Hopium floats up while pieces
-drip away; Scalper buzzes; Momentum chases a spark that stays ahead; Hesitant edges toward a line and backs off;
-Post-Drawdown stays small and low; Narrative sits inside its own orbiting story; Stable breathes in neat rings). All
-eight are on `/dev/components`.
+same family. PD-5 first drew them as particle avatars (amber habits, cyan benchmark); D-043 replaced those with the
+expressive characters below. All eight are on `/dev/components` with a strength slider and their reactions.
 
-**Expressive characters (D-043, in progress).** Ali's character spec replaces the particle avatars with small mascots
-(eyes, mouth, body, signature pose, own colour), layered SVG with soft 3D shading, animated with Motion. Prototype:
-**Revenge Trader** (`components/characters/RevengeTrader.tsx`) in the landing gallery, which is now selectable (hover:
-the character looks at the pointer; select: crouch, jump, fist pump, shout, and a detail panel with the indices Quorum
-measures for the pattern and its literature). Sizes: gallery 104 px (120 selected), detail 180 px, phone about 104 px.
-Its expression follows the pattern's own measured index (`revenge_tendency`) when one is given; neutral otherwise.
-Idle loops pause off screen and under reduced motion. The other seven wait for Ali's approval.
+**Expressive characters (D-043, built; approved by Ali 2026-11-28).** The particle avatars are replaced by eight small
+mascots drawn as layered SVG with soft 3D shading and animated with Motion (`components/characters/`, shared pieces in
+`kit.tsx`: shaded fills, glow, ground shadow, eyes that track the pointer, blink and do the persona's own gaze). Each
+has its own colour, a signature pose and a signature motion that is the habit:
+
+| Persona | Character | Idle | Selected |
+|---|---|---|---|
+| Revenge Trader | red, flame hair, fists | leans in, impatient hops, darting eyes | crouch, jump, fist pump, shout |
+| Hopium Holder | lavender marshmallow sprite on a cloud, halo (not a bird or owl) | slow float, eyes up, sparkles | drifts up, happy closed eyes, halo turns |
+| Hyper Scalper | yellow sprinter, spikes, see-through shades | quick bounces, legs pumping, flicking eyes | zips forward and back |
+| Momentum Chaser | green, horns, snout, rising arrow ahead | leans toward the arrow, eager bob | leaps after it |
+| Hesitant Perfectionist | white cat, round glasses, tablet, "?" | head tilt, glance aside, long pauses | step forward, stop, step back, nod |
+| Post-Drawdown Cautious | hooded cloak, small ears, shield | small breaths, guarded lid, steps back | raises the shield, shrinks, peeks |
+| Narrative Maxi | kid with messy hair, glasses, book, lightbulb | talks, wags a finger, bulb flickers | jumps as the bulb lights up |
+| Stable Professional | white robot, visor, cyan ring | floats, breathes, eyes closed, slow ring | opens its eyes, nods twice |
+
+Hover: the head and eyes turn to the pointer. Expression strength follows the persona's own first measured index in the
+report (`characterStrength`, lib/personas.ts), neutral when not measured; shown as pattern strength, never an emotion.
+Where they appear: landing gallery (selectable, detail panel), profile (closest persona, you vs personas), ensemble
+tiles. Sizes: gallery 104 px (120 selected), detail 180 px, profile 64 px, lists 32-44 px. Idle loops pause off screen;
+reduced motion gives still poses.
 
 Built (PD-4, `components/Quo.tsx`): a rounded droplet of ~300 particles (520 when large) with a traced outline and a
 brighter core, two ink eyes that blink, and a small spark orbiting its head. Moods: **idle** (breathes and bobs),

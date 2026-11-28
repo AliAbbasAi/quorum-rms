@@ -81,12 +81,13 @@ describe("ema (B11: only from candles on screen)", () => {
 });
 
 describe("persona characters", () => {
-  it("cover exactly the backend persona files, with one benchmark in cyan", async () => {
+  it("cover exactly the backend persona files, each with its own character", async () => {
     const { PERSONAS } = await import("./personas");
     const files = Object.keys(import.meta.glob("../../../backend/src/quorum/ensemble/personas/*.yaml"))
       .map((f) => f.split("/").pop()!.replace(".yaml", ""))
       .sort();
     expect(PERSONAS.map((p) => p.key).sort()).toEqual(files);
-    expect(PERSONAS.filter((p) => p.tone === "cyan").map((p) => p.key)).toEqual(["stable_professional"]);
+    const { CHARACTERS } = await import("../components/characters/PersonaCharacter");
+    expect(Object.keys(CHARACTERS).sort()).toEqual(files); // every persona has its own character
   });
 });

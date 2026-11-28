@@ -3,7 +3,7 @@
  * pattern; they never label you. Shown only when the session gate passes (METRICS.md §1).
  */
 import type { Comparison, Measured } from "../api/client";
-import { PersonaAvatar } from "./PersonaAvatar";
+import { PersonaCharacter } from "./characters/PersonaCharacter";
 
 const val = (m: Measured | null | undefined) => (m && m.status === "computed" && m.value != null ? m.value : null);
 
@@ -14,7 +14,7 @@ const LABEL_TEXT: Record<string, string> = {
   none: "No pattern stands out",
 };
 
-export function PersonaCompare({ c, title }: { c: Comparison; title: string }) {
+export function PersonaCompare({ c, title, strengths }: { c: Comparison; title: string; strengths?: Record<string, number | null> }) {
   const shown = c.scores.filter((s) => s.shown);
   const max = Math.max(0.0001, ...shown.map((s) => val(s.similarity) ?? 0));
   const unit = c.method === "policy_fit" ? "typical probability of your actions" : "similarity 0-1";
@@ -29,7 +29,7 @@ export function PersonaCompare({ c, title }: { c: Comparison; title: string }) {
             return (
               <li key={s.persona} className="grid grid-cols-[minmax(0,14rem)_1fr_3rem] items-center gap-3 text-sm">
                 <span className={`flex min-w-0 items-center gap-2 ${i === 0 ? "text-ink" : "text-ink-dim"}`}>
-                  <PersonaAvatar persona={s.persona} size={i === 0 ? 40 : 28} />
+                  <PersonaCharacter persona={s.persona} size={i === 0 ? 44 : 32} strength={strengths?.[s.persona] ?? null} />
                   <span className="truncate">{s.display}</span>
                 </span>
                 <span className="relative h-2 rounded-full bg-surface-2" aria-hidden="true">

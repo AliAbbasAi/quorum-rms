@@ -7,7 +7,7 @@ import { Suspense, lazy, useState } from "react";
 
 import { api, type EnsembleRunOut, type Measured as M } from "../api/client";
 import { Button } from "../components/Button";
-import { PersonaAvatar } from "../components/PersonaAvatar";
+import { PersonaCharacter } from "../components/characters/PersonaCharacter";
 import { ErrorNote, Loading } from "../components/Shell";
 import { Panel } from "../components/TerminalParts";
 import { useTitle } from "../lib/router";
@@ -59,7 +59,7 @@ function PersonaTile({ r }: { r: Reaction }) {
     <article className="rounded-2xl border border-line bg-surface-1 p-4" aria-label={r.display}>
       <header className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-3">
-          <PersonaAvatar persona={r.agent_key} size={44} />
+          <PersonaCharacter persona={r.agent_key} size={52} />
           <h3 className="font-medium">{r.display}</h3>
         </span>
         <span className={`text-xs ${r.status === "ok" ? "text-ink-dim" : "text-amber"}`}>{STATUS_LABEL[r.status] ?? r.status}</span>

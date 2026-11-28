@@ -8,7 +8,7 @@ import { useRef, useState, type PointerEvent } from "react";
 
 import { INDEX_TEXT } from "../lib/explain";
 import { PERSONAS, PERSONA_BY_KEY } from "../lib/personas";
-import { HAS_CHARACTER, PersonaCharacter } from "./characters/PersonaCharacter";
+import { PersonaCharacter } from "./characters/PersonaCharacter";
 
 const INDEX_NAME: Record<string, string> = {
   revenge_tendency: "Post-loss re-entry",
@@ -56,7 +56,6 @@ export function PersonaGallery() {
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {PERSONAS.map((p) => {
           const on = selected === p.key;
-          const expressive = HAS_CHARACTER.has(p.key);
           return (
             <li key={p.key}>
               <button
@@ -78,7 +77,7 @@ export function PersonaGallery() {
                 <span className="grid h-[112px] place-items-center sm:h-[128px]" aria-hidden="true">
                   <PersonaCharacter
                     persona={p.key}
-                    size={expressive ? (on ? 120 : 104) : 96}
+                    size={on ? 120 : 104}
                     strength={null}
                     hovered={hover === p.key}
                     reacting={reacting === p.key}
@@ -109,7 +108,7 @@ export function PersonaGallery() {
               <div className="grid place-items-center" aria-hidden="true">
                 <PersonaCharacter
                   persona={meta.key}
-                  size={HAS_CHARACTER.has(meta.key) ? 180 : 140}
+                  size={180}
                   strength={null}
                   hovered={false}
                   reacting={reacting === meta.key}

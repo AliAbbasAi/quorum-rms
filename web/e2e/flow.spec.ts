@@ -14,9 +14,11 @@ const SAMPLE = path.resolve(import.meta.dirname, "../../data/synthetic/fixtures/
 
 async function noAxeViolations(page: Page, where: string) {
   // Judge the resting state: wait until no element is mid-fade (0 < opacity < 1). Elements at 0 are
-  // hidden on purpose (the landing's doors before you scroll) and are not waited for.
+  // hidden on purpose (the landing's doors before you scroll) and are not waited for. Decorative
+  // aria-hidden art (the persona characters' sparkles and flickers) loops forever and is skipped.
   await page.waitForFunction(() =>
     [...document.querySelectorAll<HTMLElement>("[style*='opacity']")].every((e) => {
+      if (e.closest("[aria-hidden='true']")) return true;
       const o = parseFloat(getComputedStyle(e).opacity);
       return o >= 1 || o <= 0;
     }),

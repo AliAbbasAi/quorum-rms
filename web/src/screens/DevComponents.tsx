@@ -5,8 +5,7 @@ import { useState } from "react";
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
-import { RevengeTrader } from "../components/characters/RevengeTrader";
-import { PersonaAvatar } from "../components/PersonaAvatar";
+import { PersonaCharacter } from "../components/characters/PersonaCharacter";
 import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { Quo } from "../components/Quo";
@@ -104,20 +103,8 @@ export function DevComponents() {
         </div>
       </Section>
 
-      <Section title="Revenge Trader prototype (D-043)">
-        <RevengeStates />
-      </Section>
-
-      <Section title="Persona characters">
-        <ul className="grid grid-cols-2 gap-4 rounded-lg border border-line p-6 sm:grid-cols-4">
-          {PERSONAS.map((p) => (
-            <li key={p.key} className="grid justify-items-center gap-2 text-center">
-              <PersonaAvatar persona={p.key} size={112} />
-              <span className="text-sm">{p.name}</span>
-              <span className="text-xs text-ink-dim">{p.motion}</span>
-            </li>
-          ))}
-        </ul>
+      <Section title="Persona characters (D-043)">
+        <CharacterStates />
       </Section>
 
       <Section title="Quo and the level-up moment">
@@ -146,46 +133,41 @@ function QuoStates() {
   );
 }
 
-function RevengeStates() {
+function CharacterStates() {
   const reduce = Boolean(useReducedMotion());
   const [strength, setStrength] = useState(0.35);
   const [measured, setMeasured] = useState(true);
   const [reacting, setReacting] = useState(false);
   return (
-    <div className="grid gap-6 rounded-lg border border-line p-6 md:grid-cols-[1fr_16rem]">
-      <div className="flex flex-wrap items-end justify-around gap-6">
-        {[
-          ["Gallery", 104],
-          ["Detail", 180],
-          ["Phone", 84],
-        ].map(([label, size]) => (
-          <figure key={label} className="grid justify-items-center gap-2">
-            <RevengeTrader size={size as number} strength={measured ? strength : null} hovered={false} reacting={reacting} look={null} reduced={reduce} />
-            <figcaption className="text-xs text-ink-dim">
-              {label} · {size}px
-            </figcaption>
-          </figure>
-        ))}
-      </div>
-      <div className="grid content-start gap-4 text-sm">
-        <label className="grid gap-2">
-          <span className="text-ink-dim">Post-loss re-entry index (sample value, not your data)</span>
+    <div className="grid gap-6 rounded-lg border border-line p-6">
+      <div className="flex flex-wrap items-center gap-6 text-sm">
+        <label className="flex items-center gap-3">
+          <span className="text-ink-dim">Pattern index (sample value, not your data)</span>
           <input type="range" min={0} max={1} step={0.05} value={strength} disabled={!measured} onChange={(e) => setStrength(Number(e.target.value))} />
-          <span className="num">{measured ? strength.toFixed(2) : "not measured"}</span>
+          <span className="num w-24">{measured ? strength.toFixed(2) : "not measured"}</span>
         </label>
         <label className="flex items-center gap-2">
-          <input type="checkbox" checked={!measured} onChange={(e) => setMeasured(!e.target.checked)} /> Not measured (neutral pose)
+          <input type="checkbox" checked={!measured} onChange={(e) => setMeasured(!e.target.checked)} /> Not measured
         </label>
         <Button
           variant="secondary"
           onClick={() => {
             setReacting(true);
-            window.setTimeout(() => setReacting(false), 800);
+            window.setTimeout(() => setReacting(false), 1300);
           }}
         >
-          Play the selection reaction
+          Play the selection reactions
         </Button>
       </div>
+      <ul className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+        {PERSONAS.map((p) => (
+          <li key={p.key} className="grid justify-items-center gap-2 text-center">
+            <PersonaCharacter persona={p.key} size={120} strength={measured ? strength : null} reacting={reacting} reduced={reduce} />
+            <span className="text-sm">{p.name}</span>
+            <span className="text-xs text-ink-dim">{p.motion}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
