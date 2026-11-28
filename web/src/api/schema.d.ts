@@ -515,6 +515,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overall */
+        get: operations["overall_api_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/progress/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One */
+        get: operations["one_api_progress_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -577,6 +611,26 @@ export interface paths {
         put?: never;
         /** Ingest */
         post: operations["ingest_api_uploads__upload_id__ingest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sessions
+         * @description Stored sessions, newest first (PD-5 history). Read-only.
+         */
+        get: operations["list_sessions_api_sessions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -823,6 +877,28 @@ export interface components {
             flagged_share_of_loss: components["schemas"]["Measured"];
             /** Finding */
             finding: string;
+        };
+        /** Award */
+        Award: {
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+            /** Points */
+            points: number;
+        };
+        /** Badge */
+        Badge: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Earned */
+            earned: boolean;
+            /** Detail */
+            detail: string;
         };
         /** Body_upload_api_uploads_post */
         Body_upload_api_uploads_post: {
@@ -1699,6 +1775,24 @@ export interface components {
             /** Max Days */
             max_days: number | null;
         };
+        /** PositionFillOut */
+        PositionFillOut: {
+            /** Time */
+            time: number;
+            /**
+             * Effect
+             * @enum {string}
+             */
+            effect: "open" | "add" | "reduce" | "close";
+            /** Qty */
+            qty: number;
+            /** Price */
+            price: number;
+            /** Fee */
+            fee: number;
+            /** Realized */
+            realized: number | null;
+        };
         /** PositionOut */
         PositionOut: {
             /**
@@ -1722,6 +1816,12 @@ export interface components {
             liquidation_price: number | null;
             /** Margin */
             margin: number;
+            /** Opened Time */
+            opened_time: number;
+            /** Realized */
+            realized: number;
+            /** Fills */
+            fills: components["schemas"]["PositionFillOut"][];
         };
         /**
          * ProfileProvenance
@@ -1764,6 +1864,23 @@ export interface components {
              * @enum {string}
              */
             mode: "breach" | "reward_condition";
+        };
+        /** ProgressOut */
+        ProgressOut: {
+            /** Xp */
+            xp: number;
+            /** Level */
+            level: number;
+            /** Level Start */
+            level_start: number;
+            /** Next Level At */
+            next_level_at: number;
+            /** Sessions */
+            sessions: number;
+            /** Streaks */
+            streaks: components["schemas"]["Streak"][];
+            /** Badges */
+            badges: components["schemas"]["Badge"][];
         };
         /** PropIn */
         PropIn: {
@@ -2005,6 +2122,25 @@ export interface components {
             trading_day_counts: "opened" | "closed";
             provenance: components["schemas"]["ProfileProvenance"] | null;
         };
+        /** RunProgressOut */
+        RunProgressOut: {
+            /** Run Id */
+            run_id: string;
+            /** Awards */
+            awards: components["schemas"]["Award"][];
+            /** Xp */
+            xp: number;
+            /** Xp Before */
+            xp_before: number;
+            /** Xp After */
+            xp_after: number;
+            /** Level Before */
+            level_before: number;
+            /** Level After */
+            level_after: number;
+            /** Notes */
+            notes: string[];
+        };
         /** Scenario */
         Scenario: {
             /** Event Id */
@@ -2046,6 +2182,35 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * SessionListItem
+         * @description One stored session in the history list (PD-5): identity and counts, no metrics.
+         */
+        SessionListItem: {
+            /** Session Id */
+            session_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "upload" | "simulator";
+            /** Title */
+            title: string;
+            /** Preset */
+            preset: string;
+            /**
+             * Data Origin
+             * @enum {string}
+             */
+            data_origin: "real" | "synthetic";
+            /** N Trades */
+            n_trades: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -2221,6 +2386,17 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** Streak */
+        Streak: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Current */
+            current: number;
+            /** Best */
+            best: number;
         };
         /**
          * TimelinePoint
@@ -3470,6 +3646,57 @@ export interface operations {
             };
         };
     };
+    overall_api_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
+                };
+            };
+        };
+    };
+    one_api_progress_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunProgressOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -3576,6 +3803,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IngestFailure"];
+                };
+            };
+        };
+    };
+    list_sessions_api_sessions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

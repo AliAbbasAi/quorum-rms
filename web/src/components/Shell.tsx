@@ -1,12 +1,22 @@
 import type { ReactNode } from "react";
 
 import { Link, usePath } from "../lib/router";
+import { Mark } from "./Mark";
+import { STUDY_MODE } from "../lib/study";
+import { useProgress } from "./ProgressProvider";
 import { useSound } from "./SoundProvider";
+
+const MAIN: [string, string][] = [
+  ["/sim", "Simulator"],
+  ["/upload", "Upload"],
+  ["/ensemble", "Personas"],
+  ["/sessions", "History"],
+];
 
 const TABS: [string, string][] = [
   ["preview", "Preview"],
   ["reveal", "Reveal"],
-  ["report", "Report"],
+  ["report", "Profile"],
   ["prop", "Prop check"],
   ["analytics", "Analytics"],
 ];
@@ -14,7 +24,11 @@ const TABS: [string, string][] = [
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePath();
   const { enabled, setEnabled } = useSound();
+  const progress = useProgress();
   const sessionId = path.match(/^\/s\/([^/]+)/)?.[1];
+  // the simulator terminal uses the whole width, like a trading platform (DESIGN.md §2.2)
+  const terminal = /^\/sim\/[^/]+/.test(path);
+  const frame = terminal ? "w-full px-3" : "mx-auto max-w-6xl px-6";
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -22,14 +36,29 @@ export function Shell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-4">
-          <Link href="/" className="flex items-center gap-2 text-lg font-medium" aria-label="Quorum home">
-            <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-              <circle cx="16" cy="16" r="8" fill="none" stroke="var(--color-cyan)" strokeWidth="3" />
-              <path d="M20 20l5 5" stroke="var(--color-cyan)" strokeWidth="3" strokeLinecap="round" />
-            </svg>
-            Quorum
-          </Link>
+        <div className={`${frame} flex items-center justify-between gap-6 ${terminal ? "py-2" : "py-4"}`}>
+          <span className="flex items-center gap-6">
+            <Link href="/" className="flex items-center gap-2 font-display text-lg font-black" aria-label="Quorum home">
+              <Mark /> Quorum
+            </Link>
+            {!sessionId && (
+              <nav aria-label="Main" className="hidden gap-1 sm:flex">
+                {MAIN.map(([href, label]) => {
+                  const active = path === href || path.startsWith(`${href}/`);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      className={`rounded-md px-3 py-2 text-sm ${active ? "text-ink" : "text-ink-dim hover:text-ink"}`}
+                    >
+                      {label}
+                    </Link>
+                  );
+                })}
+              </nav>
+            )}
+          </span>
           {sessionId && (
             <nav aria-label="Session" className="hidden gap-1 sm:flex">
               {TABS.map(([slug, label]) => {
@@ -48,29 +77,45 @@ export function Shell({ children }: { children: ReactNode }) {
               })}
             </nav>
           )}
-          <button
-            type="button"
-            role="switch"
-            aria-checked={enabled}
-            onClick={() => setEnabled(!enabled)}
-            className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm text-ink-dim hover:text-ink"
-          >
-            <span className={`relative h-5 w-9 rounded-full ${enabled ? "bg-cyan" : "bg-line"}`} aria-hidden="true">
-              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-[left] ${enabled ? "left-4.5" : "left-0.5"}`} />
+          {STUDY_MODE ? (
+            <span className="rounded-full border border-line px-3 py-1 text-xs text-ink-dim" title="Progress and sounds are off for the study">
+              Study mode
             </span>
-            Sound
-          </button>
+          ) : (
+            <span className="flex items-center gap-1">
+              <Switch on={progress.enabled} set={progress.setEnabled} label="Progress" />
+              <Switch on={enabled} set={setEnabled} label="Sound" />
+            </span>
+          )}
         </div>
       </header>
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+      <main id="main" className={`${frame} w-full flex-1 ${terminal ? "py-3" : "py-10"}`}>
         {children}
       </main>
       <footer className="border-t border-line">
-        <p className="mx-auto max-w-6xl px-6 py-4 text-xs text-ink-dim">
-          Not a clinical or psychological assessment. Every number is traceable to the trades that produced it.
+        <p className={`${frame} py-4 text-xs text-ink-dim`}>
+          Patterns in your data, not a diagnosis. Not financial advice. Every number is traceable to the trades that produced it.
         </p>
       </footer>
     </div>
+  );
+}
+
+function Switch({ on, set, label }: { on: boolean; set: (on: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => set(!on)}
+      className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm text-ink-dim hover:text-ink"
+      title={label}
+    >
+      <span className={`relative h-5 w-9 rounded-full ${on ? "bg-cyan" : "bg-line"}`} aria-hidden="true">
+        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-[left] ${on ? "left-4.5" : "left-0.5"}`} />
+      </span>
+      <span className="sr-only sm:not-sr-only">{label}</span>
+    </button>
   );
 }
 

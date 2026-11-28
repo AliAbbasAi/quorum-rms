@@ -12,7 +12,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☑ (live LLM run deferred, D-040) |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☑ |
-| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☐ |
+| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☑ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ (first: live LLM run, D-040) |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
 
@@ -147,6 +147,11 @@ verify by hand: the ETF and CPI event times against primary sources.
 Scope: one information architecture for the whole product with the trading terminal (simulator) as the main screen and analysis / prop check / personas as its panels; final visual design; merge or remove features that do not earn their place; update DESIGN.md first, then implement.
 Tests: e2e and axe on every screen; Lighthouse accessibility ≥ 90; existing behaviour unchanged unless a feature is deliberately removed (logged in DECISIONS).
 DoD: Ali signs off the design from screenshots and a live walkthrough before the face-validity study starts.
+
+PD-1 to PD-6 (2026-11-27 to 2026-11-28, D-041 to D-044): landing, Binance-style terminal and drawing engine, Door A
+flow, progress layer, profile and history, expressive persona characters, study mode, phone polish. Backend 493 passed,
+web unit 60, e2e 17 with axe, Lighthouse accessibility 100 on all 13 screens, lint clean. **PD DoD met:** Ali
+signed off the design on 2026-11-28 (`docs/design/SIGNOFF.md`).
 
 ## P7 — Report + validation
 Scope: WeasyPrint PDF; `research/PROVENANCE.md` (archetype → bias → source → rule); historical replay comparison write-up (facts vs model output vs interpretation, separated); face-validity study protocol, consent form, survey, results analysis script.

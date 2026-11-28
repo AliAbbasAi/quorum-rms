@@ -1,5 +1,8 @@
 /** Drop zone + file picker. Keyboard: the whole zone is a button that opens the picker. */
+import { useReducedMotion } from "motion/react";
 import { useRef, useState, type DragEvent } from "react";
+
+import { Swarm } from "../landing/particles";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm";
 
@@ -11,6 +14,7 @@ interface Props {
 export function UploadDropzone({ onFile, busy = false }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const reduced = Boolean(useReducedMotion());
 
   const drop = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -31,13 +35,16 @@ export function UploadDropzone({ onFile, busy = false }: Props) {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`flex min-h-96 w-full flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-8 text-center transition-colors ${
-          over ? "border-cyan bg-surface-2" : "border-line bg-surface-1 hover:border-ink-dim"
-        } ${busy ? "opacity-60" : ""}`}
+        className={`relative flex min-h-[26rem] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl border border-dashed px-8 text-center transition-colors ${
+          over ? "border-lime bg-surface-2" : "border-line bg-surface-1 hover:border-ink-dim"
+        }`}
       >
-        <span className="text-xl text-ink">{busy ? "Reading your file…" : "Drop your trade history here"}</span>
-        <span className="text-sm text-ink-dim">
-          or press to choose a file. CSV or Excel, from Binance, Bybit, MT5 or any platform
+        <Swarm mode={busy ? "busy" : over ? "over" : "idle"} reduced={reduced} />
+        <span className="relative font-display text-3xl font-black tracking-tight text-ink">
+          {busy ? "Reading your file…" : over ? "Let go." : "Drop your trades here"}
+        </span>
+        <span className="relative max-w-md text-sm text-ink-dim">
+          or press to choose a file. CSV or Excel, from Binance, Bybit, MT5 or any platform. It stays on this computer.
         </span>
       </button>
       <input

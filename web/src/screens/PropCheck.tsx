@@ -18,7 +18,7 @@ export function PropScreen({ id }: { id: string }) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-medium">Would this history pass?</h1>
+        <h1 className="font-display text-4xl font-black">Would this history pass?</h1>
         <p className="mt-2 max-w-3xl text-ink-dim">
           Replays your trades, in order, against an evaluation account&apos;s rules and shows which rule ends the run
           and what behavior came before it. Practice simulation only: no account here is funded.

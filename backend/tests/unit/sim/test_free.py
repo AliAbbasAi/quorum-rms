@@ -234,3 +234,23 @@ def test_resting_order_margin_is_valued_at_the_current_price() -> None:
     st = order(st, bars, ctx, side="sell", qty=50)
     st = order(st, bars, ctx, side="sell", type="limit", price=120, qty=10)
     assert len(st.orders) == 1
+
+
+def test_position_keeps_its_fill_history() -> None:
+    """CHART_SPEC §4: open, add, cut are recorded with quantity, price and realized P&L."""
+    st, bars, ctx, rs = start({30: (100, 102.5, 99.5, 102)})
+    st = order(st, bars, ctx, side="buy", qty=10)  # open at 100
+    st = advance(st, bars, ctx, rs)
+    st = order(st, bars, ctx, side="buy", qty=5)  # add at 102
+    st = order(st, bars, ctx, side="sell", qty=6)  # cut 6 at 102
+    pos = st.position
+    assert pos is not None
+    assert [(f.effect, f.qty, f.price) for f in pos.fills] == [
+        ("open", 10, 100),
+        ("add", 5, 102),
+        ("reduce", 6, 102),
+    ]
+    avg = (10 * 100 + 5 * 102) / 15
+    cut = pos.fills[2]
+    assert cut.realized == pytest.approx(6 * (102 - avg) - 0.0005 * 6 * 102)
+    assert pos.qty == pytest.approx(9) and pos.fills[0].ms <= pos.fills[1].ms

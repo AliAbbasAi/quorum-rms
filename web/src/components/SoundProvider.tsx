@@ -5,9 +5,12 @@
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { STUDY_MODE } from "../lib/study";
+
 export type SoundName = "tick" | "confirm" | "reveal" | "breach";
 
 // [frequency Hz, duration s, wave, second frequency for a short glide or chord]
+
 const SOUNDS: Record<SoundName, [number, number, OscillatorType, number | null]> = {
   tick: [1320, 0.035, "sine", null],
   confirm: [660, 0.11, "triangle", 990],
@@ -26,7 +29,8 @@ interface SoundCtx {
 const Ctx = createContext<SoundCtx>({ enabled: false, setEnabled: () => {}, play: () => {} });
 
 export function SoundProvider({ children }: { children: ReactNode }) {
-  const [enabled, setEnabledState] = useState(() => localStorage.getItem(KEY) === "on");
+  // study mode (D-044) keeps sounds off whatever was chosen before
+  const [enabled, setEnabledState] = useState(() => !STUDY_MODE && localStorage.getItem(KEY) === "on");
   const audio = useRef<AudioContext | null>(null);
 
   const setEnabled = useCallback((on: boolean) => {

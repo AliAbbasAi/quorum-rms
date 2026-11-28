@@ -1,12 +1,13 @@
 /**
  * Persona ensemble (P5 VS-1, ENSEMBLE_SPEC §9): one historical moment, three hypothesized personas
  * react from the same starting state, and the meta panel aggregates them. Persona numbers are model
- * outputs, never measurements of the user. Prototype quality until PD (D-027); characters later.
+ * outputs, never measurements of the user. Personas appear as particle characters (PD-5).
  */
 import { Suspense, lazy, useState } from "react";
 
 import { api, type EnsembleRunOut, type Measured as M } from "../api/client";
 import { Button } from "../components/Button";
+import { PersonaCharacter } from "../components/characters/PersonaCharacter";
 import { ErrorNote, Loading } from "../components/Shell";
 import { Panel } from "../components/TerminalParts";
 import { useTitle } from "../lib/router";
@@ -16,16 +17,6 @@ const EventChart = lazy(() => import("../components/EventChart"));
 
 type Reaction = EnsembleRunOut["result"]["reactions"][number];
 
-const EDGE: Record<string, string> = {
-  revenge_trader: "border-l-red",
-  stable_professional: "border-l-cyan",
-  hopium_holder: "border-l-amber",
-  hyper_scalper: "border-l-green",
-  momentum_chaser: "border-l-cyan-deep",
-  hesitant_perfectionist: "border-l-ink-dim",
-  post_drawdown_cautious: "border-l-ink",
-  narrative_maxi: "border-l-amber",
-};
 const STATUS_LABEL: Record<string, string> = {
   ok: "ok",
   policy_fallback: "policy fallback",
@@ -65,9 +56,12 @@ function PersonaTile({ r }: { r: Reaction }) {
   const o = r.output;
   const pis = Object.entries(r.pi).sort((a, b) => (v(b[1]) ?? 0) - (v(a[1]) ?? 0));
   return (
-    <article className={`rounded-lg border border-line border-l-4 bg-surface-1 p-4 ${EDGE[r.agent_key] ?? "border-l-line"}`} aria-label={r.display}>
-      <header className="flex items-baseline justify-between gap-2">
-        <h3 className="font-medium">{r.display}</h3>
+    <article className="rounded-2xl border border-line bg-surface-1 p-4" aria-label={r.display}>
+      <header className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-3">
+          <PersonaCharacter persona={r.agent_key} size={52} />
+          <h3 className="font-medium">{r.display}</h3>
+        </span>
         <span className={`text-xs ${r.status === "ok" ? "text-ink-dim" : "text-amber"}`}>{STATUS_LABEL[r.status] ?? r.status}</span>
       </header>
       {o ? (
@@ -177,7 +171,7 @@ export function EnsembleScreen() {
 
   return (
     <div>
-      <h1 className="text-2xl font-medium">Persona ensemble</h1>
+      <h1 className="font-display text-4xl font-black">Persona ensemble</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-dim">
         Eight hypothesized behavioral patterns react to the same historical moment from the same starting state. Each persona's rules set the
         probabilities; the LLM mode may only choose among the permitted actions and explain them.

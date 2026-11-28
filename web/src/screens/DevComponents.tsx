@@ -1,12 +1,19 @@
 /** /dev/components (DESIGN §7): every component and state on one page. Sample data is labelled. */
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import { useState } from "react";
+
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
+import { PersonaCharacter } from "../components/characters/PersonaCharacter";
+import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
+import { Quo } from "../components/Quo";
 import { RevealSequence } from "../components/RevealSequence";
 import { StrengthDots } from "../components/StrengthDots";
 import { useToast } from "../components/ToastFeedback";
 import { UploadDropzone } from "../components/UploadDropzone";
+import { PERSONAS } from "../lib/personas";
 import { useTitle } from "../lib/router";
 
 const base: Omit<M, "value" | "status" | "evidence_strength"> = {
@@ -44,7 +51,7 @@ export function DevComponents() {
   return (
     <div className="space-y-12">
       <div>
-        <h1 className="text-3xl font-medium">Components</h1>
+        <h1 className="font-display text-4xl font-black">Components</h1>
         <p className="mt-2 text-ink-dim">Every state of the DESIGN §7 set. All values on this page are synthetic samples.</p>
       </div>
       <Section title="Button">
@@ -95,6 +102,72 @@ export function DevComponents() {
           />
         </div>
       </Section>
+
+      <Section title="Persona characters (D-043)">
+        <CharacterStates />
+      </Section>
+
+      <Section title="Quo and the level-up moment">
+        <QuoStates />
+      </Section>
+    </div>
+  );
+}
+
+function QuoStates() {
+  const reduce = Boolean(useReducedMotion());
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-wrap items-end gap-8 rounded-lg border border-line p-6">
+      {(["idle", "jump", "burst"] as const).map((m) => (
+        <figure key={m} className="grid justify-items-center gap-2">
+          <Quo size={140} mood={m} reduced={reduce} />
+          <figcaption className="text-xs text-ink-dim">{m}</figcaption>
+        </figure>
+      ))}
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Show a level-up (sample)
+      </Button>
+      <AnimatePresence>{open && <LevelUp level={3} line="12 stops respected in a row." onClose={() => setOpen(false)} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function CharacterStates() {
+  const reduce = Boolean(useReducedMotion());
+  const [strength, setStrength] = useState(0.35);
+  const [measured, setMeasured] = useState(true);
+  const [reacting, setReacting] = useState(false);
+  return (
+    <div className="grid gap-6 rounded-lg border border-line p-6">
+      <div className="flex flex-wrap items-center gap-6 text-sm">
+        <label className="flex items-center gap-3">
+          <span className="text-ink-dim">Pattern index (sample value, not your data)</span>
+          <input type="range" min={0} max={1} step={0.05} value={strength} disabled={!measured} onChange={(e) => setStrength(Number(e.target.value))} />
+          <span className="num w-24">{measured ? strength.toFixed(2) : "not measured"}</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={!measured} onChange={(e) => setMeasured(!e.target.checked)} /> Not measured
+        </label>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setReacting(true);
+            window.setTimeout(() => setReacting(false), 1300);
+          }}
+        >
+          Play the selection reactions
+        </Button>
+      </div>
+      <ul className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+        {PERSONAS.map((p) => (
+          <li key={p.key} className="grid justify-items-center gap-2 text-center">
+            <PersonaCharacter persona={p.key} size={120} strength={measured ? strength : null} reacting={reacting} reduced={reduce} />
+            <span className="text-sm">{p.name}</span>
+            <span className="text-xs text-ink-dim">{p.motion}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

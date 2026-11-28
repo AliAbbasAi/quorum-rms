@@ -9,9 +9,10 @@ import { TradeStrip } from "./TradeStrip";
 // Chart library is large: load it only when a full prop result is shown.
 const PropChart = lazy(() => import("./PropChart").then((m) => ({ default: m.PropChart })));
 
+// DESIGN.md §3: a breach gets a calm explanation and the evidence, never a red flash
 const VERDICT: Record<PropResult["status"], { text: string; cls: string }> = {
-  passed: { text: "Would have passed", cls: "text-green" },
-  failed: { text: "Would have failed", cls: "text-red" },
+  passed: { text: "Would have passed", cls: "text-cyan" },
+  failed: { text: "Would have failed", cls: "text-ink" },
   incomplete: { text: "Not resolved: no pass, no breach", cls: "text-ink" },
 };
 
@@ -36,7 +37,7 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
   return (
     <div className="space-y-6">
       <div>
-        <p className={`text-2xl font-medium ${v.cls}`} role="status">{v.text}</p>
+        <p className={`font-display text-4xl font-black ${v.cls}`} role="status">{v.text}</p>
         <p className="mt-1 text-sm text-ink-dim">
           {r.ruleset_display_name} · <span className="num">{money(r.account_size)}</span> account
         </p>
@@ -55,7 +56,7 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
               </div>
               {target !== null && (
                 <div className="mt-3 h-2 rounded-full bg-line" role="img" aria-label={`Progress ${Math.round(progress * 100)}% of the ${target}% target`}>
-                  <div className={`h-2 rounded-full ${ph.status === "passed" ? "bg-green" : "bg-cyan"}`} style={{ width: `${progress * 100}%` }} />
+                  <div className={`h-2 rounded-full bg-cyan`} style={{ width: `${progress * 100}%` }} />
                 </div>
               )}
               <p className="num mt-2 text-xs text-ink-dim">
@@ -69,8 +70,8 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
       </ol>
 
       {r.breach && (
-        <section className="rounded-lg border border-red bg-surface-1 p-4" aria-label="Breach">
-          <h3 className="text-sm font-medium text-red">Breach: {RULE_TEXT[r.breach.rule] ?? r.breach.rule}</h3>
+        <section className="rounded-2xl border border-amber/40 bg-surface-1 p-5" aria-label="Breach">
+          <h3 className="text-sm font-medium text-amber">Breach: {RULE_TEXT[r.breach.rule] ?? r.breach.rule}</h3>
           <p className="num mt-2 text-sm">
             {r.breach.value.value !== null && r.breach.value.value !== undefined ? r.breach.value.value.toFixed(2) : "—"} vs limit{" "}
             {r.breach.limit} ({r.breach.unit}) on trade {r.breach.trade_id}
@@ -85,7 +86,7 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
                     order={order}
                     lit={r.attribution.trades.filter((t) => t.flags.length > 0).map((t) => t.trade_id)}
                     breach={r.breach.trade_id}
-                    label="flagged trades before the breach (red: the breach)"
+                    label="flagged trades before the breach (white: the breach)"
                   />
                 </div>
               )}

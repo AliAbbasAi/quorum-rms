@@ -41,7 +41,7 @@ export function PropChart({ result }: { result: PropResult }) {
     balance.setData(points.map((p) => ({ time: t(p.event), value: p.balance })));
     const maxFloor = points.filter((p) => p.max_loss_floor !== null && p.max_loss_floor !== undefined);
     if (maxFloor.length) {
-      const s = chart.addSeries(LineSeries, { color: css("--color-red"), lineWidth: 1, lineStyle: LineStyle.Dashed, title: "Max-loss floor", priceLineVisible: false });
+      const s = chart.addSeries(LineSeries, { color: css("--color-ink-dim"), lineWidth: 1, lineStyle: LineStyle.Dashed, title: "Max-loss floor", priceLineVisible: false });
       s.setData(maxFloor.map((p) => ({ time: t(p.event), value: p.max_loss_floor as number })));
     }
     const dayFloor = points.filter((p) => p.daily_floor !== null && p.daily_floor !== undefined);
@@ -53,7 +53,7 @@ export function PropChart({ result }: { result: PropResult }) {
       const at = points.find((p) => p.trade_id === result.breach?.trade_id);
       if (at) {
         createSeriesMarkers(balance, [
-          { time: t(at.event), position: "belowBar", color: css("--color-red"), shape: "arrowUp", text: "Breach" },
+          { time: t(at.event), position: "belowBar", color: css("--color-ink"), shape: "arrowUp", text: "Breach" },
         ]);
       }
     }
@@ -71,7 +71,7 @@ export function PropChart({ result }: { result: PropResult }) {
       <figcaption className="mt-3 text-xs text-ink-dim">
         Account balance after each of {points.length} closed trades
         {last ? <>, ending at <span className="num">{money(last.balance)}</span></> : null}.
-        {hasMax ? " Dashed red: max-loss floor." : ""}
+        {hasMax ? " Dashed grey: max-loss floor." : ""}
         {hasDaily ? " Dotted amber: daily floor." : " No daily floor shown: this export has no dates."}
         {result.breach ? " Arrow: the trade that breached." : ""}
       </figcaption>

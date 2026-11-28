@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
 import { guessMapping } from "../screens/Upload";
@@ -76,5 +77,17 @@ describe("ema (B11: only from candles on screen)", () => {
     expect(ema([1, 2, 3, 4, 5], 3)).toEqual([null, null, 2, 3, 4]);
     expect(ema([1, 2], 3)).toEqual([null, null]);
     expect(snap(3_725, "1h")).toBe(3_600);
+  });
+});
+
+describe("persona characters", () => {
+  it("cover exactly the backend persona files, each with its own character", async () => {
+    const { PERSONAS } = await import("./personas");
+    const files = Object.keys(import.meta.glob("../../../backend/src/quorum/ensemble/personas/*.yaml"))
+      .map((f) => f.split("/").pop()!.replace(".yaml", ""))
+      .sort();
+    expect(PERSONAS.map((p) => p.key).sort()).toEqual(files);
+    const { CHARACTERS } = await import("../components/characters/PersonaCharacter");
+    expect(Object.keys(CHARACTERS).sort()).toEqual(files); // every persona has its own character
   });
 });

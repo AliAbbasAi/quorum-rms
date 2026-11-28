@@ -2,7 +2,8 @@
  * Screen 3: Reveal (DESIGN §5): headline finding -> patterns ranked -> is there an edge ->
  * prop check -> "see everything". Each step leads with one figure and one visual moment.
  */
-import { useMemo, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api, type MetricResult, type PropResult, type Report } from "../api/client";
 import { EquityLine } from "../components/EquityLine";
@@ -18,8 +19,10 @@ import { StrengthDots } from "../components/StrengthDots";
 import { TradeStrip } from "../components/TradeStrip";
 import { INDEX_TEXT, rankedIndices, refsOf, sentence } from "../lib/explain";
 import { formatValue } from "../lib/format";
-import { navigate, useTitle } from "../lib/router";
+import { Link, navigate, useTitle } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
+import { ScanBrain } from "../landing/particles";
+import { Button } from "../components/Button";
 
 const STRONG_PATTERN = 0.5;
 
@@ -55,11 +58,78 @@ function Figure({ r, onOpen }: { r: MetricResult | undefined; onOpen: (r: Metric
   );
 }
 
+const SCAN_MS = 2600;
+
+/** The brain reads your trades before the levels open (PD-3). Every count is the report's own. */
+function Scan({ report, onDone }: { report: Report; onDone: () => void }) {
+  const reduced = Boolean(useReducedMotion());
+  const [p, setP] = useState(0);
+  const steps = [
+    `Reading ${report.n_trades} trades`,
+    `Checking ${report.behavioral.length} behaviors`,
+    `Testing for an edge with ${report.systematic.length} measures`,
+    `Building ${report.indices.length} pattern indices`,
+  ];
+  useEffect(() => {
+    if (reduced) {
+      onDone();
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / SCAN_MS);
+      setP(k);
+      if (k < 1) raf = requestAnimationFrame(tick);
+      else window.setTimeout(onDone, 350);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [reduced, onDone]);
+  return (
+    <section aria-label="Scanning your trades" className="grid items-center gap-10 lg:grid-cols-[1fr_1fr]">
+      <div className="h-[46vh] min-h-72">
+        <ScanBrain progress={p} reduced={reduced} />
+      </div>
+      <div>
+        <h1 className="font-display text-4xl font-black tracking-tight">Scanning your trades</h1>
+        <ol className="mt-8 space-y-4" aria-live="polite">
+          {steps.map((text, k) => {
+            const done = p >= (k + 1) / steps.length;
+            const active = !done && p >= k / steps.length;
+            return (
+              <li key={text} className={`flex items-center gap-3 ${done ? "text-ink" : active ? "text-ink" : "text-ink-dim"}`}>
+                <span
+                  className={`grid h-6 w-6 place-items-center rounded-full border text-xs ${done ? "border-cyan bg-cyan text-black" : "border-line"}`}
+                  aria-hidden="true"
+                >
+                  {done ? "✓" : ""}
+                </span>
+                <span>{text}</span>
+                <span className="sr-only">{done ? "done" : active ? "in progress" : "waiting"}</span>
+              </li>
+            );
+          })}
+        </ol>
+        <Button variant="ghost" className="mt-8" onClick={onDone} sound={null}>
+          Skip to the results
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 export function RevealScreen({ id }: { id: string }) {
   useTitle("Your results");
   const state = useAsync(() => Promise.all([api.report(id), api.session(id), api.equity(id)]), [id]);
   const [drawer, setDrawer] = useState<MetricResult | null>(null);
   const [prop, setProp] = useState<PropResult | null>(null);
+  // straight after an import the brain scans first; a revisit goes to the levels
+  const [scanning, setScanning] = useState(() => new URLSearchParams(window.location.search).has("scan"));
+  const endScan = useCallback(() => {
+    setScanning(false);
+    window.history.replaceState(null, "", `/s/${id}/reveal`);
+  }, [id]);
 
   const steps = useMemo<RevealStep[]>(() => {
     if (state.status !== "ready") return [];
@@ -74,6 +144,7 @@ export function RevealScreen({ id }: { id: string }) {
     return [
       {
         key: "headline",
+        tone: top && (top.measured.value ?? 0) >= STRONG_PATTERN ? "amber" : "cyan",
         title: top && (top.measured.value ?? 0) >= STRONG_PATTERN ? `${top.label.replace(" index", "")} stands out` : "No single pattern dominates",
         content: top ? (
           <div className="max-w-3xl space-y-8">
@@ -104,6 +175,7 @@ export function RevealScreen({ id }: { id: string }) {
       },
       {
         key: "patterns",
+        tone: "amber",
         title: "Your patterns, ranked",
         content: (
           <div className="max-w-4xl">
@@ -117,6 +189,7 @@ export function RevealScreen({ id }: { id: string }) {
       },
       {
         key: "systematic",
+        tone: "cyan",
         title: "Is there an edge?",
         content: (
           <div className="max-w-4xl space-y-10">
@@ -138,6 +211,7 @@ export function RevealScreen({ id }: { id: string }) {
       },
       {
         key: "prop",
+        tone: "cyan",
         title: "Would it pass an evaluation?",
         content: (
           <div className="max-w-5xl space-y-6">
@@ -151,10 +225,16 @@ export function RevealScreen({ id }: { id: string }) {
 
   if (state.status === "loading") return <Loading what="your results" />;
   if (state.status === "error") return <ErrorNote error={state.error} />;
+  if (scanning) return <Scan report={state.data[0]} onDone={endScan} />;
 
   return (
     <div>
       <h1 className="sr-only">Your results</h1>
+      <p className="mb-6 text-right text-xs">
+        <Link href={`/s/${id}/preview`} className="text-ink-dim underline-offset-4 hover:text-ink hover:underline">
+          Check how your file was read
+        </Link>
+      </p>
       <RevealSequence steps={steps} onFinish={() => navigate(`/s/${id}/report`)} />
       <EvidenceDrawer sessionId={id} result={drawer} onClose={() => setDrawer(null)} />
     </div>

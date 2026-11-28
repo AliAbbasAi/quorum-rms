@@ -3,6 +3,7 @@
  * pattern; they never label you. Shown only when the session gate passes (METRICS.md §1).
  */
 import type { Comparison, Measured } from "../api/client";
+import { PersonaCharacter } from "./characters/PersonaCharacter";
 
 const val = (m: Measured | null | undefined) => (m && m.status === "computed" && m.value != null ? m.value : null);
 
@@ -13,7 +14,7 @@ const LABEL_TEXT: Record<string, string> = {
   none: "No pattern stands out",
 };
 
-export function PersonaCompare({ c, title }: { c: Comparison; title: string }) {
+export function PersonaCompare({ c, title, strengths }: { c: Comparison; title: string; strengths?: Record<string, number | null> }) {
   const shown = c.scores.filter((s) => s.shown);
   const max = Math.max(0.0001, ...shown.map((s) => val(s.similarity) ?? 0));
   const unit = c.method === "policy_fit" ? "typical probability of your actions" : "similarity 0-1";
@@ -26,8 +27,11 @@ export function PersonaCompare({ c, title }: { c: Comparison; title: string }) {
           {shown.map((s, i) => {
             const v = val(s.similarity) ?? 0;
             return (
-              <li key={s.persona} className="grid grid-cols-[minmax(0,12rem)_1fr_3rem] items-center gap-3 text-sm">
-                <span className={i === 0 ? "text-ink" : "text-ink-dim"}>{s.display}</span>
+              <li key={s.persona} className="grid grid-cols-[minmax(0,14rem)_1fr_3rem] items-center gap-3 text-sm">
+                <span className={`flex min-w-0 items-center gap-2 ${i === 0 ? "text-ink" : "text-ink-dim"}`}>
+                  <PersonaCharacter persona={s.persona} size={i === 0 ? 44 : 32} strength={strengths?.[s.persona] ?? null} />
+                  <span className="truncate">{s.display}</span>
+                </span>
                 <span className="relative h-2 rounded-full bg-surface-2" aria-hidden="true">
                   <span className={`absolute inset-y-0 left-0 rounded-full ${i === 0 ? "bg-cyan" : "bg-ink-dim"}`} style={{ width: `${Math.max(2, (v / max) * 100)}%` }} />
                 </span>

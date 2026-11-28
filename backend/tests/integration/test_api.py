@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from quorum.api.main import create_app
-from quorum.api.schemas import EquityOut, SessionOut, TradesOut, UploadOut
+from quorum.api.schemas import EquityOut, SessionListItem, SessionOut, TradesOut, UploadOut
 from quorum.schemas.prop import PropResult, RuleSet
 from quorum.schemas.report import Report
 from tests.unit.schemas.test_measured_only import WHITELIST, numeric_violations
@@ -45,6 +45,10 @@ def test_full_flow_on_detected_csv(client: TestClient) -> None:
     assert sess.n_trades == 60 and sess.data_origin == "synthetic" and sess.report_id
 
     assert SessionOut.model_validate(client.get(f"/api/sessions/{sess.session_id}").json())
+    listed = [SessionListItem.model_validate(x) for x in client.get("/api/sessions").json()]
+    assert [(x.session_id, x.kind, x.title, x.n_trades) for x in listed] == [
+        (sess.session_id, "upload", "revenge.csv", 60)
+    ]
     trades = TradesOut.model_validate(client.get(f"/api/sessions/{sess.session_id}/trades").json())
     assert len(trades.trades) == 20 and trades.n_trades == 60
     assert trades.trades[0].field_provenance["entry_price"] == "reported"
@@ -143,6 +147,7 @@ def test_api_responses_have_no_bare_metrics() -> None:
     allowed = WHITELIST | {
         "UploadOut.n_rows",
         "SessionOut.n_trades",
+        "SessionListItem.n_trades",
         "SessionOut.starting_balance",
         "TradesOut.n_trades",
         "TradeOut.entry_price",
@@ -166,5 +171,5 @@ def test_api_responses_have_no_bare_metrics() -> None:
         "EquityPoint.balance",
         "EquityOut.start_balance",
     }
-    for model in (UploadOut, SessionOut, TradesOut, Report, PropResult, EquityOut):
+    for model in (UploadOut, SessionOut, SessionListItem, TradesOut, Report, PropResult, EquityOut):
         assert [v for v in numeric_violations(model) if v not in allowed] == [], model.__name__

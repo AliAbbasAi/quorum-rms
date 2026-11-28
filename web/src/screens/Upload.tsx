@@ -130,7 +130,7 @@ export function UploadScreen() {
         timezone: upload.needs_mapping ? undefined : timezone,
       });
       toast(`${s.ingestion.n_valid_rows} of ${s.ingestion.n_rows} rows imported`, "info");
-      navigate(`/s/${s.session_id}/preview`);
+      navigate(`/s/${s.session_id}/reveal?scan=1`); // drop -> scan -> levels (DESIGN.md §2)
     } catch (e) {
       const err = e as ApiError;
       setError({ message: err.message, rows: err.rowErrors ?? [] });
@@ -169,18 +169,22 @@ export function UploadScreen() {
   return (
     <div className="grid gap-12 lg:grid-cols-[5fr_7fr] lg:items-start">
       <div className="lg:sticky lg:top-10">
-        <h1 className="text-4xl font-medium leading-tight">Find the execution leaks in your trading</h1>
-        <p className="mt-4 text-ink-dim">
-          Upload a trade history from any platform. Every result points back to the trades that produced it.
+        <h1 className="font-display text-5xl font-black leading-[1.02] tracking-tight">
+          Drop your trades.
+          <span className="block text-cyan">We find the habits.</span>
+        </h1>
+        <p className="mt-5 text-ink-dim">
+          A trade history from any platform. Your results open one level at a time, and every one points back to the
+          trades behind it.
         </p>
-        <ol className="mt-10 space-y-6">
+        <ol className="mt-10 space-y-6" aria-label="What you will see">
           {[
-            ["Behavior", "Which execution patterns show up in your trades, like re-entering fast after a loss or sizing up in a losing streak"],
+            ["Habits", "Which execution patterns show up in your trades, like re-entering fast after a loss or sizing up in a losing streak"],
             ["Edge", "Whether your results can be told apart from luck, and how your risk is spread"],
             ["Prop check", "Whether this history would pass practice models of FTMO, Breakout or FundingPips rules, and what caused a breach"],
           ].map(([title, text], i) => (
-            <li key={title} className="grid grid-cols-[2rem_1fr] gap-3">
-              <span className="num pt-0.5 text-sm text-ink-dim">0{i + 1}</span>
+            <li key={title} className="grid grid-cols-[3.5rem_1fr] gap-3">
+              <span className="num pt-0.5 text-xs text-cyan">Level {i + 1}</span>
               <span>
                 <span className="block text-ink">{title}</span>
                 <span className="mt-1 block text-sm text-ink-dim">{text}</span>

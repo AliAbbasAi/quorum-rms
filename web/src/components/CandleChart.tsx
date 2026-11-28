@@ -17,7 +17,6 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type ISeriesMarkersPluginApi,
-  type MouseEventParams,
   type SeriesMarker,
   type Time,
   type UTCTimestamp,
@@ -25,7 +24,17 @@ import {
 import { useEffect, useRef } from "react";
 
 import type { SimView } from "../api/client";
-import { ema, snap } from "../lib/indicators";
+import { TF_SECONDS, ema } from "../lib/indicators";
+import {
+  ONE_POINT,
+  TimeMap,
+  hitTest,
+  moved,
+  reshaped,
+  riskTool,
+  snapToCandle,
+  type Hit,
+} from "./chart/geometry";
 import { DrawingsPrimitive, type Drawing, type Point, type Tool } from "./drawings";
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
@@ -60,14 +69,34 @@ interface Props {
   volume?: boolean;
   drawings?: Drawing[];
   tool?: Tool;
-  onDraw?: (d: Drawing) => void;
+  /** every add, move, resize or delete of a drawing (CHART_SPEC §1) */
+  onDrawingsChange?: (next: Drawing[]) => void;
+  /** a drawing was finished or Esc pressed: the parent returns to the cursor unless locked */
+  onToolDone?: () => void;
+  magnet?: boolean; // always snap to open / high / low / close (Ctrl does it per move)
+  riskCash?: number | null; // wallet risk for the long/short tools' size label
+  onSelect?: (d: Drawing | null) => void;
   onReachLeft?: () => void;
 }
 
 const GRAB_PX = 6;
 const t = (s: number) => s as UTCTimestamp;
 
-export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawings = [], tool = "none", onDraw, onReachLeft }: Props) {
+export function CandleChart({
+  view,
+  onDrag,
+  tf,
+  emas = [],
+  volume = false,
+  drawings = [],
+  tool = "none",
+  onDrawingsChange,
+  onToolDone,
+  magnet = false,
+  riskCash = null,
+  onSelect,
+  onReachLeft,
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -78,12 +107,16 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
   const linesRef = useRef<Line[]>([]);
   const dragRef = useRef<Line | null>(null);
   const shapeRef = useRef<{ first: number; len: number; tf: string }>({ first: -1, len: 0, tf: "" });
-  const pendingRef = useRef<Point | null>(null);
-  const cb = useRef({ onDrag, onDraw, onReachLeft, tool, tf });
+  const pendingRef = useRef<Drawing | null>(null); // the drawing being placed
+  const downRef = useRef<{ x: number; y: number; second: boolean } | null>(null);
+  const editRef = useRef<{ id: string; hit: Exclude<Hit, null>; start: Point; orig: Drawing } | null>(null);
+  const candlesRef = useRef(view.candles);
+  const cb = useRef({ onDrag, onDrawingsChange, onToolDone, onSelect, onReachLeft, tool, magnet, drawings });
 
   useEffect(() => {
-    cb.current = { onDrag, onDraw, onReachLeft, tool, tf };
-  }, [onDrag, onDraw, onReachLeft, tool, tf]);
+    cb.current = { onDrag, onDrawingsChange, onToolDone, onSelect, onReachLeft, tool, magnet, drawings };
+    candlesRef.current = view.candles;
+  }, [onDrag, onDrawingsChange, onToolDone, onSelect, onReachLeft, tool, magnet, drawings, view.candles]);
 
   useEffect(() => {
     const el = host.current;
@@ -105,7 +138,14 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
     const vol = chart.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     const drawn = new DrawingsPrimitive();
-    drawn.color = css("--color-amber");
+    drawn.colors = {
+      line: css("--color-amber"),
+      fill: `${css("--color-amber")}22`,
+      buy: css("--color-buy"),
+      sell: css("--color-sell"),
+      text: css("--color-ink"),
+      handle: css("--color-cyan"),
+    };
     series.attachPrimitive(drawn);
     chartRef.current = chart;
     seriesRef.current = series;
@@ -118,36 +158,154 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
       if (r && r.from < 10) cb.current.onReachLeft?.();
     });
 
-    // drawing tools: one click (horizontal line) or two clicks (trend line, rectangle)
-    const click = (p: MouseEventParams<Time>) => {
-      const { tool: tl, onDraw: draw, tf: frame } = cb.current;
-      if (tl === "none" || !p.point || !draw) return;
-      const price = series.coordinateToPrice(p.point.y);
-      const time = (p.time as number | undefined) ?? (chart.timeScale().coordinateToTime(p.point.x) as number | null);
-      if (price === null || time === null || time === undefined) return;
-      const pt = { time: frame ? snap(time, frame) : time, price };
-      const id = `${Date.now()}`;
-      if (tl === "hline") {
-        draw({ id, kind: "hline", a: pt });
-      } else if (!pendingRef.current) {
-        pendingRef.current = pt;
-      } else if (pendingRef.current.time === pt.time && pendingRef.current.price === pt.price) {
-        return; // the same click reported twice: wait for the second point
-      } else {
-        draw({ id, kind: tl, a: pendingRef.current, b: pt });
-        pendingRef.current = null;
+
+    // drawings (CHART_SPEC §1) and SL / TP / order lines share the pointer, in the capture phase
+    // so the chart does not pan while a shape is drawn, moved or a line dragged
+    const y = (e: PointerEvent) => e.clientY - el.getBoundingClientRect().top;
+    const x = (e: PointerEvent) => e.clientX - el.getBoundingClientRect().left;
+    const halt = (e: PointerEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const pointAt = (e: PointerEvent): Point | null => {
+      const q = drawn.fromScreen(x(e), y(e));
+      if (!q) return null;
+      if (!(e.ctrlKey || e.metaKey || cb.current.magnet)) return q;
+      const c = candlesRef.current.find((k) => k.time === q.time);
+      return { time: q.time, price: snapToCandle(c, q.price) };
+    };
+    const shaped = (kind: Drawing["kind"], first: Point, q: Point): Point[] =>
+      ONE_POINT.has(kind) ? [q] : kind === "long" || kind === "short" ? riskTool(first, q) : [first, q];
+    const repaint = () => drawn.update();
+    const commit = (next: Drawing[]) => {
+      drawn.drawings = next;
+      repaint();
+      cb.current.onDrawingsChange?.(next);
+    };
+    const select = (d: Drawing | null) => {
+      drawn.selected = d?.id ?? null;
+      repaint();
+      cb.current.onSelect?.(d);
+    };
+    const shapeUnder = (e: PointerEvent) => {
+      const p = { x: x(e), y: y(e) };
+      const box = el.getBoundingClientRect();
+      for (let i = drawn.drawings.length - 1; i >= 0; i--) {
+        const d = drawn.drawings[i] as Drawing;
+        const hit = hitTest(d, p, d.pts.map((q) => drawn.toScreen(q)), box.width, box.height);
+        if (hit) return { d, hit };
+      }
+      return null;
+    };
+    const drawDown = (e: PointerEvent): boolean => {
+      const tl = cb.current.tool;
+      if (e.button !== 0 || !cb.current.onDrawingsChange) return false;
+      if (tl !== "none") {
+        const q = pointAt(e);
+        if (!q) return false;
+        halt(e);
+        el.setPointerCapture(e.pointerId);
+        if (pendingRef.current) {
+          downRef.current = { x: x(e), y: y(e), second: true };
+        } else {
+          select(null);
+          pendingRef.current = { id: `${Date.now()}`, kind: tl, pts: shaped(tl, q, q) };
+          drawn.preview = pendingRef.current;
+          downRef.current = { x: x(e), y: y(e), second: false };
+          repaint();
+        }
+        return true;
+      }
+      const under = shapeUnder(e);
+      if (!under) {
+        if (drawn.selected) select(null);
+        return false;
+      }
+      const q = pointAt(e);
+      if (!q) return false;
+      halt(e);
+      el.setPointerCapture(e.pointerId);
+      select(under.d);
+      editRef.current = { id: under.d.id, hit: under.hit, start: q, orig: under.d };
+      return true;
+    };
+    const drawMove = (e: PointerEvent): boolean => {
+      const pending = pendingRef.current;
+      if (pending) {
+        const q = pointAt(e);
+        if (q) {
+          const first = pending.pts[0] as Point;
+          pendingRef.current = { ...pending, pts: shaped(pending.kind, ONE_POINT.has(pending.kind) ? q : first, q) };
+          drawn.preview = pendingRef.current;
+          repaint();
+        }
+        e.stopPropagation();
+        return true;
+      }
+      const ed = editRef.current;
+      if (ed) {
+        const q = pointAt(e);
+        if (q) {
+          const next =
+            ed.hit.kind === "body" ? moved(ed.orig, q.time - ed.start.time, q.price - ed.start.price) : reshaped(ed.orig, ed.hit.index, q);
+          drawn.drawings = drawn.drawings.map((d) => (d.id === ed.id ? next : d));
+          repaint();
+        }
+        e.stopPropagation();
+        return true;
+      }
+      return false;
+    };
+    const drawUp = (e: PointerEvent): boolean => {
+      const pending = pendingRef.current;
+      if (pending) {
+        const dn = downRef.current;
+        const travelled = dn ? Math.hypot(x(e) - dn.x, y(e) - dn.y) > 4 : false;
+        e.stopPropagation();
+        // press-drag-release draws in one go; a plain click waits for the second click
+        if (ONE_POINT.has(pending.kind) || travelled || dn?.second) {
+          pendingRef.current = null;
+          drawn.preview = null;
+          downRef.current = null;
+          commit([...drawn.drawings, pending]);
+          select(pending);
+          cb.current.onToolDone?.();
+        }
+        return true;
+      }
+      if (editRef.current) {
+        editRef.current = null;
+        e.stopPropagation();
+        commit(drawn.drawings);
+        return true;
+      }
+      return false;
+    };
+    const key = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (e.key === "Escape") {
+        if (pendingRef.current) {
+          pendingRef.current = null;
+          drawn.preview = null;
+          repaint();
+        }
+        if (drawn.selected) select(null);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && drawn.selected && cb.current.onDrawingsChange) {
+        e.preventDefault();
+        const id = drawn.selected;
+        select(null);
+        commit(drawn.drawings.filter((d) => d.id !== id));
       }
     };
-    chart.subscribeClick(click);
-
-    // dragging SL / TP / order lines: capture phase, so the chart does not pan meanwhile
-    const y = (e: PointerEvent) => e.clientY - el.getBoundingClientRect().top;
+    window.addEventListener("keydown", key);
     const near = (e: PointerEvent) =>
       linesRef.current.find((l) => {
         const c = l.draggable ? series.priceToCoordinate(l.price) : null;
         return c !== null && Math.abs(c - y(e)) <= GRAB_PX;
       }) ?? null;
     const down = (e: PointerEvent) => {
+      if (drawDown(e)) return;
       const hit = cb.current.onDrag && cb.current.tool === "none" ? near(e) : null;
       if (!hit) return;
       dragRef.current = hit;
@@ -156,9 +314,17 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
       e.preventDefault();
     };
     const move = (e: PointerEvent) => {
+      if (drawMove(e)) return;
       const d = dragRef.current;
       if (!d) {
-        el.style.cursor = cb.current.tool !== "none" ? "crosshair" : cb.current.onDrag && near(e) ? "ns-resize" : "";
+        el.style.cursor =
+          cb.current.tool !== "none"
+            ? "crosshair"
+            : cb.current.onDrawingsChange && shapeUnder(e)
+              ? "move"
+              : cb.current.onDrag && near(e)
+                ? "ns-resize"
+                : "";
         return;
       }
       e.stopPropagation();
@@ -169,6 +335,7 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
       }
     };
     const up = (e: PointerEvent) => {
+      if (drawUp(e)) return;
       const d = dragRef.current;
       if (!d) return;
       dragRef.current = null;
@@ -182,7 +349,7 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
       el.removeEventListener("pointerdown", down, true);
       el.removeEventListener("pointermove", move, true);
       el.removeEventListener("pointerup", up, true);
-      chart.unsubscribeClick(click);
+      window.removeEventListener("keydown", key);
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
@@ -251,13 +418,53 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
     });
   }, [view.candles, emas]);
 
+  // drawings and the time map they are placed through (CHART_SPEC §1)
   useEffect(() => {
-    drawRef.current?.set(drawings, tf ?? view.interval);
-  }, [drawings, tf, view.interval]);
+    const d = drawRef.current;
+    if (!d) return;
+    d.drawings = drawings;
+    d.update();
+  }, [drawings]);
 
   useEffect(() => {
-    if (tool === "none") pendingRef.current = null;
+    const d = drawRef.current;
+    if (!d) return;
+    d.map = new TimeMap(view.candles.map((k) => k.time), TF_SECONDS[tf ?? view.interval] ?? 900);
+    d.riskCash = riskCash;
+    d.base = view.symbol.replace("USDT", "");
+    d.update();
+  }, [view.candles, tf, view.interval, view.symbol, riskCash]);
+
+  useEffect(() => {
+    const d = drawRef.current;
+    if (tool !== "none" || !d || !pendingRef.current) return;
+    pendingRef.current = null; // tool switched off mid-drawing
+    d.preview = null;
+    d.update();
   }, [tool]);
+
+  // the open position as a box with its fills (CHART_SPEC §2)
+  useEffect(() => {
+    const d = drawRef.current;
+    if (!d) return;
+    const p = view.position;
+    const last = view.candles[view.candles.length - 1];
+    d.position =
+      p && last
+        ? {
+            side: p.side,
+            entry: p.avg_entry,
+            stop: p.stop,
+            target: p.target,
+            qty: p.qty,
+            upnl: p.unrealized,
+            start: p.opened_time,
+            end: last.time + 8 * (TF_SECONDS[tf ?? view.interval] ?? 900), // a few bars ahead, like a platform
+            fills: p.fills.map((f) => ({ time: f.time, price: f.price, effect: f.effect, qty: f.qty })),
+          }
+        : null;
+    d.update();
+  }, [view.position, view.candles, tf, view.interval]);
 
   // markers and price lines
   useEffect(() => {
@@ -301,7 +508,7 @@ export function CandleChart({ view, onDrag, tf, emas = [], volume = false, drawi
   const last = view.candles[view.candles.length - 1];
   return (
     <figure className="h-full">
-      <div ref={host} className="h-[460px] w-full touch-none" />
+      <div ref={host} className="h-[clamp(420px,62vh,680px)] w-full touch-none" />
       <figcaption className="sr-only">
         {view.symbol} {tf ?? view.interval} candles, {view.candles.length} shown
         {last ? `, last close ${last.close}` : ""}.{view.dates_hidden ? " Dates are shifted to hide the real period." : ""}

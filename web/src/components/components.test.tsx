@@ -89,6 +89,6 @@ describe("RevealSequence", () => {
 
   it("marks the current step for assistive tech", () => {
     render(<RevealSequence steps={steps} onFinish={() => {}} />);
-    expect(screen.getByText("Step 1 of 2: First").closest("li")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByText("Level 1 of 2: First").closest("li")).toHaveAttribute("aria-current", "step");
   });
 });

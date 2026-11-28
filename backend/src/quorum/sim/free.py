@@ -35,6 +35,7 @@ from quorum.sim.engine import (
     OrderTransition,
     PendingOrder,
     Position,
+    PositionFill,
     SimError,
     SimState,
     _advance,
@@ -300,7 +301,7 @@ def _fill(
                 "effect": "close" if full else "reduce",
             },
         )
-        _close_qty(st, closing, price, fee_rate)
+        _close_qty(st, closing, price, fee_rate, ms=at_ms)
         if full:
             _finish_trade(st, bars, at_bar, "manual", at_ms, dec)
             st.orders = [o for o in st.orders if not o.reduce_only]  # S17
@@ -343,6 +344,7 @@ def _fill(
             best_price=price,
             entry_decision_id=dec,
             tpsl_from_bar=at_bar + 1,  # S16
+            fills=[PositionFill(ms=at_ms, effect="open", qty=qty, price=price, fee=fee)],
         )
         emit(
             st,
@@ -374,6 +376,7 @@ def _fill(
     pos.adds += 1
     pos.adds_underwater += int(underwater)
     pos.fees += fee
+    pos.fills.append(PositionFill(ms=at_ms, effect="add", qty=qty, price=price, fee=fee))
     emit(
         st,
         "fill",

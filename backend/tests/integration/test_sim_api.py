@@ -89,6 +89,8 @@ def test_full_run_to_report_and_exact_prop_check(client: TestClient) -> None:
 
     sess = client.get(f"/api/sessions/{v.session_id}").json()
     assert sess["preset"] == "simulator" and sess["data_origin"] == "synthetic"
+    listed = client.get("/api/sessions").json()
+    assert [(x["session_id"], x["kind"]) for x in listed] == [(v.session_id, "simulator")]
     rep = Report.model_validate(client.get(f"/api/sessions/{v.session_id}/report").json())
     ids = {f.id for f in rep.behavioral}
     assert {"F13", "F14", "F16", "F19", "F20", "F21", "F22"} <= ids
@@ -176,6 +178,14 @@ SIM_WHITELIST = WHITELIST | {
     "PositionOut.target",
     "PositionOut.unrealized",
     "PositionOut.adds",
+    # CHART_SPEC §4: the position's fill history is trading state, like qty and entry
+    "PositionOut.opened_time",
+    "PositionOut.realized",
+    "PositionFillOut.time",
+    "PositionFillOut.qty",
+    "PositionFillOut.price",
+    "PositionFillOut.fee",
+    "PositionFillOut.realized",
     "AccountOut.account_size",
     "AccountOut.balance",
     "AccountOut.equity",

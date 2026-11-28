@@ -8,12 +8,14 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { useHaptics } from "./HapticProvider";
 import { useSound } from "./SoundProvider";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "buy" | "sell";
 
 const STYLES: Record<Variant, string> = {
   primary: "bg-cyan text-black [--edge:var(--color-cyan-deep)]",
   secondary: "bg-surface-2 text-ink border border-line [--edge:var(--color-line)]",
   ghost: "bg-transparent text-ink [--edge:transparent]",
+  buy: "bg-buy text-black [--edge:#1c7a55]", // terminal convention (DESIGN.md §5)
+  sell: "bg-sell text-black [--edge:#a8283a]",
 };
 
 interface Props extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onAnimationStart" | "onDrag" | "onDragStart" | "onDragEnd"> {
