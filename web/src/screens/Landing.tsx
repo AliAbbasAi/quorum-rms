@@ -8,9 +8,8 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
 
 import { Mark } from "../components/Mark";
-import { PersonaAvatar } from "../components/PersonaAvatar";
+import { PersonaGallery } from "../components/PersonaGallery";
 import { ParticleStage } from "../landing/ParticleStage";
-import { PERSONAS } from "../lib/personas";
 import { Link, navigate } from "../lib/router";
 
 function DoorIcon({ kind }: { kind: "file" | "chart" }) {
@@ -228,15 +227,9 @@ export function Landing() {
         <p className="mt-3 max-w-2xl text-ink-dim">
           Eight hypothesized trading patterns, not types of people. Seven are habits; one is the disciplined benchmark.
         </p>
-        <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PERSONAS.map((p) => (
-            <li key={p.key} className="rounded-2xl border border-line bg-surface-1 p-5">
-              <PersonaAvatar persona={p.key} size={56} />
-              <p className="mt-3 font-medium">{p.name}</p>
-              <p className="mt-1 text-sm text-ink-dim">{p.line}</p>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-10">
+          <PersonaGallery />
+        </div>
         <p className="mt-8">
           <button type="button" onClick={() => navigate("/ensemble")} className="rounded-full border border-line px-5 py-3 text-sm hover:border-cyan">
             Watch them react to the FTX collapse →

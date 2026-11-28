@@ -322,10 +322,31 @@ test("landing: brain bursts on scroll into two doors that lead to upload and the
   await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeFocused();
 });
 
+test("persona gallery: select a character, detail panel, keyboard, accessible", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByRole("button", { name: /Revenge Trader/ });
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  const detail = page.getByRole("region", { name: "Revenge Trader, details" });
+  await expect(detail).toBeVisible();
+  await expect(detail.getByText("Post-loss re-entry")).toBeVisible();
+  await expect(detail.getByText(/not a type of person/)).toBeVisible();
+  await noAxeViolations(page, "persona gallery");
+  // keyboard: the next card is one Tab away and Enter switches the panel
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Hopium Holder, details" })).toBeVisible();
+  await expect(card).toHaveAttribute("aria-pressed", "false");
+});
+
 test("landing under reduced motion shows the doors without scrolling tricks", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/");
+  // the character still opens its detail panel, without the jump
+  await page.getByRole("button", { name: /Revenge Trader/ }).click();
+  await expect(page.getByRole("region", { name: "Revenge Trader, details" })).toBeVisible();
   await page.getByRole("link", { name: /Trade the simulator/ }).click();
   await expect(page).toHaveURL(/\/sim$/);
   await context.close();

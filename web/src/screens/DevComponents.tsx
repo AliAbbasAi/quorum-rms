@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
+import { RevengeTrader } from "../components/characters/RevengeTrader";
 import { PersonaAvatar } from "../components/PersonaAvatar";
 import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
@@ -103,6 +104,10 @@ export function DevComponents() {
         </div>
       </Section>
 
+      <Section title="Revenge Trader prototype (D-043)">
+        <RevengeStates />
+      </Section>
+
       <Section title="Persona characters">
         <ul className="grid grid-cols-2 gap-4 rounded-lg border border-line p-6 sm:grid-cols-4">
           {PERSONAS.map((p) => (
@@ -137,6 +142,50 @@ function QuoStates() {
         Show a level-up (sample)
       </Button>
       <AnimatePresence>{open && <LevelUp level={3} line="12 stops respected in a row." onClose={() => setOpen(false)} />}</AnimatePresence>
+    </div>
+  );
+}
+
+function RevengeStates() {
+  const reduce = Boolean(useReducedMotion());
+  const [strength, setStrength] = useState(0.35);
+  const [measured, setMeasured] = useState(true);
+  const [reacting, setReacting] = useState(false);
+  return (
+    <div className="grid gap-6 rounded-lg border border-line p-6 md:grid-cols-[1fr_16rem]">
+      <div className="flex flex-wrap items-end justify-around gap-6">
+        {[
+          ["Gallery", 104],
+          ["Detail", 180],
+          ["Phone", 84],
+        ].map(([label, size]) => (
+          <figure key={label} className="grid justify-items-center gap-2">
+            <RevengeTrader size={size as number} strength={measured ? strength : null} hovered={false} reacting={reacting} look={null} reduced={reduce} />
+            <figcaption className="text-xs text-ink-dim">
+              {label} · {size}px
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <div className="grid content-start gap-4 text-sm">
+        <label className="grid gap-2">
+          <span className="text-ink-dim">Post-loss re-entry index (sample value, not your data)</span>
+          <input type="range" min={0} max={1} step={0.05} value={strength} disabled={!measured} onChange={(e) => setStrength(Number(e.target.value))} />
+          <span className="num">{measured ? strength.toFixed(2) : "not measured"}</span>
+        </label>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={!measured} onChange={(e) => setMeasured(!e.target.checked)} /> Not measured (neutral pose)
+        </label>
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setReacting(true);
+            window.setTimeout(() => setReacting(false), 800);
+          }}
+        >
+          Play the selection reaction
+        </Button>
+      </div>
     </div>
   );
 }

@@ -98,6 +98,14 @@ drip away; Scalper buzzes; Momentum chases a spark that stays ahead; Hesitant ed
 Post-Drawdown stays small and low; Narrative sits inside its own orbiting story; Stable breathes in neat rings). All
 eight are on `/dev/components`.
 
+**Expressive characters (D-043, in progress).** Ali's character spec replaces the particle avatars with small mascots
+(eyes, mouth, body, signature pose, own colour), layered SVG with soft 3D shading, animated with Motion. Prototype:
+**Revenge Trader** (`components/characters/RevengeTrader.tsx`) in the landing gallery, which is now selectable (hover:
+the character looks at the pointer; select: crouch, jump, fist pump, shout, and a detail panel with the indices Quorum
+measures for the pattern and its literature). Sizes: gallery 104 px (120 selected), detail 180 px, phone about 104 px.
+Its expression follows the pattern's own measured index (`revenge_tendency`) when one is given; neutral otherwise.
+Idle loops pause off screen and under reduced motion. The other seven wait for Ali's approval.
+
 Built (PD-4, `components/Quo.tsx`): a rounded droplet of ~300 particles (520 when large) with a traced outline and a
 brighter core, two ink eyes that blink, and a small spark orbiting its head. Moods: **idle** (breathes and bobs),
 **jump** (crouch, leap, land), **burst** (flies apart and gathers again). Cyan by default, lime in level-up moments. One
