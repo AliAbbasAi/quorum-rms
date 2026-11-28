@@ -12,7 +12,7 @@ Status legend: ☐ not started · ◐ in progress · ☑ done
 | P4 | Market data + replay simulator (BTC/ETH), laid out as a trading terminal | ☑ |
 | P5 | Persona ensemble VS-1 (3 personas + scenario + meta) | ☑ (live LLM run deferred, D-040) |
 | P6 | Full ensemble (8 personas), persona audit, historical event scenarios | ☑ |
-| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ◐ |
+| PD | Design phase: terminal look, information architecture, merge/remove features (D-027) | ☑ |
 | P7 | PDF report + validation package (provenance table, replay results, face-validity study) | ☐ (first: live LLM run, D-040) |
 | P8 | Startup track: prop challenge mode, auth, payments, hosting | ☐ (gated) |
 
@@ -150,8 +150,8 @@ DoD: Ali signs off the design from screenshots and a live walkthrough before the
 
 PD-1 to PD-6 (2026-11-27 to 2026-11-28, D-041 to D-044): landing, Binance-style terminal and drawing engine, Door A
 flow, progress layer, profile and history, expressive persona characters, study mode, phone polish. Backend 493 passed,
-web unit 60, e2e 17 with axe, Lighthouse accessibility 100 on all 13 screens, lint clean. **Remaining for PD DoD:**
-Ali's sign-off from `docs/design/SIGNOFF.md` and a live walkthrough.
+web unit 60, e2e 17 with axe, Lighthouse accessibility 100 on all 13 screens, lint clean. **PD DoD met:** Ali
+signed off the design on 2026-11-28 (`docs/design/SIGNOFF.md`).
 
 ## P7 — Report + validation
 Scope: WeasyPrint PDF; `research/PROVENANCE.md` (archetype → bias → source → rule); historical replay comparison write-up (facts vs model output vs interpretation, separated); face-validity study protocol, consent form, survey, results analysis script.

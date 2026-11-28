@@ -1,6 +1,6 @@
 # PD sign-off walkthrough
 
-> **Status: waiting for Ali's sign-off** (BUILD_PLAN PD DoD: Ali signs off the design from screenshots and a live
+> **Status: signed off by Ali on 2026-11-28** (BUILD_PLAN PD DoD: Ali signs off the design from screenshots and a live
 > walkthrough before the face-validity study starts). Screens, decisions and checks as of PD-6, 2026-11-28.
 
 All screenshots in `signoff/` come from `web/e2e/signoff.spec.ts` on an isolated database with the **synthetic** sample
@@ -94,4 +94,5 @@ with their visible text (`label-content-name-mismatch`, WCAG 2.5.3); the visible
 
 ## 6. Sign-off
 
-- [ ] Ali approves the design from these screenshots and a live walkthrough (date: ______)
+- [x] Ali approves the design from these screenshots (date: 2026-11-28). A live walkthrough on the study laptop is still
+  worth doing before the study, to watch animation smoothness (§5).
