@@ -10,13 +10,12 @@ import { api, type Comparison, type MetricResult } from "../api/client";
 import { EvidenceDrawer } from "../components/EvidenceDrawer";
 import { MetricRow } from "../components/MetricRow";
 import { PatternBars } from "../components/PatternBars";
-import { PersonaCharacter } from "../components/characters/PersonaCharacter";
+import { PersonaMark } from "../components/PersonaMark";
 import { PersonaCompare } from "../components/PersonaCompare";
 import { SessionList } from "../components/SessionList";
 import { ErrorNote, Loading } from "../components/Shell";
 import { StrengthDots } from "../components/StrengthDots";
 import { INDEX_TEXT, isComputed, rankedIndices, sentence } from "../lib/explain";
-import { PERSONAS, characterStrength } from "../lib/personas";
 import { formatValue } from "../lib/format";
 import { Link, useTitle } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
@@ -83,8 +82,6 @@ export function ReportScreen({ id }: { id: string }) {
   const confidence = r.systematic.find((m) => m.id === "S04") ?? null;
   const persona = closest(compare.status === "ready" ? compare.data : null);
   const personaValue = persona?.similarity?.status === "computed" ? persona.similarity.value : null;
-  // each character's expression follows its own pattern's measured index in this report (D-043)
-  const strengths = Object.fromEntries(PERSONAS.map((p) => [p.key, characterStrength(p.key, r.indices)]));
 
   return (
     <div className="space-y-10">
@@ -149,7 +146,7 @@ export function ReportScreen({ id }: { id: string }) {
           <Tile label="Closest persona">
             {persona ? (
               <span className="flex items-center gap-3">
-                <PersonaCharacter persona={persona.persona} size={64} strength={strengths[persona.persona] ?? null} />
+                <PersonaMark persona={persona.persona} size={52} still />
                 <span>
                   <span className="block font-display text-2xl">{persona.display}</span>
                   <span className="block text-sm text-ink-dim">
@@ -180,7 +177,7 @@ export function ReportScreen({ id }: { id: string }) {
 
       <Section id="personas" title="You vs personas" lead="How much your decisions resemble each of the hypothesized trading patterns. A resemblance, not a label.">
         {compare.status === "ready" ? (
-          <PersonaCompare c={compare.data} title="Resemblance from this report" strengths={strengths} />
+          <PersonaCompare c={compare.data} title="Resemblance from this report" />
         ) : compare.status === "error" ? (
           <ErrorNote error={compare.error} />
         ) : (
@@ -189,7 +186,7 @@ export function ReportScreen({ id }: { id: string }) {
         {simFit.status === "ready" && simFit.data && (
           <div className="mt-8 border-t border-line pt-6">
             <h3 className="mb-2 text-sm font-medium">Across your simulator sessions</h3>
-            <PersonaCompare c={simFit.data} title="Resemblance from your simulator decisions" strengths={strengths} />
+            <PersonaCompare c={simFit.data} title="Resemblance from your simulator decisions" />
           </div>
         )}
         <p className="mt-4 text-sm">

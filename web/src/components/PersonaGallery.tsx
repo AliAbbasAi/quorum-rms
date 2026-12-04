@@ -1,16 +1,16 @@
 /**
- * The persona gallery (landing "The cast", D-043): cards you can hover and select. Hovering makes an
- * expressive character look at the pointer; selecting plays its signature reaction and opens a
- * detail panel with what Quorum measures for that pattern. Characters are presentation only.
+ * The persona collection (B+, D-045, DESIGN.md §1): one featured persona on the left, the eight as
+ * rows on the right. Selecting a row features it; the featured emblem is the screen's one moving
+ * moment. Presentation only: no score is invented here.
  */
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useRef, useState, type PointerEvent } from "react";
+import { useState } from "react";
 
 import { INDEX_TEXT } from "../lib/explain";
 import { PERSONAS, PERSONA_BY_KEY } from "../lib/personas";
-import { PersonaCharacter } from "./characters/PersonaCharacter";
+import { PERSONA_COLOR, PersonaMark } from "./PersonaMark";
 
-const INDEX_NAME: Record<string, string> = {
+export const INDEX_NAME: Record<string, string> = {
   revenge_tendency: "Post-loss re-entry",
   risk_escalation: "Size escalation",
   stop_discipline_deficit: "Stop discipline",
@@ -23,119 +23,72 @@ const INDEX_NAME: Record<string, string> = {
   early_exit: "Early exits",
 };
 
-const clamp = (v: number) => Math.max(-1, Math.min(1, v));
-
 export function PersonaGallery() {
   const reduced = Boolean(useReducedMotion());
-  const [hover, setHover] = useState<string | null>(null);
-  const [look, setLook] = useState<{ x: number; y: number } | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-  const [reacting, setReacting] = useState<string | null>(null);
-  const timer = useRef(0);
-
-  const pick = (key: string) => {
-    const next = selected === key ? null : key;
-    setSelected(next);
-    window.clearTimeout(timer.current);
-    if (next) {
-      setReacting(next);
-      timer.current = window.setTimeout(() => setReacting(null), 800);
-    }
-  };
-
-  const track = (key: string) => (e: PointerEvent<HTMLButtonElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    setHover(key);
-    setLook({ x: clamp((e.clientX - (r.left + r.width / 2)) / (r.width / 2)), y: clamp((e.clientY - (r.top + 80)) / (r.height / 2)) });
-  };
-
-  const meta = selected ? PERSONA_BY_KEY[selected] : null;
+  const [selected, setSelected] = useState<string>(PERSONAS[0]!.key);
+  const meta = PERSONA_BY_KEY[selected]!;
+  const tint = PERSONA_COLOR[selected];
 
   return (
-    <div>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="grid overflow-hidden rounded-xl border border-line lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <div id="persona-detail" aria-live="polite" className="relative border-b border-line lg:border-b-0 lg:border-r">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.section
+            key={meta.key}
+            aria-label={`${meta.name}, details`}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            className="grid h-full content-start gap-5 p-8 sm:p-10"
+            style={{ background: `radial-gradient(120% 70% at 15% 0%, color-mix(in srgb, ${tint} 13%, transparent), transparent 60%)` }}
+          >
+            <PersonaMark persona={meta.key} size={168} />
+            <div>
+              <h3 className="font-display text-5xl leading-none sm:text-6xl">{meta.name}</h3>
+              <p className="mt-3 max-w-[42ch] text-lg text-ink-dim">{meta.line}.</p>
+            </div>
+            <div className="border-t border-line pt-5">
+              <h4 className="text-sm text-ink">In your data, Quorum looks for</h4>
+              <dl className="mt-3 grid gap-3 text-sm">
+                {meta.signals.map((sig) => (
+                  <div key={sig}>
+                    <dt className="text-ink">{INDEX_NAME[sig] ?? sig}</dt>
+                    <dd className="text-ink-dim">{INDEX_TEXT[sig]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <p className="text-xs text-ink-dim">A hypothesized pattern, not a type of person. Grounded in {meta.refs}.</p>
+          </motion.section>
+        </AnimatePresence>
+      </div>
+      <ul className="divide-y divide-line" aria-label="The eight personas">
         {PERSONAS.map((p) => {
           const on = selected === p.key;
+          const bench = p.key === "stable_professional";
           return (
             <li key={p.key}>
               <button
                 type="button"
                 aria-pressed={on}
                 aria-controls="persona-detail"
-                onClick={() => pick(p.key)}
-                onPointerMove={track(p.key)}
-                onPointerLeave={() => {
-                  setHover(null);
-                  setLook(null);
-                }}
-                onFocus={() => setHover(p.key)}
-                onBlur={() => setHover(null)}
-                className={`flex h-full w-full flex-col rounded-2xl border bg-surface-1 p-4 text-left transition-colors sm:p-5 ${
-                  on ? "border-ink-dim bg-surface-2" : "border-line hover:border-ink-faint"
+                onClick={() => setSelected(p.key)}
+                className={`grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-4 px-6 py-4 text-left transition-colors ${
+                  on ? "bg-surface-2" : "hover:bg-surface-1"
                 }`}
               >
-                <span className="grid h-[112px] place-items-center sm:h-[128px]" aria-hidden="true">
-                  <PersonaCharacter
-                    persona={p.key}
-                    size={on ? 120 : 104}
-                    strength={null}
-                    hovered={hover === p.key}
-                    reacting={reacting === p.key}
-                    look={hover === p.key ? look : null}
-                    reduced={reduced}
-                  />
+                <PersonaMark persona={p.key} size={44} still />
+                <span className="min-w-0">
+                  <span className="block font-medium">{p.name}</span>
+                  <span className="block truncate text-sm text-ink-dim">{p.line}</span>
                 </span>
-                <span className="mt-3 block font-medium">{p.name}</span>
-                <span className="mt-1 block text-sm text-ink-dim">{p.line}</span>
+                <span className={`text-xs ${bench ? "text-teal" : "text-ink-dim"}`}>{bench ? "Benchmark" : on ? "Shown" : ""}</span>
               </button>
             </li>
           );
         })}
       </ul>
-
-      <div id="persona-detail" aria-live="polite">
-        <AnimatePresence mode="wait">
-          {meta && (
-            <motion.section
-              key={meta.key}
-              aria-label={`${meta.name}, details`}
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              transition={{ duration: 0.22 }}
-              className="mt-4 grid items-center gap-6 rounded-2xl border border-line bg-surface-1 p-6 sm:grid-cols-[200px_1fr]"
-            >
-              <div className="grid place-items-center" aria-hidden="true">
-                <PersonaCharacter
-                  persona={meta.key}
-                  size={180}
-                  strength={null}
-                  hovered={false}
-                  reacting={reacting === meta.key}
-                  look={null}
-                  reduced={reduced}
-                />
-              </div>
-              <div>
-                <h3 className="font-display text-3xl">{meta.name}</h3>
-                <p className="mt-2 text-ink-dim">{meta.line}.</p>
-                <h4 className="mt-5 text-sm text-ink">In your data, Quorum looks for</h4>
-                <ul className="mt-2 grid gap-2 text-sm">
-                  {meta.signals.map((sig) => (
-                    <li key={sig}>
-                      <span className="text-ink">{INDEX_NAME[sig] ?? sig}</span>
-                      <span className="block text-ink-dim">{INDEX_TEXT[sig]}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-5 text-xs text-ink-dim">
-                  A hypothesized pattern, not a type of person. Grounded in {meta.refs}.
-                </p>
-              </div>
-            </motion.section>
-          )}
-        </AnimatePresence>
-      </div>
     </div>
   );
 }

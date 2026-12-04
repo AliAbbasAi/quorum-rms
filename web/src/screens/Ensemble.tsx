@@ -7,7 +7,7 @@ import { Suspense, lazy, useState } from "react";
 
 import { api, type EnsembleRunOut, type Measured as M } from "../api/client";
 import { Button } from "../components/Button";
-import { PersonaCharacter } from "../components/characters/PersonaCharacter";
+import { PersonaMark } from "../components/PersonaMark";
 import { ErrorNote, Loading } from "../components/Shell";
 import { Panel } from "../components/TerminalParts";
 import { useTitle } from "../lib/router";
@@ -56,17 +56,17 @@ function PersonaTile({ r }: { r: Reaction }) {
   const o = r.output;
   const pis = Object.entries(r.pi).sort((a, b) => (v(b[1]) ?? 0) - (v(a[1]) ?? 0));
   return (
-    <article className="rounded-2xl border border-line bg-surface-1 p-4" aria-label={r.display}>
+    <article className="rounded-xl border border-line bg-surface-1 p-5" aria-label={r.display}>
       <header className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-3">
-          <PersonaCharacter persona={r.agent_key} size={52} />
+          <PersonaMark persona={r.agent_key} size={40} still />
           <h3 className="font-medium">{r.display}</h3>
         </span>
         <span className={`text-xs ${r.status === "ok" ? "text-ink-dim" : "text-amber"}`}>{STATUS_LABEL[r.status] ?? r.status}</span>
       </header>
       {o ? (
         <>
-          <p className="mt-2 text-lg">{ACTION_LABEL[o.action] ?? o.action}</p>
+          <p className="mt-3 font-display text-3xl leading-none">{ACTION_LABEL[o.action] ?? o.action}</p>
           <p className="num text-xs text-ink-dim">
             size x{f2(o.size_multiplier)}
             {o.stop_atr_mult ? `, stop ${f2(o.stop_atr_mult)} ATR` : ""} · rules {o.rules_fired.join(", ") || "none"}

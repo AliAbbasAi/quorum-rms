@@ -99,7 +99,7 @@ test("desktop walkthrough", async ({ page }) => {
   await page.goto("/sessions");
   await shot(page, "16-history");
   await page.goto("/dev/components");
-  await page.getByRole("heading", { name: "Persona characters (D-043)" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Persona emblems (D-045)" }).scrollIntoViewIfNeeded();
   await shot(page, "17-characters");
   await page.goto("/sim?study=1");
   await expect(page.getByText("Study mode")).toBeVisible();

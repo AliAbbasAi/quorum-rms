@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Measured as M } from "../api/client";
 import { Button } from "../components/Button";
 import { Measured } from "../components/Measured";
-import { PersonaCharacter } from "../components/characters/PersonaCharacter";
+import { PersonaMark } from "../components/PersonaMark";
 import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
 import { Quo } from "../components/Quo";
@@ -103,7 +103,7 @@ export function DevComponents() {
         </div>
       </Section>
 
-      <Section title="Persona characters (D-043)">
+      <Section title="Persona emblems (D-045)">
         <CharacterStates />
       </Section>
 
@@ -135,39 +135,15 @@ function QuoStates() {
 
 function CharacterStates() {
   const reduce = Boolean(useReducedMotion());
-  const [strength, setStrength] = useState(0.35);
-  const [measured, setMeasured] = useState(true);
-  const [reacting, setReacting] = useState(false);
   return (
-    <div className="grid gap-6 rounded-lg border border-line p-6">
-      <div className="flex flex-wrap items-center gap-6 text-sm">
-        <label className="flex items-center gap-3">
-          <span className="text-ink-dim">Pattern index (sample value, not your data)</span>
-          <input type="range" min={0} max={1} step={0.05} value={strength} disabled={!measured} onChange={(e) => setStrength(Number(e.target.value))} />
-          <span className="num w-24">{measured ? strength.toFixed(2) : "not measured"}</span>
-        </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={!measured} onChange={(e) => setMeasured(!e.target.checked)} /> Not measured
-        </label>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            setReacting(true);
-            window.setTimeout(() => setReacting(false), 1300);
-          }}
-        >
-          Play the selection reactions
-        </Button>
-      </div>
-      <ul className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-        {PERSONAS.map((p) => (
-          <li key={p.key} className="grid justify-items-center gap-2 text-center">
-            <PersonaCharacter persona={p.key} size={120} strength={measured ? strength : null} reacting={reacting} reduced={reduce} />
-            <span className="text-sm">{p.name}</span>
-            <span className="text-xs text-ink-dim">{p.motion}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="grid grid-cols-2 gap-6 rounded-lg border border-line p-6 sm:grid-cols-4">
+      {PERSONAS.map((p) => (
+        <li key={p.key} className="grid justify-items-center gap-2 text-center">
+          <PersonaMark persona={p.key} size={96} still={reduce} />
+          <span className="text-sm">{p.name}</span>
+          <span className="text-xs text-ink-dim">{p.line}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
