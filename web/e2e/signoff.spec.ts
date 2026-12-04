@@ -82,7 +82,7 @@ test("desktop walkthrough", async ({ page }) => {
   await panel().getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("region", { name: /Decision 2/ })).toBeVisible();
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await shot(page, "13-session-finished");
   await page.goto("/sim");
   await page.getByRole("button", { name: "Start session" }).click();

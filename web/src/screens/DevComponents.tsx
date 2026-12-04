@@ -8,7 +8,6 @@ import { Measured } from "../components/Measured";
 import { PersonaMark } from "../components/PersonaMark";
 import { LevelUp } from "../components/Progress";
 import { ProvenanceBadge } from "../components/ProvenanceBadge";
-import { Quo } from "../components/Quo";
 import { RevealSequence } from "../components/RevealSequence";
 import { StrengthDots } from "../components/StrengthDots";
 import { useToast } from "../components/ToastFeedback";
@@ -107,7 +106,7 @@ export function DevComponents() {
         <CharacterStates />
       </Section>
 
-      <Section title="Quo and the level-up moment">
+      <Section title="The level-up moment">
         <QuoStates />
       </Section>
     </div>
@@ -115,16 +114,9 @@ export function DevComponents() {
 }
 
 function QuoStates() {
-  const reduce = Boolean(useReducedMotion());
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-wrap items-end gap-8 rounded-lg border border-line p-6">
-      {(["idle", "jump", "burst"] as const).map((m) => (
-        <figure key={m} className="grid justify-items-center gap-2">
-          <Quo size={140} mood={m} reduced={reduce} />
-          <figcaption className="text-xs text-ink-dim">{m}</figcaption>
-        </figure>
-      ))}
+    <div className="flex flex-wrap items-center gap-8 rounded-lg border border-line p-6">
       <Button variant="secondary" onClick={() => setOpen(true)}>
         Show a level-up (sample)
       </Button>

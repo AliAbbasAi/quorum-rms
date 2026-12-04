@@ -116,3 +116,8 @@ html {
 .strip-in { transform-box: fill-box; transform-origin: bottom; animation: strip-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes strip-in { from { transform: scaleY(0.15); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .strip-in { animation: none; } }
+
+/* B+ level-up and session complete: the level bar fills once */
+.level-grow { transform-origin: left; animation: level-grow 1.4s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes level-grow { from { transform: scaleX(0.6); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .level-grow { animation: none; } }

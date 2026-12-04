@@ -256,7 +256,11 @@ export function TerminalLayout({
           <p className="text-ink">
             {view.status === "breached" && lim?.breach_rule
               ? `Session stopped: ${lim.breach_rule.replace(/_/g, " ")} limit broken (${lim.breach_value_pct?.toFixed(2)}% against a ${lim.breach_limit_pct}% limit).`
-              : "Session finished."}
+              : (
+                <span className="font-display text-5xl leading-none">
+                  Session <em className="sweep text-lime">complete</em>.
+                </span>
+              )}
           </p>
           {view.session_id && (
             <p className="mt-2 flex flex-wrap gap-4 text-sm">

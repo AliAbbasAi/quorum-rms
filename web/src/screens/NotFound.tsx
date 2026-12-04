@@ -1,15 +1,12 @@
-/** A dead end that explains itself (PD-6): Quo, one sentence, and the way back. */
-import { useReducedMotion } from "motion/react";
-
-import { Quo } from "../components/Quo";
+/** A dead end that explains itself: one sentence and the way back (B+). */
+import { TickRead } from "../components/TickRead";
 import { Link, useTitle } from "../lib/router";
 
 export function NotFound() {
   useTitle("Page not found");
-  const reduce = Boolean(useReducedMotion());
   return (
     <div className="grid justify-items-start gap-4 py-10 sm:grid-cols-[auto_1fr] sm:items-center sm:gap-8">
-      <Quo size={120} reduced={reduce} label="Quo, the Quorum mascot" />
+      <span className="w-40"><TickRead n={16} read={9} className="h-12" /></span>
       <div>
         <h1 className="font-display text-4xl">Page not found</h1>
         <p className="mt-2 text-ink-dim">That address does not exist here.</p>

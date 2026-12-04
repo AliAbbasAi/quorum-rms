@@ -184,7 +184,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByRole("region", { name: /Decision 3/ })).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await expect(page.getByRole("tab", { name: /Closed trades · 1/ })).toBeVisible();
   await expect(page.getByText("Discipline XP", { exact: true })).toBeVisible(); // what this session earned
   await noAxeViolations(page, "simulator finished");
@@ -256,7 +256,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await expect(position.getByText("Flat")).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await noAxeViolations(page, "replay finished");
   await page.getByRole("link", { name: "Analytics" }).click(); // STE-3
   await expect(page.getByRole("heading", { name: "Session analytics" })).toBeVisible();
