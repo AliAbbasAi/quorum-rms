@@ -97,7 +97,7 @@ export function SimStartScreen() {
     // the progress card sits beside the form on wide screens, after it on phones (PD-4)
     <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,36rem)_22rem] lg:items-start">
       <div className="min-w-0 max-w-xl">
-        <h1 className="font-display text-4xl font-black">Practice on replayed market data</h1>
+        <h1 className="font-display text-4xl">Practice on replayed market data</h1>
         <p className="mt-3 text-ink-dim">
           Real Binance futures candles. At the end you get the same report as for an uploaded history, plus
           the patterns only a replay can show.

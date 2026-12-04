@@ -70,7 +70,7 @@ export function ProgressCard() {
       <div className="flex items-center gap-4">
         <Quo size={72} reduced={reduce} label="Quo, the Quorum mascot" />
         <div className="min-w-0 flex-1">
-          <h2 id="progress-title" className="font-display text-xl font-black">
+          <h2 id="progress-title" className="font-display text-xl">
             Discipline level {d.level}
           </h2>
           {d.sessions === 0 ? (
@@ -160,7 +160,7 @@ export function LevelUp({ level, line, onClose }: { level: number; line: string;
         </div>
         <motion.h2
           id={`${id}-t`}
-          className="mt-4 font-display text-6xl font-black text-lime"
+          className="mt-4 font-display text-6xl text-lime"
           initial={reduce ? false : { scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ type: "spring", stiffness: 420, damping: 18 }}

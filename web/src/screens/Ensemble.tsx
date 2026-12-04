@@ -171,7 +171,7 @@ export function EnsembleScreen() {
 
   return (
     <div>
-      <h1 className="font-display text-4xl font-black">Persona ensemble</h1>
+      <h1 className="font-display text-4xl">Persona ensemble</h1>
       <p className="mt-2 max-w-3xl text-sm text-ink-dim">
         Eight hypothesized behavioral patterns react to the same historical moment from the same starting state. Each persona's rules set the
         probabilities; the LLM mode may only choose among the permitted actions and explain them.

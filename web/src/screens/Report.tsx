@@ -90,7 +90,7 @@ export function ReportScreen({ id }: { id: string }) {
     <div className="space-y-10">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="font-display text-4xl font-black">Your profile</h1>
+          <h1 className="font-display text-4xl">Your profile</h1>
           <p className="mt-2 text-ink-dim">
             {r.source.kind === "sim" ? "Simulator session" : "Uploaded history"} · <span className="num text-ink">{r.n_trades}</span> trades ·{" "}
             <span className="num text-ink">{measured}</span> of <span className="num">{all.length}</span> results measurable from this data
@@ -115,7 +115,7 @@ export function ReportScreen({ id }: { id: string }) {
           >
             {top ? (
               <>
-                <span className="block font-display text-2xl font-black">{top.label.replace(" index", "")}</span>
+                <span className="block font-display text-2xl">{top.label.replace(" index", "")}</span>
                 <span className="mt-1 flex items-center gap-3 text-sm text-ink-dim">
                   <span className="num text-ink">{(top.measured.value ?? 0).toFixed(2)}</span> of 1
                   <StrengthDots strength={top.measured.evidence_strength} />
@@ -151,7 +151,7 @@ export function ReportScreen({ id }: { id: string }) {
               <span className="flex items-center gap-3">
                 <PersonaCharacter persona={persona.persona} size={64} strength={strengths[persona.persona] ?? null} />
                 <span>
-                  <span className="block font-display text-2xl font-black">{persona.display}</span>
+                  <span className="block font-display text-2xl">{persona.display}</span>
                   <span className="block text-sm text-ink-dim">
                     A resemblance{personaValue != null ? <span className="num text-ink"> {personaValue.toFixed(2)}</span> : null}, not a label
                   </span>

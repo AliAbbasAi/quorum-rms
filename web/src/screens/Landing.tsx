@@ -1,217 +1,147 @@
 /**
- * Landing (PD-1, DESIGN.md §2.1). The brain bursts on scroll and gathers into two doors: drop your
- * trades, or trade the simulator. Native scroll drives a CSS variable `--p` (0 brain -> 1 doors);
- * nothing re-renders while you scroll. Under reduced motion the brain is a still frame and the
- * doors sit below it.
+ * Landing (B+, D-045, DESIGN.md §1). The headline names why prop challenges fail; the one moment is
+ * the challenge replay that breaks the daily-loss floor. The two hero links are the two doors:
+ * replay my challenge (upload) and practise in the simulator.
  */
-import { useReducedMotion } from "motion/react";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import { Mark } from "../components/Mark";
 import { PersonaGallery } from "../components/PersonaGallery";
-import { ParticleStage } from "../landing/ParticleStage";
+import { PersonaMark } from "../components/PersonaMark";
 import { Link, navigate } from "../lib/router";
 
-function DoorIcon({ kind }: { kind: "file" | "chart" }) {
-  return kind === "file" ? (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5M12 18v-6M9 14l3-3 3 3" />
-    </svg>
-  ) : (
-    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="M7 4v3M7 15v5M17 3v4M17 13v8" />
-      <rect x="5" y="7" width="4" height="8" rx="1" />
-      <rect x="15" y="7" width="4" height="6" rx="1" />
-    </svg>
+const FACTS: [string, string][] = [
+  ["Habit before it", "Size ×2.1"],
+  ["Re-entry after the loss", "38 s"],
+  ["Pass chance, other orders", "38%"],
+];
+
+/** The landing's one moment (DESIGN.md §1): a practice challenge replays until it breaks the daily-loss floor. */
+function Replay() {
+  return (
+    <figure className="rounded-xl border border-line bg-surface-1 p-5 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)] sm:p-6">
+      <figcaption className="flex justify-between gap-4 text-sm text-ink-dim">
+        <span>Practice evaluation · 5,000 account</span>
+        <span className="num">illustration</span>
+      </figcaption>
+      <svg viewBox="0 0 520 290" className="mt-3 h-auto w-full" role="img" aria-label="An equity line rises, then falls through the daily loss floor at trade 41, three trades after a loss">
+        <g stroke="var(--color-surface-3)">
+          <path d="M0 50H520M0 120H520M0 190H520M0 260H520" />
+        </g>
+        <path d="M0 226H520" stroke="var(--color-amber)" strokeDasharray="5 5" />
+        <text x="520" y="218" fill="var(--color-amber)" fontFamily="JetBrains Mono" fontSize="12" textAnchor="end">daily loss floor</text>
+        <rect className="replay-win" x="320" y="70" width="100" height="200" fill="var(--color-lime)" />
+        <path
+          className="replay-draw"
+          d="M0 140 L40 130 L80 142 L120 110 L160 118 L200 90 L240 102 L280 82 L320 94 L340 120 L360 156 L380 194 L400 238 L420 252"
+          fill="none"
+          stroke="var(--color-ink)"
+          strokeWidth="2.2"
+          pathLength={100}
+        />
+        <g className="replay-hit">
+          <circle cx="400" cy="238" r="7" fill="var(--color-bg)" stroke="var(--color-lime)" strokeWidth="2.4" />
+          <text x="390" y="278" fill="var(--color-lime)" fontFamily="JetBrains Mono" fontSize="12" textAnchor="end">breach · trade 41</text>
+        </g>
+      </svg>
+      <dl className="mt-2 grid grid-cols-3 gap-3 border-t border-line pt-4">
+        {FACTS.map(([k, v], i) => (
+          <div key={k} className="replay-fact" style={{ animationDelay: `${i * 0.15}s` }}>
+            <dt className="text-xs text-ink-dim">{k}</dt>
+            <dd className="font-display text-2xl sm:text-3xl">{v}</dd>
+          </div>
+        ))}
+      </dl>
+    </figure>
   );
 }
 
-function Door({
-  href, icon, title, line, meta, innerRef, onFocus,
-}: {
-  href: string; icon: "file" | "chart"; title: string; line: string; meta: string;
-  innerRef: (el: HTMLAnchorElement | null) => void; onFocus: () => void;
-}) {
-  return (
-    <Link
-      href={href}
-      ref={innerRef}
-      onFocus={onFocus}
-      className="group relative flex min-h-56 flex-col justify-between rounded-3xl border border-line bg-surface-1/85 p-7 shadow-[0_6px_0_0_var(--color-surface-3)] transition-transform duration-150 hover:-translate-y-1 active:translate-y-1.5 active:shadow-none"
-    >
-      <span className="text-cyan">
-        <DoorIcon kind={icon} />
-      </span>
-      <span>
-        <span className="block font-display text-3xl font-black tracking-tight">{title}</span>
-        <span className="mt-2 block text-ink-dim">{line}</span>
-        <span className="mt-4 flex items-center justify-between text-sm text-ink-dim">
-          <span>{meta}</span>
-          <span className="text-cyan transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
-        </span>
-      </span>
-    </Link>
-  );
-}
+const STRIP = [
+  "revenge_trader",
+  "hopium_holder",
+  "hyper_scalper",
+  "momentum_chaser",
+  "hesitant_perfectionist",
+  "post_drawdown_cautious",
+  "narrative_maxi",
+  "stable_professional",
+];
 
 export function Landing() {
-  const reduced = Boolean(useReducedMotion());
-  const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const progress = useRef(0);
-  const doorsBox = useRef<HTMLDivElement>(null);
-  const header = useRef<HTMLElement>(null);
-  const doorEls = useRef<(HTMLElement | null)[]>([null, null]);
-
   useEffect(() => {
-    document.title = "Quorum · your trades have habits";
+    document.title = "Quorum · why your challenge failed";
   }, []);
-
-  useEffect(() => {
-    const solid = () => {
-      // the header is see-through over the brain, solid once the page scrolls past it
-      const s = section.current;
-      header.current?.toggleAttribute("data-solid", Boolean(s && s.getBoundingClientRect().bottom < 80));
-    };
-    if (reduced) {
-      stage.current?.style.setProperty("--p", "1");
-      solid();
-      window.addEventListener("scroll", solid, { passive: true });
-      return () => window.removeEventListener("scroll", solid);
-    }
-    const update = () => {
-      const s = section.current;
-      if (!s) return;
-      solid();
-      const r = s.getBoundingClientRect();
-      const total = Math.max(1, r.height - window.innerHeight);
-      const p = Math.min(1, Math.max(0, -r.top / total));
-      progress.current = p;
-      stage.current?.style.setProperty("--p", p.toFixed(4));
-      // the doors take clicks once they have gathered (keyboard focus works throughout)
-      if (doorsBox.current) doorsBox.current.style.pointerEvents = p > 0.8 ? "auto" : "none";
-    };
-    update();
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
-    return () => {
-      window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", update);
-    };
-  }, [reduced]);
-
-  // keyboard users land on a door before it has gathered: take them to the doors
-  const openDoors = () => {
-    const s = section.current;
-    if (reduced || !s || progress.current > 0.8) return;
-    window.scrollTo({ top: s.offsetTop + s.offsetHeight - window.innerHeight, behavior: "instant" });
-  };
 
   return (
     <div className="min-h-screen bg-bg text-ink">
       <a
         href="#doors"
-        onClick={openDoors}
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface-2 focus:px-3 focus:py-2"
       >
         Skip to the two choices
       </a>
-      <header
-        ref={header}
-        className="fixed inset-x-0 top-0 z-20 border-b border-transparent transition-colors data-[solid]:border-line data-[solid]:bg-bg"
-      >
-        <nav aria-label="Main" className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <Link href="/" className="flex items-center gap-2 font-display text-xl font-black" aria-label="Quorum home">
+      <header className="sticky top-0 z-20 border-b border-line bg-bg">
+        <nav aria-label="Main" className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2 text-lg font-semibold" aria-label="Quorum home">
             <Mark /> Quorum
           </Link>
           <span className="flex items-center gap-1 text-sm">
-            <Link href="/ensemble" className="hidden rounded-md px-3 py-2 text-ink-dim hover:text-ink sm:inline">Personas</Link>
-            <Link href="/sim" className="hidden rounded-md px-3 py-2 text-ink-dim hover:text-ink sm:inline">Simulator</Link>
-            <Link href="/upload" className="ml-2 rounded-full border border-line px-4 py-2 hover:border-cyan">Upload trades</Link>
+            <a href="#how" className="hidden rounded-md px-3 py-2 text-ink-dim hover:text-ink sm:inline">Method</a>
+            <a href="#cast" className="hidden rounded-md px-3 py-2 text-ink-dim hover:text-ink sm:inline">Personas</a>
+            <Link href="/sessions" className="ml-2 rounded-md border border-line px-4 py-2 hover:border-ink-dim">Your sessions</Link>
           </span>
         </nav>
+        <p className="num hidden border-t border-line px-6 py-2 text-xs text-ink-dim md:block">
+          <span className="mx-auto flex max-w-7xl gap-8">
+            <span>PRACTICE MODELS <span className="text-ink">FTMO · Breakout · FundingPips rules</span></span>
+            <span>DATA <span className="text-ink">Binance USD-M, public</span></span>
+            <span>YOUR FILE <span className="text-ink">stays on this computer</span></span>
+          </span>
+        </p>
       </header>
 
-      <section ref={section} aria-label="Quorum" className={reduced ? "" : "h-[300vh]"}>
-        <div
-          ref={stage}
-          className={`${reduced ? "relative min-h-screen pb-16" : "sticky top-0 h-screen overflow-hidden"} [--p:0]`}
-        >
-          <div className={reduced ? "relative h-[70vh]" : "absolute inset-0"}>
-            <ParticleStage progress={progress} doors={doorEls} reduced={reduced} />
+      <section aria-labelledby="hero" className="relative overflow-hidden">
+        <div className="pointer-events-none absolute -right-40 top-10 h-[640px] w-[860px] bg-[radial-gradient(closest-side,rgba(183,255,57,0.07),rgba(108,195,180,0.04)_45%,transparent_75%)]" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 pb-16 pt-14 lg:grid-cols-[1.05fr_1fr] lg:pt-20">
+          <div>
+            <h1 id="hero" className="font-display text-6xl leading-[0.95] sm:text-7xl lg:text-[5.5rem]">
+              Your challenge didn&apos;t fail on <em className="sweep text-lime">edge</em>.
+            </h1>
+            <p className="mt-6 max-w-[44ch] text-lg text-ink-dim">
+              It failed three trades after a loss. Quorum replays your history against prop-firm rules, shows the moment
+              it broke and the habit behind it, then trains you until it doesn&apos;t.
+            </p>
+            <div id="doors" className="mt-8 flex flex-wrap gap-3">
+              <Link href="/upload" className="rounded-lg bg-lime px-5 py-3.5 font-medium text-bg transition-transform hover:-translate-y-0.5">
+                Replay my challenge
+              </Link>
+              <Link href="/sim" className="rounded-lg border border-line px-5 py-3.5 font-medium hover:border-ink-dim">
+                Practise in the simulator
+              </Link>
+            </div>
+            <p className="num mt-6 text-xs text-ink-dim">Drop a CSV or Excel export · every number links to its trades</p>
           </div>
-          <div
-            className="pointer-events-none absolute inset-0 mx-auto flex max-w-7xl flex-col justify-end px-6 pb-20 md:justify-center md:pb-0"
-            style={{ opacity: reduced ? 1 : "clamp(0, calc(1 - var(--p) * 5), 1)" }}
-          >
-            <div className="max-w-xl">
-              <h1 className="font-display text-5xl font-black leading-[1.02] tracking-tight sm:text-7xl">
-                Your trades have habits.
-                <span className="block text-cyan">Meet them.</span>
-              </h1>
-              <p className="mt-6 max-w-md text-lg text-ink-dim">
-                Quorum reads your trade history, or watches you trade a simulator on real prices, and shows the
-                patterns that cost you money, with the trades behind each one.
-              </p>
-              {!reduced && (
-                <p className="mt-10 flex items-center gap-2 text-sm text-ink-dim">
-                  <span className="inline-block animate-bounce" aria-hidden="true">↓</span> Scroll to choose
-                </p>
-              )}
-            </div>
-          </div>
-          <div
-            id="doors"
-            ref={doorsBox}
-            className={`${reduced ? "relative" : "absolute inset-0"} mx-auto flex max-w-5xl flex-col justify-center px-6`}
-            style={
-              reduced
-                ? undefined
-                : {
-                    opacity: "clamp(0, calc((var(--p) - 0.8) * 6), 1)",
-                    transform: "translateY(calc((1 - clamp(0, calc((var(--p) - 0.8) * 6), 1)) * 24px))",
-                  }
-            }
-          >
-            <h2 className="mb-10 text-center font-display text-4xl font-black tracking-tight sm:text-5xl">
-              Pick a door.
-            </h2>
-            <div className="flex flex-col items-stretch gap-6 sm:flex-row">
-            <div className="flex-1">
-              <Door
-                href="/upload"
-                icon="file"
-                title="Drop your trades"
-                line="A CSV or Excel export from your exchange or journal."
-                meta="Stays on your computer"
-                innerRef={(el) => (doorEls.current[0] = el)}
-                onFocus={openDoors}
-              />
-            </div>
-            <div className="flex-1">
-              <Door
-                href="/sim"
-                icon="chart"
-                title="Trade the simulator"
-                line="Real Binance prices, replayed. Practice money, real habits."
-                meta="BTC and ETH, 1m to 1D"
-                innerRef={(el) => (doorEls.current[1] = el)}
-                onFocus={openDoors}
-              />
-            </div>
-            </div>
-          </div>
+          <Replay />
+        </div>
+        <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 border-t border-line px-6 py-6">
+          <span className="flex flex-wrap gap-3" aria-hidden="true">
+            {STRIP.map((k) => (
+              <PersonaMark key={k} persona={k} size={40} />
+            ))}
+          </span>
+          <a href="#cast" className="text-sm text-ink-dim hover:text-ink">
+            Eight behavioural patterns, each grounded in the literature. Find out which one you trade like →
+          </a>
         </div>
       </section>
 
-      <section aria-labelledby="how" className="mx-auto max-w-6xl px-6 py-28">
-        <h2 id="how" className="font-display text-4xl font-black tracking-tight">How it works</h2>
+      <section aria-labelledby="how" className="mx-auto max-w-6xl scroll-mt-32 px-6 py-24">
+        <h2 id="how" className="scroll-mt-32 font-display text-5xl">How it works</h2>
         <ol className="mt-12 grid gap-10 md:grid-cols-3">
           {[
-            ["Bring your trades or practice", "Drop an export from your exchange, or trade a replay of real BTC and ETH prices."],
-            ["See the habits, with proof", "Re-entering after a loss, moving stops, chasing moves: each pattern links to the trades behind it."],
-            ["Meet the personas", "Eight trading characters react to the same market. See which ones your decisions resemble."],
+            ["Replay your challenge", "Drop an export from your exchange. Quorum replays it against FTMO, Breakout or FundingPips style rules."],
+            ["See the habit that broke it", "Re-entering after a loss, sizing up in a losing streak, moving stops: each pattern links to the trades behind it."],
+            ["Practise until it holds", "Trade a replay of real BTC and ETH prices. Discipline earns XP; wins and trade count never do."],
           ].map(([title, text], i) => (
             <li key={title} className="border-t border-line pt-6">
               <span className="num text-sm text-cyan">0{i + 1}</span>
@@ -222,8 +152,8 @@ export function Landing() {
         </ol>
       </section>
 
-      <section aria-labelledby="cast" className="mx-auto max-w-6xl px-6 pb-28">
-        <h2 id="cast" className="font-display text-4xl font-black tracking-tight">The cast</h2>
+      <section aria-labelledby="cast" className="mx-auto max-w-6xl scroll-mt-32 px-6 pb-28">
+        <h2 id="cast" className="scroll-mt-32 font-display text-5xl">The cast</h2>
         <p className="mt-3 max-w-2xl text-ink-dim">
           Eight hypothesized trading patterns, not types of people. Seven are habits; one is the disciplined benchmark.
         </p>
@@ -231,7 +161,7 @@ export function Landing() {
           <PersonaGallery />
         </div>
         <p className="mt-8">
-          <button type="button" onClick={() => navigate("/ensemble")} className="rounded-full border border-line px-5 py-3 text-sm hover:border-cyan">
+          <button type="button" onClick={() => navigate("/ensemble")} className="rounded-lg border border-line px-5 py-3 text-sm hover:border-ink-dim">
             Watch them react to the FTX collapse →
           </button>
         </p>

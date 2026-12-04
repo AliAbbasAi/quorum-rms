@@ -92,7 +92,7 @@ function Scan({ report, onDone }: { report: Report; onDone: () => void }) {
         <ScanBrain progress={p} reduced={reduced} />
       </div>
       <div>
-        <h1 className="font-display text-4xl font-black tracking-tight">Scanning your trades</h1>
+        <h1 className="font-display text-4xl tracking-tight">Scanning your trades</h1>
         <ol className="mt-8 space-y-4" aria-live="polite">
           {steps.map((text, k) => {
             const done = p >= (k + 1) / steps.length;

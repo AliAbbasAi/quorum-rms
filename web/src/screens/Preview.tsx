@@ -42,7 +42,7 @@ export function PreviewScreen({ id }: { id: string }) {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl font-black">Check your trades</h1>
+          <h1 className="font-display text-4xl">Check your trades</h1>
           <p className="mt-2 text-ink-dim">
             {session.filename} · {PRESET_LABELS[session.preset] ?? session.preset} ·{" "}
             <span className="num">{ing.n_valid_rows} of {ing.n_rows}</span> rows valid ·{" "}

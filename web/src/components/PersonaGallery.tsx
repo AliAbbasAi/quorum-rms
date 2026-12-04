@@ -117,7 +117,7 @@ export function PersonaGallery() {
                 />
               </div>
               <div>
-                <h3 className="font-display text-3xl font-black">{meta.name}</h3>
+                <h3 className="font-display text-3xl">{meta.name}</h3>
                 <p className="mt-2 text-ink-dim">{meta.line}.</p>
                 <h4 className="mt-5 text-sm text-ink">In your data, Quorum looks for</h4>
                 <ul className="mt-2 grid gap-2 text-sm">

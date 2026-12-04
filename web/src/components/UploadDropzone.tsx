@@ -40,7 +40,7 @@ export function UploadDropzone({ onFile, busy = false }: Props) {
         }`}
       >
         <Swarm mode={busy ? "busy" : over ? "over" : "idle"} reduced={reduced} />
-        <span className="relative font-display text-3xl font-black tracking-tight text-ink">
+        <span className="relative font-display text-3xl tracking-tight text-ink">
           {busy ? "Reading your file…" : over ? "Let go." : "Drop your trades here"}
         </span>
         <span className="relative max-w-md text-sm text-ink-dim">

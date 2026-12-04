@@ -169,7 +169,7 @@ export function UploadScreen() {
   return (
     <div className="grid gap-12 lg:grid-cols-[5fr_7fr] lg:items-start">
       <div className="lg:sticky lg:top-10">
-        <h1 className="font-display text-5xl font-black leading-[1.02] tracking-tight">
+        <h1 className="font-display text-5xl leading-[1.02] tracking-tight">
           Drop your trades.
           <span className="block text-cyan">We find the habits.</span>
         </h1>

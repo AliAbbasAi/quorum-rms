@@ -103,7 +103,7 @@ export function RevealSequence({ steps, onFinish, finishLabel = "See everything"
               <Burst key={step.key} tone={tone} reduced={reduce} seed={i + 1} />
             </div>
             <p className="relative text-xs text-ink-dim">{`Level ${i + 1} of ${steps.length}`}</p>
-            <h2 ref={headingRef} tabIndex={-1} className="relative mt-2 font-display text-4xl font-black tracking-tight outline-none">
+            <h2 ref={headingRef} tabIndex={-1} className="relative mt-2 font-display text-4xl tracking-tight outline-none">
               {step.title}
             </h2>
           </div>

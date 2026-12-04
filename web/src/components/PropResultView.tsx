@@ -37,7 +37,7 @@ export function PropResultView({ r, compact = false, order }: { r: PropResult; c
   return (
     <div className="space-y-6">
       <div>
-        <p className={`font-display text-4xl font-black ${v.cls}`} role="status">{v.text}</p>
+        <p className={`font-display text-4xl ${v.cls}`} role="status">{v.text}</p>
         <p className="mt-1 text-sm text-ink-dim">
           {r.ruleset_display_name} · <span className="num">{money(r.account_size)}</span> account
         </p>

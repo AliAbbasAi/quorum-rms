@@ -1,36 +1,20 @@
 /**
- * A persona's expressive character (D-043). Presentation only: the caller passes `strength` (the
- * persona's own measured index, 0-1, or null) and, where the character is interactive, hover,
- * reaction and pointer position. Static uses can omit those.
+ * A persona's visual (D-045): the B+ emblem. Kept as the single entry point every screen uses, so
+ * callers pass the same props as before; `strength` and the interaction props are accepted and
+ * ignored by the emblem, which never expresses a feeling.
  */
-import { useReducedMotion } from "motion/react";
-import type { ComponentType } from "react";
+import { PersonaMark } from "../PersonaMark";
 
-import { HesitantPerfectionist } from "./HesitantPerfectionist";
-import { HopiumHolder } from "./HopiumHolder";
-import { HyperScalper } from "./HyperScalper";
-import { MomentumChaser } from "./MomentumChaser";
-import { NarrativeMaxi } from "./NarrativeMaxi";
-import { PostDrawdownCautious } from "./PostDrawdownCautious";
-import { RevengeTrader } from "./RevengeTrader";
-import { StableProfessional } from "./StableProfessional";
-import type { CharacterProps } from "./types";
+interface Props {
+  persona: string;
+  size: number;
+  strength?: number | null;
+  hovered?: boolean;
+  reacting?: boolean;
+  look?: { x: number; y: number } | null;
+  reduced?: boolean;
+}
 
-export const CHARACTERS: Record<string, ComponentType<CharacterProps>> = {
-  revenge_trader: RevengeTrader,
-  hopium_holder: HopiumHolder,
-  hyper_scalper: HyperScalper,
-  momentum_chaser: MomentumChaser,
-  hesitant_perfectionist: HesitantPerfectionist,
-  post_drawdown_cautious: PostDrawdownCautious,
-  narrative_maxi: NarrativeMaxi,
-  stable_professional: StableProfessional,
-};
-
-type Props = Partial<Omit<CharacterProps, "size">> & { persona: string; size: number };
-
-export function PersonaCharacter({ persona, size, strength = null, hovered = false, reacting = false, look = null, reduced }: Props) {
-  const prefersReduced = Boolean(useReducedMotion());
-  const Character = CHARACTERS[persona] ?? StableProfessional;
-  return <Character size={size} strength={strength} hovered={hovered} reacting={reacting} look={look} reduced={reduced ?? prefersReduced} />;
+export function PersonaCharacter({ persona, size, reduced }: Props) {
+  return <PersonaMark persona={persona} size={Math.round(size * 0.8)} still={reduced || undefined} />;
 }

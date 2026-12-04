@@ -306,22 +306,18 @@ test("persona ensemble: fixture event, eight persona tiles, meta panel", async (
   await noAxeViolations(page, "ensemble");
 });
 
-test("landing: brain bursts on scroll into two doors that lead to upload and the simulator", async ({ page }) => {
+test("landing: headline, challenge replay, the two doors lead to upload and the simulator", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Your trades have habits/ })).toBeVisible();
-  await noAxeViolations(page, "landing top");
-  await page.mouse.wheel(0, 4000);
-  const drop = page.getByRole("link", { name: /Drop your trades/ });
-  await expect(drop).toBeVisible();
-  await expect.poll(async () => Number(await page.locator("#doors").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
-  await noAxeViolations(page, "landing doors");
-  await drop.click();
+  await expect(page.getByRole("heading", { name: /Your challenge didn.t fail on edge/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /falls through the daily loss floor/ })).toBeVisible();
+  await noAxeViolations(page, "landing");
+  await page.getByRole("link", { name: "Replay my challenge" }).click();
   await expect(page).toHaveURL(/\/upload$/);
   await page.goto("/");
   await page.getByRole("link", { name: "Skip to the two choices" }).focus();
-  await page.keyboard.press("Enter"); // jumps past the brain to the doors
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Replay my challenge" })).toBeFocused();
 });
 
 test("persona gallery: select a character, detail panel, keyboard, accessible", async ({ page }) => {
@@ -342,14 +338,14 @@ test("persona gallery: select a character, detail panel, keyboard, accessible", 
   await expect(card).toHaveAttribute("aria-pressed", "false");
 });
 
-test("landing under reduced motion shows the doors without scrolling tricks", async ({ browser }) => {
+test("landing under reduced motion: still replay, gallery and doors work", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/");
   // the character still opens its detail panel, without the jump
   await page.getByRole("button", { name: /Revenge Trader/ }).click();
   await expect(page.getByRole("region", { name: "Revenge Trader, details" })).toBeVisible();
-  await page.getByRole("link", { name: /Trade the simulator/ }).click();
+  await page.getByRole("link", { name: "Practise in the simulator" }).click();
   await expect(page).toHaveURL(/\/sim$/);
   await context.close();
 });
