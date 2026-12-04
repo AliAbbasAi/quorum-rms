@@ -7,7 +7,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { Tone } from "../landing/particles";
+export type Tone = "cyan" | "amber" | "lime" | "ink";
 import { Button } from "./Button";
 import { useSound } from "./SoundProvider";
 

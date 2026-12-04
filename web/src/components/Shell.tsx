@@ -38,7 +38,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <header className="border-b border-line">
         <div className={`${frame} flex items-center justify-between gap-6 ${terminal ? "py-2" : "py-4"}`}>
           <span className="flex items-center gap-6">
-            <Link href="/" className="flex items-center gap-2 font-display text-lg" aria-label="Quorum home">
+            <Link href="/" className="flex items-center gap-2 text-lg font-semibold" aria-label="Quorum home">
               <Mark /> Quorum
             </Link>
             {!sessionId && (

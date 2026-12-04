@@ -71,7 +71,7 @@ export function ReportScreen({ id }: { id: string }) {
     <div className="space-y-10">
       <header className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="font-display text-6xl leading-none">
+          <h1 className="font-display text-5xl leading-none sm:text-6xl">
             What your trades <em className="sweep text-lime">say</em>
           </h1>
           <p className="mt-2 text-ink-dim">

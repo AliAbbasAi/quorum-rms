@@ -37,7 +37,7 @@ export function PropChart({ result }: { result: PropResult }) {
       autoSize: true,
     });
     const t = (e: number) => (e + 1) as UTCTimestamp;
-    const balance = chart.addSeries(LineSeries, { color: css("--color-cyan"), lineWidth: 2, title: "Balance", priceLineVisible: false });
+    const balance = chart.addSeries(LineSeries, { color: css("--color-ink"), lineWidth: 2, title: "Balance", priceLineVisible: false });
     balance.setData(points.map((p) => ({ time: t(p.event), value: p.balance })));
     const maxFloor = points.filter((p) => p.max_loss_floor !== null && p.max_loss_floor !== undefined);
     if (maxFloor.length) {

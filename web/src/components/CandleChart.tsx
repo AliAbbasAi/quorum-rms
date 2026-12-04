@@ -49,7 +49,7 @@ const LABEL: Record<string, string> = {
   liquidation: "Liq",
   breach: "Breach",
 };
-const EMA_COLORS = ["--color-cyan", "--color-amber", "--color-ink-dim"];
+const EMA_COLORS = ["--color-teal", "--color-amber", "--color-ink-dim"];
 
 /** key: "sl", "tp" or "order:<id>" */
 export type DragHandler = (key: string, price: number) => void;
@@ -477,7 +477,7 @@ export function CandleChart({
         time: t(m.time),
         position: buy ? "atPriceBottom" : "atPriceTop",
         price: m.price,
-        color: bad ? css("--color-red") : m.kind === "target" ? css("--color-green") : css("--color-cyan"),
+        color: bad ? css("--color-red") : m.kind === "target" ? css("--color-green") : css("--color-teal"),
         shape: buy ? "arrowUp" : "arrowDown",
         text: LABEL[m.kind] ?? m.kind,
       };
@@ -501,7 +501,7 @@ export function CandleChart({
     }
     for (const o of view.open_orders) {
       const name = `${o.side === "buy" ? "Buy" : "Sell"} ${o.type === "limit" ? "limit" : "stop"}`;
-      add(`order:${o.id}`, o.price, name, css("--color-cyan"), o.type === "limit" ? LineStyle.Dashed : LineStyle.Dotted, live);
+      add(`order:${o.id}`, o.price, name, css("--color-teal"), o.type === "limit" ? LineStyle.Dashed : LineStyle.Dotted, live);
     }
   }, [view.markers, view.position, view.open_orders, view.status]);
 

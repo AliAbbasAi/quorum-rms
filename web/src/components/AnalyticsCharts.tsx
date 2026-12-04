@@ -34,7 +34,7 @@ export function EquityChart({ data }: { data: AnalyticsOut }) {
       localization: { timeFormatter: (t: Time) => `Trade ${String(t)}`, priceFormatter: (p: number) => money(p) },
     });
     const times = data.equity.map((_, i) => i + 1);
-    const bal = chart.addSeries(LineSeries, { color: css("--color-cyan"), lineWidth: 2, priceLineVisible: false, title: "Balance" });
+    const bal = chart.addSeries(LineSeries, { color: css("--color-ink"), lineWidth: 2, priceLineVisible: false, title: "Balance" });
     bal.setData(data.equity.map((p, i) => ({ time: times[i] as UTCTimestamp, value: p.balance })));
     const dd = chart.addSeries(HistogramSeries, {
       priceScaleId: "dd",
