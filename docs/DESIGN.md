@@ -1,6 +1,6 @@
 # Design system & interaction model — B+ (redesign)
 
-> **Status: direction approved by Ali 2026-12-04 (D-045); build in progress on `phase/pd2-redesign`.** Replaces the
+> **Status: direction approved 2026-12-04 (D-045); built R-1 to R-5 and signed off by Ali 2026-12-05 (`docs/design/SIGNOFF-BPLUS.md`).** Replaces the
 > PD system (signed off 2026-11-28, kept in git history and `docs/design/SIGNOFF.md`). The engine (ingestion, metrics,
 > prop check, simulator, personas, progress rules) is unchanged; B+ changes presentation only. Reference mockups:
 > `docs/design/explorations/quorum-directions.html` (tab "B+"). Product context: `PRODUCT.md`.

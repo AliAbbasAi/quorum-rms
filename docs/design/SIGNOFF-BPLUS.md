@@ -1,6 +1,6 @@
 # B+ redesign sign-off walkthrough
 
-> **Status: waiting for Ali's sign-off.** The B+ direction was approved on 2026-12-04 (D-045) and built in R-1 to R-5
+> **Status: signed off by Ali on 2026-12-05.** The B+ direction was approved on 2026-12-04 (D-045) and built in R-1 to R-5
 > on `phase/pd2-redesign`. The PD sign-off (`SIGNOFF.md`, 2026-11-28) records the design it replaces.
 
 Screenshots in `signoff-bplus/` come from `web/e2e/signoff.spec.ts` on an isolated database with the **synthetic**
@@ -44,4 +44,5 @@ Animation smoothness on the study laptop (the in-app browser pane was hidden or 
 
 ## Sign-off
 
-- [ ] Ali approves the B+ design (date: ______)
+- [x] Ali approves the B+ design (date: 2026-12-05). A live look at animation smoothness on the study laptop is still
+  worth doing before the study.
