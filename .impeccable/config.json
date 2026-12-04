@@ -1,0 +1,44 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/explorations/quorum-directions.html"
+        ],
+        "createdAt": "2026-12-04T17:51:14.340Z",
+        "reason": "Claude: archived design-exploration record (D-045), frozen mockups incl. rejected directions; not shipped UI. Real issues are carried into the B+ build instead"
+      },
+      {
+        "rule": "dark-glow",
+        "value": "*",
+        "files": [
+          "docs/design/explorations/quorum-directions.html"
+        ],
+        "createdAt": "2026-12-04T17:51:14.487Z",
+        "reason": "Claude: archived design-exploration record (D-045), frozen mockups incl. rejected directions; not shipped UI. Real issues are carried into the B+ build instead"
+      },
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "docs/design/explorations/quorum-directions.html"
+        ],
+        "createdAt": "2026-12-04T17:51:14.655Z",
+        "reason": "Claude: archived design-exploration record (D-045), frozen mockups incl. rejected directions; not shipped UI. Real issues are carried into the B+ build instead"
+      },
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "docs/design/explorations/quorum-directions.html"
+        ],
+        "createdAt": "2026-12-04T17:51:14.842Z",
+        "reason": "Claude: archived design-exploration record (D-045), frozen mockups incl. rejected directions; not shipped UI. Real issues are carried into the B+ build instead"
+      }
+    ]
+  }
+}
