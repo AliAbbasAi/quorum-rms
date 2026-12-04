@@ -84,7 +84,7 @@ test("upload sample -> scan -> levels -> report -> evidence", async ({ page }) =
 
   await page.getByRole("button", { name: "See everything" }).click();
   await expect(page).toHaveURL(new RegExp(`/s/${id}/report$`));
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "You vs personas" })).toBeVisible();
   await expect(page.getByLabel("Resemblance from this report")).toContainText("Not enough data");
   // PD-5: the summary strip and the way back to other sessions
@@ -105,7 +105,7 @@ test("upload sample -> scan -> levels -> report -> evidence", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Your sessions" })).toBeVisible();
   await noAxeViolations(page, "history");
   await page.getByRole("link", { name: /revenge|sample|\.csv/i }).first().click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
 });
 
 test("prop check screen shows verdict, chart and notes", async ({ page }) => {
@@ -184,7 +184,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByRole("region", { name: /Decision 3/ })).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await expect(page.getByRole("tab", { name: /Closed trades · 1/ })).toBeVisible();
   await expect(page.getByText("Discipline XP", { exact: true })).toBeVisible(); // what this session earned
   await noAxeViolations(page, "simulator finished");
@@ -193,7 +193,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByText("Discipline XP", { exact: true })).toBeHidden();
   await page.getByRole("switch", { name: "Progress" }).click();
   await page.getByRole("link", { name: "Open the report" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   // 2 decisions: too few to measure, so it sits in the collapsed "not measurable" list
   await expect(page.getByText("Time taken to decide")).toBeAttached();
 });
@@ -256,7 +256,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await expect(position.getByText("Flat")).toBeVisible();
 
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await noAxeViolations(page, "replay finished");
   await page.getByRole("link", { name: "Analytics" }).click(); // STE-3
   await expect(page.getByRole("heading", { name: "Session analytics" })).toBeVisible();
@@ -265,7 +265,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await expect(page.getByText("1 of 2 trades")).toBeVisible();
   await noAxeViolations(page, "analytics");
   await page.getByRole("link", { name: "Profile" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
 });
 
 test("backtest start can be picked by clicking a candle", async ({ page }) => {
@@ -306,22 +306,18 @@ test("persona ensemble: fixture event, eight persona tiles, meta panel", async (
   await noAxeViolations(page, "ensemble");
 });
 
-test("landing: brain bursts on scroll into two doors that lead to upload and the simulator", async ({ page }) => {
+test("landing: headline, challenge replay, the two doors lead to upload and the simulator", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Your trades have habits/ })).toBeVisible();
-  await noAxeViolations(page, "landing top");
-  await page.mouse.wheel(0, 4000);
-  const drop = page.getByRole("link", { name: /Drop your trades/ });
-  await expect(drop).toBeVisible();
-  await expect.poll(async () => Number(await page.locator("#doors").evaluate((el) => getComputedStyle(el).opacity))).toBeGreaterThan(0.9);
-  await noAxeViolations(page, "landing doors");
-  await drop.click();
+  await expect(page.getByRole("heading", { name: /Your challenge didn.t fail on edge/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /falls through the daily loss floor/ })).toBeVisible();
+  await noAxeViolations(page, "landing");
+  await page.getByRole("link", { name: "Replay my challenge" }).click();
   await expect(page).toHaveURL(/\/upload$/);
   await page.goto("/");
   await page.getByRole("link", { name: "Skip to the two choices" }).focus();
-  await page.keyboard.press("Enter"); // jumps past the brain to the doors
+  await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Replay my challenge" })).toBeFocused();
 });
 
 test("persona gallery: select a character, detail panel, keyboard, accessible", async ({ page }) => {
@@ -342,14 +338,14 @@ test("persona gallery: select a character, detail panel, keyboard, accessible", 
   await expect(card).toHaveAttribute("aria-pressed", "false");
 });
 
-test("landing under reduced motion shows the doors without scrolling tricks", async ({ browser }) => {
+test("landing under reduced motion: still replay, gallery and doors work", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce" });
   const page = await context.newPage();
   await page.goto("/");
   // the character still opens its detail panel, without the jump
   await page.getByRole("button", { name: /Revenge Trader/ }).click();
   await expect(page.getByRole("region", { name: "Revenge Trader, details" })).toBeVisible();
-  await page.getByRole("link", { name: /Trade the simulator/ }).click();
+  await page.getByRole("link", { name: "Practise in the simulator" }).click();
   await expect(page).toHaveURL(/\/sim$/);
   await context.close();
 });

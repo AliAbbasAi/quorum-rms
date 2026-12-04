@@ -61,7 +61,7 @@ export class DrawingsPrimitive implements ISeriesPrimitive<Time> {
   map = new TimeMap([], 900);
   riskCash: number | null = null; // wallet risk used by the long/short tools' size label
   base = "";
-  colors: Palette = { line: "#f5a524", fill: "#f5a52422", buy: "#2ebd85", sell: "#f6465d", text: "#f4f4f1", handle: "#22d3ee" };
+  colors: Palette = { line: "#f5a524", fill: "#f5a52422", buy: "#3fb27f", sell: "#e0584d", text: "#f3f5f2", handle: "#b7ff39" };
 
   attached(p: SeriesAttachedParameter<Time>): void {
     this.chart = p.chart as IChartApi;

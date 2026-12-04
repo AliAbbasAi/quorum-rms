@@ -10,7 +10,7 @@ interface Toast {
 }
 
 const Ctx = createContext<{ toast: (text: string, tone?: Tone) => void }>({ toast: () => {} });
-const EDGE: Record<Tone, string> = { info: "border-l-cyan", warn: "border-l-amber", error: "border-l-red" };
+const EDGE: Record<Tone, string> = { info: "border-line", warn: "border-amber/60", error: "border-red/60" }; // full border, no side bar (B+)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={reduce ? { duration: 0.15 } : { type: "spring", stiffness: 180, damping: 24 }}
-              className={`rounded-md border border-line border-l-4 bg-surface-2 px-4 py-3 text-sm ${EDGE[t.tone]}`}
+              className={`rounded-lg border bg-surface-2 px-4 py-3 text-sm ${EDGE[t.tone]}`}
             >
               {t.text}
             </motion.div>

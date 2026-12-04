@@ -1,5 +1,5 @@
 /**
- * PD-6 sign-off walkthrough: captures every screen for Ali's review into docs/design/signoff/.
+ * Sign-off walkthrough (B+, R-5): captures every screen for Ali's review into docs/design/signoff-bplus/.
  * Runs only on request (`SIGNOFF=1 npx playwright test e2e/signoff.spec.ts`), on the same isolated
  * database as e2e, with the synthetic sample file and the offline candle fixture, so no private
  * data appears in any screenshot.
@@ -10,7 +10,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.skip(!process.env.SIGNOFF, "sign-off screenshots run only with SIGNOFF=1");
 
-const OUT = path.resolve(import.meta.dirname, "../../docs/design/signoff");
+const OUT = path.resolve(import.meta.dirname, "../../docs/design/signoff-bplus");
 const SAMPLE = path.resolve(import.meta.dirname, "../../data/synthetic/fixtures/revenge_n60_s7.csv");
 
 async function shot(page: Page, name: string, fullPage = false) {
@@ -24,13 +24,13 @@ test("desktop walkthrough", async ({ page }) => {
   test.setTimeout(300_000);
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // landing: brain, doors, cast
+  // landing: headline and the replay after it breaks the floor, how it works, the cast
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Your trades have habits/ })).toBeVisible();
-  await shot(page, "01-landing-brain");
-  await page.mouse.wheel(0, 4000);
-  await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeVisible();
-  await shot(page, "02-landing-doors");
+  await expect(page.getByRole("heading", { name: /Your challenge didn.t fail on edge/ })).toBeVisible();
+  await page.waitForTimeout(2600);
+  await shot(page, "01-landing-hero");
+  await page.locator("#how").scrollIntoViewIfNeeded();
+  await shot(page, "02-landing-how");
   const revenge = page.getByRole("button", { name: /Revenge Trader/ });
   await revenge.scrollIntoViewIfNeeded();
   await revenge.click();
@@ -52,7 +52,7 @@ test("desktop walkthrough", async ({ page }) => {
   await shot(page, "06-reveal-level");
   const id = page.url().split("/s/")[1]!.split("/")[0]!;
   await page.goto(`/s/${id}/report`);
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await shot(page, "07-profile");
   await page.getByRole("heading", { name: "You vs personas" }).scrollIntoViewIfNeeded();
   await shot(page, "08-profile-personas");
@@ -82,7 +82,7 @@ test("desktop walkthrough", async ({ page }) => {
   await panel().getByRole("button", { name: "Submit" }).click();
   await expect(page.getByRole("region", { name: /Decision 2/ })).toBeVisible();
   await page.getByRole("button", { name: "End session" }).click();
-  await expect(page.getByText("Session finished.")).toBeVisible();
+  await expect(page.getByText("Session complete.")).toBeVisible();
   await shot(page, "13-session-finished");
   await page.goto("/sim");
   await page.getByRole("button", { name: "Start session" }).click();
@@ -99,7 +99,7 @@ test("desktop walkthrough", async ({ page }) => {
   await page.goto("/sessions");
   await shot(page, "16-history");
   await page.goto("/dev/components");
-  await page.getByRole("heading", { name: "Persona characters (D-043)" }).scrollIntoViewIfNeeded();
+  await page.getByRole("heading", { name: "Persona emblems (D-045)" }).scrollIntoViewIfNeeded();
   await shot(page, "17-characters");
   await page.goto("/sim?study=1");
   await expect(page.getByText("Study mode")).toBeVisible();
@@ -110,14 +110,13 @@ test("phone walkthrough", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/?study=0");
-  await page.mouse.wheel(0, 4000);
-  await expect(page.getByRole("link", { name: /Drop your trades/ })).toBeVisible();
-  await shot(page, "20-phone-doors");
+  await expect(page.getByRole("link", { name: "Replay my challenge" })).toBeVisible();
+  await shot(page, "20-phone-landing");
   await page.getByRole("button", { name: /Revenge Trader/ }).scrollIntoViewIfNeeded();
   await shot(page, "21-phone-cast");
   await page.goto("/sessions");
   await page.getByRole("link").filter({ hasText: /revenge_n60_s7/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await shot(page, "22-phone-profile");
   await page.goto("/sim");
   await page.getByRole("button", { name: "Start session" }).click();

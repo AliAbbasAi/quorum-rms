@@ -1,37 +1,38 @@
 @import "tailwindcss";
-@import "@fontsource/dm-sans/400.css";
-@import "@fontsource/dm-sans/500.css";
-@import "@fontsource/dm-sans/700.css";
-@import "@fontsource/dm-mono/400.css";
-@import "@fontsource/dm-mono/500.css";
-@import "@fontsource/nunito/800.css";
-@import "@fontsource/nunito/900.css";
+@import "@fontsource/instrument-sans/400.css";
+@import "@fontsource/instrument-sans/500.css";
+@import "@fontsource/instrument-sans/600.css";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
 
-/* DESIGN.md §5 tokens (PD). Tailwind's default palette is removed: only these colours exist. */
+/* DESIGN.md §2 tokens (B+, D-045). Tailwind's default palette is removed: only these colours exist. */
 @theme {
   --color-*: initial;
-  --color-bg: #07080a;
-  --color-surface-1: #101114;
-  --color-surface-2: #16181c;
-  --color-surface-3: #1e2126;
-  --color-line: #262930;
-  --color-ink: #f4f4f1;
-  --color-ink-dim: #9a9ca3;
-  --color-ink-faint: #62656d;
-  --color-lime: #a3e635; /* level-up and streak moments only */
-  --color-buy: #2ebd85;
-  --color-sell: #f6465d;
-  --color-cyan: #22d3ee;
-  --color-cyan-deep: #0e8ea3; /* tactile button edge */
-  --color-amber: #f5a524;
-  --color-red: #f04438;
-  --color-green: #3dd68c;
+  --color-bg: #090b0a;
+  --color-surface-1: #111412;
+  --color-surface-2: #151a17;
+  --color-surface-3: #1b211d;
+  --color-line: #252d28;
+  --color-ink: #f3f5f2;
+  --color-ink-dim: #a3aaa5;
+  --color-ink-faint: #707a72; /* large or non-essential text only */
+  --color-lime: #b7ff39;
+  --color-buy: #3fb27f;
+  --color-sell: #e0584d;
+  --color-cyan: #b7ff39; /* B+: the primary accent is lime; the token keeps its old name in code */
+  --color-cyan-deep: #7fb321; /* pressable edge under the lime button */
+  --color-teal: #6cc3b4; /* context: benchmark, secondary lines */
+  --color-amber: #c9a24f;
+  --color-red: #e0584d;
+  --color-green: #3fb27f;
   --color-black: #000000;
   --color-transparent: transparent;
 
-  --font-sans: "DM Sans", system-ui, sans-serif;
-  --font-display: "Nunito", "DM Sans", system-ui, sans-serif;
-  --font-mono: "DM Mono", ui-monospace, monospace;
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
+  --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -73,3 +74,50 @@ fieldset {
     scroll-behavior: auto !important;
   }
 }
+
+/* B+: browser surfaces carry the palette too; serif display has one weight and tight tracking */
+::selection {
+  background: var(--color-lime);
+  color: var(--color-bg);
+}
+html {
+  scrollbar-color: var(--color-line) var(--color-bg);
+}
+.font-display {
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+/* Landing replay (DESIGN.md §1): draw, break the floor, light the breach window, settle the facts */
+.replay-draw { stroke-dasharray: 100; animation: replay-draw 6s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes replay-draw { 0% { stroke-dashoffset: 100; } 45%, 100% { stroke-dashoffset: 0; } }
+.replay-win { opacity: 0; animation: replay-win 6s infinite; }
+@keyframes replay-win { 0%, 40% { opacity: 0; } 50%, 92% { opacity: 0.07; } 100% { opacity: 0; } }
+.replay-hit { opacity: 0; animation: replay-hit 6s infinite; }
+@keyframes replay-hit { 0%, 42% { opacity: 0; } 48%, 94% { opacity: 1; } 100% { opacity: 0; } }
+.replay-fact { animation: replay-fact 6s infinite both; }
+@keyframes replay-fact { 0%, 46% { transform: translateY(6px); } 54%, 100% { transform: none; } } /* no fade: text stays at full contrast */
+.sweep { position: relative; font-style: italic; }
+.sweep::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0.04em; height: 0.06em; background: currentColor; transform-origin: left; animation: sweep 1.1s 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .replay-draw, .replay-win, .replay-hit, .replay-fact, .sweep::after { animation: none; }
+  .replay-draw { stroke-dasharray: none; }
+  .replay-win { opacity: 0.07; }
+  .replay-hit, .replay-fact { opacity: 1; }
+}
+
+/* B+ drop zone while reading: a lit window runs along the trade ticks */
+.tick-busy { animation: tick-busy 1.1s linear infinite; }
+@keyframes tick-busy { 0%, 100% { fill: var(--color-surface-3); } 20% { fill: var(--color-lime); } 45% { fill: var(--color-surface-3); } }
+@media (prefers-reduced-motion: reduce) { .tick-busy { animation: none; } }
+
+/* B+ analytics moment: the evidence strip fills trade by trade */
+.strip-in { transform-box: fill-box; transform-origin: bottom; animation: strip-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes strip-in { from { transform: scaleY(0.15); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .strip-in { animation: none; } }
+
+/* B+ level-up and session complete: the level bar fills once */
+.level-grow { transform-origin: left; animation: level-grow 1.4s 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes level-grow { from { transform: scaleX(0.6); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .level-grow { animation: none; } }

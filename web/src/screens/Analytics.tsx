@@ -152,7 +152,7 @@ export function AnalyticsView({ data, sessionId, title }: { data: AnalyticsOut; 
   return (
     <div className="grid gap-4">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="font-display text-4xl font-black">{title}</h1>
+        <h1 className="font-display text-4xl">{title}</h1>
         <span className="text-xs text-ink-dim">
           {data.trades} closed trades{data.start_balance != null ? ` · started with ${money(data.start_balance)}` : ""}
           {data.net_pnl.data_origin === "synthetic" ? " · synthetic data" : ""}

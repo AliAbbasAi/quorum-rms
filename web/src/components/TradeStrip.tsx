@@ -7,9 +7,10 @@ interface Props {
   lit?: Iterable<string>;
   breach?: string | null;
   label: string; // what the lit ticks are, for screen readers and the caption
+  animate?: boolean; // B+: the strip fills trade by trade (the analytics screen's one moment)
 }
 
-export function TradeStrip({ order, lit = [], breach = null, label }: Props) {
+export function TradeStrip({ order, lit = [], breach = null, label, animate = false }: Props) {
   const on = new Set(lit);
   const n = order.length;
   if (n === 0) return null;
@@ -27,6 +28,8 @@ export function TradeStrip({ order, lit = [], breach = null, label }: Props) {
         {order.map((id, i) => (
           <rect
             key={id}
+            className={animate ? "strip-in" : undefined}
+            style={animate ? { animationDelay: `${i * 14}ms` } : undefined}
             x={i + gap / 2}
             y={id === breach ? 0 : on.has(id) ? 1 : 3}
             width={1 - gap}

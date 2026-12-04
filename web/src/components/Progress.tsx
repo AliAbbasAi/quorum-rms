@@ -8,17 +8,18 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type ProgressOut, type RunProgressOut } from "../api/client";
-import { Burst } from "../landing/particles";
 import { useAsync } from "../lib/useAsync";
 import { Button } from "./Button";
 import { levelUpSeen, markLevelUpSeen, useProgress } from "./ProgressProvider";
-import { Quo } from "./Quo";
 import { useSound } from "./SoundProvider";
 
 const HOW =
   "XP comes only from kept stops, calm after a loss, standing aside without a setup and finishing inside prop limits. Wins and trade count earn nothing.";
 
-function XpBar({ xp, from, to, label }: { xp: number; from: number; to: number; label: string }) {
+// D-042: level n starts at 50 * (n - 1)^2 XP (the server's own rule, used here only to draw the bar)
+const levelStart = (n: number) => 50 * (n - 1) ** 2;
+
+function XpBar({ xp, from, to, label, grow = false }: { xp: number; from: number; to: number; label: string; grow?: boolean }) {
   const pct = Math.max(0, Math.min(100, ((xp - from) / Math.max(1, to - from)) * 100));
   return (
     <div>
@@ -29,9 +30,9 @@ function XpBar({ xp, from, to, label }: { xp: number; from: number; to: number; 
         aria-valuemax={to}
         aria-valuenow={xp}
         aria-valuetext={`${xp} of ${to} XP`}
-        className="h-2 overflow-hidden rounded-full bg-surface-3"
+        className="h-1.5 overflow-hidden rounded-full bg-surface-3"
       >
-        <div className="h-full rounded-full bg-lime transition-[width] duration-700" style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-full bg-lime ${grow ? "level-grow" : "transition-[width] duration-700"}`} style={{ width: `${pct}%` }} />
       </div>
       <p className="num mt-1.5 flex justify-between text-xs text-ink-dim">
         <span>{xp} XP</span>
@@ -42,18 +43,10 @@ function XpBar({ xp, from, to, label }: { xp: number; from: number; to: number; 
 }
 
 function BadgeMark({ earned }: { earned: boolean }) {
-  const c = earned ? "var(--color-lime)" : "var(--color-ink-faint)";
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" className="shrink-0">
-      {[
-        [10, 4, 2],
-        [5, 9, 1.6],
-        [15, 9, 1.6],
-        [7, 15, 1.8],
-        [13, 15, 1.8],
-      ].map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y} r={r} fill={c} opacity={earned ? 0.6 + (i % 2) * 0.4 : 0.6} />
-      ))}
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
+      <circle cx="9" cy="9" r="7.5" fill="none" stroke={earned ? "var(--color-lime)" : "var(--color-line)"} strokeWidth="1.5" />
+      {earned && <path d="M5.5 9.2 8 11.6 12.6 6.6" fill="none" stroke="var(--color-lime)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );
 }
@@ -61,40 +54,38 @@ function BadgeMark({ earned }: { earned: boolean }) {
 /** Level, XP bar, streaks and badges, for the simulator start screen. */
 export function ProgressCard() {
   const { enabled } = useProgress();
-  const reduce = Boolean(useReducedMotion());
   const p = useAsync<ProgressOut | null>(() => (enabled ? api.progress() : Promise.resolve(null)), [enabled]);
   if (!enabled || p.status !== "ready" || !p.data) return null;
   const d = p.data;
   return (
-    <section aria-labelledby="progress-title" className="rounded-2xl border border-line bg-surface-1 p-5">
-      <div className="flex items-center gap-4">
-        <Quo size={72} reduced={reduce} label="Quo, the Quorum mascot" />
-        <div className="min-w-0 flex-1">
-          <h2 id="progress-title" className="font-display text-xl font-black">
-            Discipline level {d.level}
-          </h2>
-          {d.sessions === 0 ? (
-            <p className="mt-1 text-sm text-ink-dim">Finish a session to start earning discipline XP.</p>
-          ) : (
-            <div className="mt-2">
-              <XpBar xp={d.xp} from={d.level_start} to={d.next_level_at} label="Discipline XP" />
-            </div>
-          )}
+    <section aria-labelledby="progress-title" className="rounded-xl border border-line bg-surface-1 p-6">
+      <h2 id="progress-title" className="flex items-baseline justify-between gap-4">
+        <span className="text-sm font-normal text-ink-dim">Discipline level</span>
+        <span className="font-display text-6xl leading-none">
+          <span className="sr-only">Discipline level </span>
+          {d.level}
+        </span>
+      </h2>
+      {d.sessions === 0 ? (
+        <p className="mt-3 text-sm text-ink-dim">Finish a session to start earning discipline XP.</p>
+      ) : (
+        <div className="mt-4">
+          <XpBar xp={d.xp} from={d.level_start} to={d.next_level_at} label="Discipline XP" />
         </div>
-      </div>
+      )}
       {d.sessions > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-3">
+        <dl className="mt-5 grid gap-2 border-t border-line pt-4 text-sm">
           {d.streaks.map((s) => (
-            <div key={s.id} className="rounded-xl bg-surface-2 p-3">
-              <dt className="text-xs text-ink-dim">{s.label}</dt>
-              <dd className="num mt-1 text-lg text-ink">
+            <div key={s.id} className="flex items-baseline justify-between gap-4">
+              <dt className="text-ink-dim">{s.label}</dt>
+              <dd className="num text-ink">
                 {s.current} <span className="text-xs text-ink-dim">best {s.best}</span>
               </dd>
             </div>
           ))}
         </dl>
       )}
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Badges">
+      <ul className="mt-5 grid gap-2 border-t border-line pt-4 sm:grid-cols-2" aria-label="Badges">
         {d.badges.map((b) => (
           <li key={b.id} className={`flex items-center gap-2 text-sm ${b.earned ? "text-ink" : "text-ink-dim"}`} title={b.detail}>
             <BadgeMark earned={b.earned} />
@@ -153,21 +144,20 @@ export function LevelUp({ level, line, onClose }: { level: number; line: string;
       exit={{ opacity: 0, transition: { duration: 0.15 } }}
       transition={{ duration: reduce ? 0.12 : 0.2 }}
     >
-      <div ref={box} className="relative grid justify-items-center text-center">
-        <div className="relative">
-          {!reduce && <Burst tone="lime" reduced={false} seed={level} />}
-          <Quo size={180} mood={reduce ? "idle" : "jump"} tone="lime" reduced={reduce} />
-        </div>
+      <div ref={box} className="relative grid w-full max-w-md justify-items-center text-center">
         <motion.h2
           id={`${id}-t`}
-          className="mt-4 font-display text-6xl font-black text-lime"
-          initial={reduce ? false : { scale: 0.6, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: "spring", stiffness: 420, damping: 18 }}
+          className="font-display text-8xl leading-none"
+          initial={reduce ? false : { y: 12, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
         >
-          Level {level}
+          Level <em className="sweep text-lime">{level}</em>
         </motion.h2>
-        <p id={`${id}-d`} className="mt-3 max-w-sm text-ink-dim">
+        <div className="mt-6 h-1.5 w-full overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
+          <div className="level-grow h-full w-full rounded-full bg-lime" />
+        </div>
+        <p id={`${id}-d`} className="mt-5 max-w-sm text-ink-dim">
           {line}
         </p>
         <Button variant="secondary" sound={null} className="mt-6" onClick={onClose}>
@@ -200,33 +190,39 @@ export function SessionProgress({ runId }: { runId: string }) {
   if (!enabled || !ready) return null;
   const [r, all, fresh] = ready;
   return (
-    <div className="mt-3 border-t border-line pt-3">
-      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <span className="text-sm text-ink-dim">Discipline XP</span>
-        <span className={`num text-lg ${r.xp > 0 ? "text-lime" : "text-ink"}`}>+{r.xp}</span>
-        <span className="num text-xs text-ink-dim">
-          {r.xp_before} → {r.xp_after} · level {r.level_after}
-        </span>
-      </p>
-      {r.awards.length > 0 ? (
-        <ul className="mt-2 grid gap-1 text-sm">
-          {r.awards.map((a) => (
-            <li key={a.kind} className="flex justify-between gap-4 sm:max-w-md">
-              <span className="text-ink">
-                {a.label} <span className="num text-ink-dim">× {a.count}</span>
-              </span>
-              <span className="num text-ink-dim">+{a.points}</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-sm text-ink-dim">No discipline XP this session. {HOW}</p>
-      )}
-      {r.notes.map((n) => (
-        <p key={n} className="mt-2 text-sm text-ink-dim">
-          {n}
+    <div className="mt-5 grid gap-6 border-t border-line pt-5 lg:grid-cols-[minmax(0,32rem)_1fr]">
+      <div>
+        {r.awards.length > 0 ? (
+          <ul className="divide-y divide-line">
+            {r.awards.map((a) => (
+              <li key={a.kind} className="flex items-baseline justify-between gap-4 py-2.5">
+                <span className="text-ink">
+                  {a.label} <span className="num text-xs text-ink-dim">× {a.count}</span>
+                </span>
+                <span className="num text-lime">+{a.points}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink-dim">No discipline XP this session. {HOW}</p>
+        )}
+        <p className="mt-3 flex items-baseline justify-between gap-4">
+          <span className="font-display text-3xl">Discipline XP</span>
+          <span className={`num text-2xl ${r.xp > 0 ? "text-lime" : "text-ink"}`}>+{r.xp}</span>
         </p>
-      ))}
+      </div>
+      <div className="grid content-start gap-3">
+        <p className="text-sm text-ink-dim">
+          Level <span className="num text-ink">{r.level_after}</span>, from <span className="num">{r.xp_before}</span> to{" "}
+          <span className="num text-ink">{r.xp_after}</span> XP
+        </p>
+        <XpBar xp={r.xp_after} from={levelStart(r.level_after)} to={levelStart(r.level_after + 1)} label="Discipline level progress" grow />
+        {r.notes.map((n) => (
+          <p key={n} className="text-sm text-ink-dim">
+            {n}
+          </p>
+        ))}
+      </div>
       <AnimatePresence>
         {fresh && !closed && (
           <LevelUp

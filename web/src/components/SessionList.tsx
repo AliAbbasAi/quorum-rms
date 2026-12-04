@@ -45,7 +45,7 @@ export function SessionsScreen() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-4xl font-black">Your sessions</h1>
+        <h1 className="font-display text-4xl">Your sessions</h1>
         <p className="mt-2 text-ink-dim">Every history you uploaded and every simulator session you finished, newest first.</p>
       </div>
       <SessionList />
