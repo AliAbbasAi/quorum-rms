@@ -8,7 +8,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { api, type ProgressOut, type RunProgressOut } from "../api/client";
-import { Burst } from "../landing/particles";
 import { useAsync } from "../lib/useAsync";
 import { Button } from "./Button";
 import { levelUpSeen, markLevelUpSeen, useProgress } from "./ProgressProvider";
@@ -155,7 +154,6 @@ export function LevelUp({ level, line, onClose }: { level: number; line: string;
     >
       <div ref={box} className="relative grid justify-items-center text-center">
         <div className="relative">
-          {!reduce && <Burst tone="lime" reduced={false} seed={level} />}
           <Quo size={180} mood={reduce ? "idle" : "jump"} tone="lime" reduced={reduce} />
         </div>
         <motion.h2

@@ -1,8 +1,7 @@
 /** Drop zone + file picker. Keyboard: the whole zone is a button that opens the picker. */
-import { useReducedMotion } from "motion/react";
 import { useRef, useState, type DragEvent } from "react";
 
-import { Swarm } from "../landing/particles";
+import { TickRead } from "./TickRead";
 
 const ACCEPT = ".csv,.txt,.xlsx,.xlsm";
 
@@ -14,7 +13,6 @@ interface Props {
 export function UploadDropzone({ onFile, busy = false }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
-  const reduced = Boolean(useReducedMotion());
 
   const drop = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -35,12 +33,14 @@ export function UploadDropzone({ onFile, busy = false }: Props) {
         }}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={`relative flex min-h-[26rem] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl border border-dashed px-8 text-center transition-colors ${
+        className={`relative flex min-h-[26rem] w-full flex-col items-center justify-center gap-4 overflow-hidden rounded-xl border border-dashed px-8 text-center transition-colors ${
           over ? "border-lime bg-surface-2" : "border-line bg-surface-1 hover:border-ink-dim"
         }`}
       >
-        <Swarm mode={busy ? "busy" : over ? "over" : "idle"} reduced={reduced} />
-        <span className="relative font-display text-3xl tracking-tight text-ink">
+        <span className="w-full max-w-md">
+          <TickRead n={48} mode={busy ? "busy" : over ? "over" : "idle"} className="h-12" />
+        </span>
+        <span className="relative font-display text-4xl text-ink">
           {busy ? "Reading your file…" : over ? "Let go." : "Drop your trades here"}
         </span>
         <span className="relative max-w-md text-sm text-ink-dim">

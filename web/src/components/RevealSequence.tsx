@@ -7,7 +7,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Burst, type Tone } from "../landing/particles";
+import type { Tone } from "../landing/particles";
 import { Button } from "./Button";
 import { useSound } from "./SoundProvider";
 
@@ -64,7 +64,6 @@ export function RevealSequence({ steps, onFinish, finishLabel = "See everything"
   }, [next, back]);
 
   if (!step) return null;
-  const tone = step.tone ?? "cyan";
   return (
     <section aria-roledescription="step sequence" aria-label="Your results, step by step">
       <ol className="flex items-center" aria-label="Progress">
@@ -100,7 +99,6 @@ export function RevealSequence({ steps, onFinish, finishLabel = "See everything"
         >
           <div className="relative">
             <div className="absolute -left-10 -top-16 h-40 w-72">
-              <Burst key={step.key} tone={tone} reduced={reduce} seed={i + 1} />
             </div>
             <p className="relative text-xs text-ink-dim">{`Level ${i + 1} of ${steps.length}`}</p>
             <h2 ref={headingRef} tabIndex={-1} className="relative mt-2 font-display text-4xl tracking-tight outline-none">

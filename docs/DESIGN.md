@@ -82,6 +82,6 @@ start with the visible text; colour is never the only signal; 44 px targets.
 |---|---|
 | **R-1** ☑ | Fonts (Instrument Serif / Sans, JetBrains Mono) and tokens; landing with the challenge replay, the two hero doors and the emblem strip; persona emblems everywhere the characters were (characters removed); landing JS 80.6 KB gzip |
 | **R-2** ☑ | Persona collection: featured persona (its emblem is the one moving thing, tinted spotlight, what Quorum measures, literature) beside eight selectable rows with the benchmark marked; you vs personas as hairline rows with lime for the closest and teal for the benchmark; ensemble tiles with still emblems and each decision in serif; the old character wrapper removed |
-| **R-3** | Door A: upload, scan, reveal, profile and analytics in B+ |
+| **R-3** ☑ | Door A without particles: the drop zone and the scan use the trade-tick motif (one tick per trade, read left to right, with the report's real counts); reveal levels without bursts; profile opens "What your trades *say*" with the strongest pattern (serif value, evidence strip that fills trade by trade, the screen's one moment) beside edge and the closest persona; upload headline "Replay your *challenge*." |
 | **R-4** | Simulator start and terminal restyle; session complete and level-up |
 | **R-5** | Polish, phone layouts, Lighthouse, sign-off |

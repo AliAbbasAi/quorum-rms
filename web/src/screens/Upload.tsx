@@ -169,9 +169,8 @@ export function UploadScreen() {
   return (
     <div className="grid gap-12 lg:grid-cols-[5fr_7fr] lg:items-start">
       <div className="lg:sticky lg:top-10">
-        <h1 className="font-display text-5xl leading-[1.02] tracking-tight">
-          Drop your trades.
-          <span className="block text-cyan">We find the habits.</span>
+        <h1 className="font-display text-6xl leading-[0.98]">
+          Replay your <em className="sweep text-lime">challenge</em>.
         </h1>
         <p className="mt-5 text-ink-dim">
           A trade history from any platform. Your results open one level at a time, and every one points back to the

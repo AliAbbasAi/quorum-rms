@@ -84,7 +84,7 @@ test("upload sample -> scan -> levels -> report -> evidence", async ({ page }) =
 
   await page.getByRole("button", { name: "See everything" }).click();
   await expect(page).toHaveURL(new RegExp(`/s/${id}/report$`));
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "You vs personas" })).toBeVisible();
   await expect(page.getByLabel("Resemblance from this report")).toContainText("Not enough data");
   // PD-5: the summary strip and the way back to other sessions
@@ -105,7 +105,7 @@ test("upload sample -> scan -> levels -> report -> evidence", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Your sessions" })).toBeVisible();
   await noAxeViolations(page, "history");
   await page.getByRole("link", { name: /revenge|sample|\.csv/i }).first().click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
 });
 
 test("prop check screen shows verdict, chart and notes", async ({ page }) => {
@@ -193,7 +193,7 @@ test("guided simulator: decide at decision points, end, open the report", async 
   await expect(page.getByText("Discipline XP", { exact: true })).toBeHidden();
   await page.getByRole("switch", { name: "Progress" }).click();
   await page.getByRole("link", { name: "Open the report" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   // 2 decisions: too few to measure, so it sits in the collapsed "not measurable" list
   await expect(page.getByText("Time taken to decide")).toBeAttached();
 });
@@ -265,7 +265,7 @@ test("backtest: history, timeframes, buy, flip short, limit order, cancel, close
   await expect(page.getByText("1 of 2 trades")).toBeVisible();
   await noAxeViolations(page, "analytics");
   await page.getByRole("link", { name: "Profile" }).click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
 });
 
 test("backtest start can be picked by clicking a candle", async ({ page }) => {

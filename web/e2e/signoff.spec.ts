@@ -52,7 +52,7 @@ test("desktop walkthrough", async ({ page }) => {
   await shot(page, "06-reveal-level");
   const id = page.url().split("/s/")[1]!.split("/")[0]!;
   await page.goto(`/s/${id}/report`);
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await shot(page, "07-profile");
   await page.getByRole("heading", { name: "You vs personas" }).scrollIntoViewIfNeeded();
   await shot(page, "08-profile-personas");
@@ -117,7 +117,7 @@ test("phone walkthrough", async ({ page }) => {
   await shot(page, "21-phone-cast");
   await page.goto("/sessions");
   await page.getByRole("link").filter({ hasText: /revenge_n60_s7/ }).first().click();
-  await expect(page.getByRole("heading", { name: "Your profile", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /What your trades say/, level: 1 })).toBeVisible();
   await shot(page, "22-phone-profile");
   await page.goto("/sim");
   await page.getByRole("button", { name: "Start session" }).click();

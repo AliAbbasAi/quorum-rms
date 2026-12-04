@@ -21,7 +21,7 @@ import { INDEX_TEXT, rankedIndices, refsOf, sentence } from "../lib/explain";
 import { formatValue } from "../lib/format";
 import { Link, navigate, useTitle } from "../lib/router";
 import { useAsync } from "../lib/useAsync";
-import { ScanBrain } from "../landing/particles";
+import { TickRead } from "../components/TickRead";
 import { Button } from "../components/Button";
 
 const STRONG_PATTERN = 0.5;
@@ -60,7 +60,7 @@ function Figure({ r, onOpen }: { r: MetricResult | undefined; onOpen: (r: Metric
 
 const SCAN_MS = 2600;
 
-/** The brain reads your trades before the levels open (PD-3). Every count is the report's own. */
+/** Your trades are read one tick each before the levels open (B+). Every count is the report's own. */
 function Scan({ report, onDone }: { report: Report; onDone: () => void }) {
   const reduced = Boolean(useReducedMotion());
   const [p, setP] = useState(0);
@@ -88,11 +88,16 @@ function Scan({ report, onDone }: { report: Report; onDone: () => void }) {
   }, [reduced, onDone]);
   return (
     <section aria-label="Scanning your trades" className="grid items-center gap-10 lg:grid-cols-[1fr_1fr]">
-      <div className="h-[46vh] min-h-72">
-        <ScanBrain progress={p} reduced={reduced} />
+      <div className="rounded-xl border border-line bg-surface-1 p-8">
+        <p className="num text-sm text-ink-dim">
+          trade <span className="text-ink">{Math.max(1, Math.round(p * report.n_trades))}</span> of {report.n_trades}
+        </p>
+        <div className="mt-6">
+          <TickRead n={report.n_trades} read={p * report.n_trades} className="h-28" />
+        </div>
       </div>
       <div>
-        <h1 className="font-display text-4xl tracking-tight">Scanning your trades</h1>
+        <h1 className="font-display text-5xl">Scanning your trades</h1>
         <ol className="mt-8 space-y-4" aria-live="polite">
           {steps.map((text, k) => {
             const done = p >= (k + 1) / steps.length;
