@@ -1,0 +1,648 @@
+<title>Quorum design directions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Sora:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap">
+<style>
+  /* Board: neutral review shell; each mockup frame carries its own direction's world. */
+  :root {
+    --bg: #0b0c0c; --panel: #131514; --line: #262a28; --ink: #eef0ed; --dim: #9ba29d; --lime: #b7ff39;
+    --ui: "Geist", system-ui, -apple-system, "Segoe UI", sans-serif; --mono: "Geist Mono", ui-monospace, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--ui); }
+  ::selection { background: var(--lime); color: #0b0c0c; }
+  .shell { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 32px 80px; display: grid; gap: 28px; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
+  .top h1 { font: 700 clamp(1.8rem, 3.4vw, 2.6rem)/1.05 "Bricolage Grotesque", var(--ui); margin: 0; letter-spacing: -0.02em; }
+  .top p { margin: 6px 0 0; color: var(--dim); max-width: 70ch; }
+  nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+  nav.tabs button { font: 500 0.9rem var(--ui); color: var(--dim); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  nav.tabs button[aria-selected="true"] { color: #0b0c0c; background: var(--lime); border-color: var(--lime); }
+  nav.tabs button:focus-visible, .shell a:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+  .view { display: grid; gap: 22px; }
+  .view[hidden] { display: none !important; }
+  .intro { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .note { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 8px; min-width: 0; }
+  .note h3 { margin: 0; font: 600 1rem var(--ui); }
+  .note p, .note li { color: var(--dim); margin: 0; }
+  .note ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+  .label { font: 500 0.78rem var(--mono); color: var(--dim); letter-spacing: 0.04em; }
+  .stage { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; }
+  .stage-head { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 0.85rem; color: var(--dim); }
+  .fit { position: relative; overflow: hidden; }
+  .frame { width: 1280px; height: 800px; transform-origin: 0 0; position: absolute; top: 0; left: 0; overflow: hidden; }
+  table.cmp { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.92rem; }
+  .tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; }
+  .cmp th, .cmp td { border-bottom: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; }
+  .cmp th { color: var(--dim); font-weight: 500; }
+  .cmp td.s { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .dots { letter-spacing: 2px; color: var(--lime); }
+  .dots i { color: #3a403c; font-style: normal; }
+
+  /* ===== shared mockup atoms ===== */
+  .frame * { box-sizing: border-box; }
+  .frame svg { display: block; }
+
+  /* ===== DIRECTION A — Gamified Futurism ===== */
+  .A { --o: #090b0a; --c: #151a17; --c2: #1b211d; --t: #f3f5f2; --g: #707a72; --b: #252d28; --l: #b7ff39; --teal: #4fb6a8; --red: #e0584d; --amb: #d9a441;
+    background: var(--o); color: var(--t); font-family: "Geist", sans-serif; }
+  .A .disp { font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; letter-spacing: -0.035em; }
+  .A .mono { font-family: "Geist Mono", monospace; font-variant-numeric: tabular-nums; }
+  .A .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; padding: 0 56px; border-bottom: 1px solid var(--b); }
+  .A .logo { display: flex; align-items: center; gap: 10px; font: 800 22px "Bricolage Grotesque"; letter-spacing: -0.03em; }
+  .A .links { display: flex; gap: 28px; color: var(--g); font-size: 15px; align-items: center; }
+  .A .btn { border-radius: 14px; padding: 14px 22px; font-weight: 600; font-size: 16px; display: inline-flex; gap: 10px; align-items: center; }
+  .A .btn.p { background: var(--l); color: #0b0f06; box-shadow: 0 5px 0 #6f9e1a, 0 18px 40px -14px rgba(183,255,57,.45); }
+  .A .btn.s { border: 1px solid var(--b); color: var(--t); background: var(--c); box-shadow: 0 5px 0 #0c0f0d; }
+  .A .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 40px; padding: 64px 56px 0; }
+  .A .h1 { font-size: 78px; line-height: 0.95; margin: 0; }
+  .A .h1 span { color: var(--l); }
+  .A .sub { color: #b9c0bb; font-size: 19px; line-height: 1.55; max-width: 34ch; margin: 24px 0 34px; }
+  .A .path { position: relative; background: radial-gradient(120% 90% at 70% 10%, #1d2a12 0%, #111511 55%, #0d100e 100%); border: 1px solid var(--b); border-radius: 28px; height: 560px; overflow: hidden; }
+  .A .node { position: absolute; width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font: 600 15px "Geist Mono"; }
+  .A .node.done { background: #2a3a12; color: var(--l); box-shadow: inset 0 -6px 0 #1a240b, 0 0 0 2px #3c5418; }
+  .A .node.now { background: var(--l); color: #0b0f06; box-shadow: inset 0 -7px 0 #7fb321, 0 0 0 8px rgba(183,255,57,.12), 0 20px 50px -10px rgba(183,255,57,.5); }
+  .A .node.lock { background: #171c19; color: #4a524c; box-shadow: inset 0 -6px 0 #0f1210; }
+  .A .bubble { position: absolute; background: var(--t); color: #0b0f06; border-radius: 16px; padding: 12px 16px; font-size: 15px; font-weight: 600; max-width: 230px; box-shadow: 0 16px 40px -18px #000; }
+  .A .chip { display: inline-flex; gap: 8px; align-items: center; border: 1px solid var(--b); background: var(--c); border-radius: 999px; padding: 7px 12px; font-size: 13px; color: #c9cfca; }
+  .A .meter { height: 10px; border-radius: 999px; background: #222823; overflow: hidden; }
+  .A .meter b { display: block; height: 100%; border-radius: inherit; }
+  /* dashboard A */
+  .A .app { display: grid; grid-template-columns: 232px 1fr 340px; height: 800px; }
+  .A .side { border-right: 1px solid var(--b); padding: 26px 18px; display: grid; align-content: start; gap: 6px; }
+  .A .side a { display: flex; gap: 12px; align-items: center; padding: 11px 12px; border-radius: 12px; color: var(--g); font-size: 15px; }
+  .A .side a.on { background: #1a2213; color: var(--l); }
+  .A .main { padding: 30px 32px; display: grid; gap: 18px; align-content: start; overflow: hidden; }
+  .A .card { background: var(--c); border: 1px solid var(--b); border-radius: 20px; padding: 22px; }
+  .A .quest { background: linear-gradient(160deg, #1c2a10, #131a10 60%); border-color: #31441a; display: grid; grid-template-columns: 1fr 150px; gap: 16px; align-items: center; }
+  .A .rail { border-left: 1px solid var(--b); padding: 26px 22px; display: grid; gap: 16px; align-content: start; }
+
+  /* ===== DIRECTION B — Premium Fintech ===== */
+  .B { --o: #090b0a; --c: #111412; --t: #f3f5f2; --g: #7c857e; --b: #232a26; --l: #b7ff39; --teal: #6cc3b4; --red: #d0675d; --amb: #c9a24f;
+    background: var(--o); color: var(--t); font-family: "Instrument Sans", sans-serif; }
+  .B .serif { font-family: "Instrument Serif", serif; font-weight: 400; letter-spacing: -0.02em; }
+  .B .mono { font-family: "JetBrains Mono", monospace; font-variant-numeric: tabular-nums; }
+  .B .nav { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 64px; border-bottom: 1px solid var(--b); font-size: 14px; }
+  .B .tick { height: 34px; border-bottom: 1px solid var(--b); display: flex; gap: 34px; align-items: center; padding: 0 64px; font: 12px "JetBrains Mono"; color: var(--g); white-space: nowrap; overflow: hidden; }
+  .B .tick em { font-style: normal; color: var(--t); }
+  .B .hero { padding: 72px 64px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+  .B .h1 { font-size: 84px; line-height: 0.98; margin: 0; }
+  .B .h1 i { color: var(--l); }
+  .B .sub { color: #aeb5b0; font-size: 18px; line-height: 1.6; max-width: 40ch; margin: 26px 0 32px; }
+  .B .btn { border-radius: 8px; padding: 13px 20px; font-weight: 500; font-size: 15px; display: inline-flex; gap: 10px; align-items: center; }
+  .B .btn.p { background: var(--t); color: #0a0c0b; }
+  .B .btn.s { border: 1px solid var(--b); color: var(--t); }
+  .B .panel { border: 1px solid var(--b); border-radius: 10px; background: var(--c); }
+  .B .app { display: grid; grid-template-rows: 64px 1fr; height: 800px; }
+  .B .grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1px; background: var(--b); height: 736px; }
+  .B .cell { background: var(--o); padding: 26px 30px; display: grid; align-content: start; gap: 14px; overflow: hidden; }
+  .B .kv { display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; font-size: 14px; }
+  .B .kv dt { color: var(--g); }
+  .B .kv dd { margin: 0; font-family: "JetBrains Mono"; text-align: right; }
+
+  /* ===== DIRECTION C — Playful Behavioral Intelligence ===== */
+  .C { --o: #0d0f12; --c: #171a20; --c2: #1f232b; --t: #f6f6f2; --g: #8d93a0; --b: #2a2f39; --l: #b7ff39; --vio: #9b8cff; --cor: #ff7a59; --sky: #59c8ff; --sun: #ffd24a; --teal: #3fd0b5;
+    background: var(--o); color: var(--t); font-family: "Sora", sans-serif; }
+  .C .disp { font-weight: 800; letter-spacing: -0.04em; }
+  .C .mono { font-family: "DM Mono", monospace; font-variant-numeric: tabular-nums; }
+  .C .nav { height: 76px; display: flex; align-items: center; justify-content: space-between; padding: 0 52px; }
+  .C .btn { border-radius: 18px; padding: 16px 24px; font-weight: 700; font-size: 16px; display: inline-flex; gap: 10px; align-items: center; }
+  .C .btn.p { background: var(--l); color: #10140a; box-shadow: 0 6px 0 #76a81f; }
+  .C .btn.s { background: var(--c2); color: var(--t); box-shadow: 0 6px 0 #0a0b0e; }
+  .C .h1 { font-size: 74px; line-height: 0.98; margin: 0; }
+  .C .card { background: var(--c); border-radius: 26px; padding: 22px; }
+  .C .say { background: var(--t); color: #12141a; border-radius: 22px; padding: 16px 20px; font-weight: 600; font-size: 17px; position: relative; }
+  .C .say::after { content: ""; position: absolute; left: 34px; bottom: -12px; border: 12px solid transparent; border-top-color: var(--t); border-bottom: 0; }
+  .C .pill { display: inline-flex; gap: 8px; align-items: center; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
+  .C .app { display: grid; grid-template-columns: 96px 1fr 360px; height: 800px; }
+  .C .side { display: grid; align-content: start; justify-items: center; gap: 14px; padding: 26px 0; border-right: 1px solid var(--b); }
+  .C .side span { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: var(--c); }
+  .C .side span.on { background: var(--l); }
+
+  /* ===== B+ — Premium Fintech with one authored moment per screen ===== */
+  .P { position: relative; }
+  .P .nav, .P .tick, .P .hero { position: relative; z-index: 1; }
+  .P .spot { position: absolute; width: 900px; height: 700px; left: 70%; top: 45%; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(183,255,57,.10), rgba(108,195,180,.05) 45%, transparent 75%); pointer-events: none; }
+  .P .lit { position: relative; background: radial-gradient(120% 80% at 20% 0%, color-mix(in srgb, var(--tint, #b7ff39) 14%, transparent), transparent 60%), var(--c); box-shadow: 0 30px 80px -40px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.04) inset; }
+  .P .btn.lime { background: var(--l); color: #0b0f06; font-weight: 600; box-shadow: 0 10px 30px -12px rgba(183,255,57,.55); }
+  .P .h1 i, .P .serif i { font-style: italic; }
+  .P .sweep { position: relative; color: var(--l); font-style: italic; }
+  .P .sweep::after { content: ""; position: absolute; left: 0; right: 0; bottom: .06em; height: .06em; background: var(--l); transform-origin: left; animation: sweep 1.1s .5s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .P .draw { stroke-dasharray: 100; animation: draw 6s cubic-bezier(.4,0,.2,1) infinite; }
+  @keyframes draw { 0% { stroke-dashoffset: 100; } 45%, 100% { stroke-dashoffset: 0; } }
+  .P .win { opacity: 0; animation: win 6s infinite; }
+  @keyframes win { 0%, 40% { opacity: 0; } 50%, 92% { opacity: .07; } 100% { opacity: 0; } }
+  .P .hit { opacity: 0; animation: hit 6s infinite; }
+  @keyframes hit { 0%, 42% { opacity: 0; } 48%, 94% { opacity: 1; } 100% { opacity: 0; } }
+  .P .facts > div { animation: rise 6s infinite; }
+  .P .facts > div:nth-child(2) { animation-delay: .15s; } .P .facts > div:nth-child(3) { animation-delay: .3s; }
+  @keyframes rise { 0%, 46% { opacity: .25; transform: translateY(6px); } 54%, 100% { opacity: 1; transform: none; } }
+  .P .prow { display: grid; grid-template-columns: 52px 1fr 150px 48px; gap: 16px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--b); }
+  .P .prow b { display: block; font-weight: 500; font-size: 16px; }
+  .P .prow div span { color: var(--g); font-size: 13px; }
+  .P .prow i, .P .bar i { display: block; height: 4px; border-radius: 2px; background: #1d2420; position: relative; }
+  .P .prow i::after, .P .bar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: #c9ced8; }
+  .P .prow.bench i::after { background: #6cc3b4; }
+  .P .prow em, .P .bar em { font: 400 14px "JetBrains Mono"; font-style: normal; text-align: right; }
+  .P .bar { display: grid; grid-template-columns: 180px 1fr 48px; gap: 16px; align-items: center; font-size: 15px; }
+  .P .bar span { color: #c9cfca; }
+  .P .ticks { display: grid; grid-template-columns: repeat(60, 1fr); gap: 3px; height: 26px; }
+  .P .ticks b { background: #222a25; border-radius: 1px; }
+  .P .ticks b.on { background: #e0584d; animation: tick .5s both; }
+  @keyframes tick { from { transform: scaleY(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+  .P .room { display: block; width: 120px; height: 4px; border-radius: 2px; background: #1d2420; position: relative; }
+  .P .room i { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; }
+  .P .seg { flex: 1; text-align: center; border: 1px solid var(--b); border-radius: 6px; padding: 7px; font: 13px "JetBrains Mono"; color: var(--g); }
+  .P .seg.on { border-color: var(--l); color: var(--t); }
+  .P .earn { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--b); font-size: 17px; }
+  .P .earn em { color: var(--g); font: 13px "JetBrains Mono"; font-style: normal; margin-left: 6px; }
+  .P .earn b { font: 500 18px "JetBrains Mono"; color: var(--l); }
+  .P .earn.total { border-bottom: 0; }
+  .P .earn.total span { font-family: "Instrument Serif", serif; font-size: 30px; }
+  .P .earn.total b { font-size: 30px; }
+  .P .lvl { height: 6px; border-radius: 3px; background: #1d2420; margin-top: 10px; overflow: hidden; }
+  .P .lvl i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #7fb321, #b7ff39); transform-origin: left; animation: lvl 1.6s .8s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes lvl { from { transform: scaleX(.72); } to { transform: scaleX(1); } }
+  .P .count { color: var(--t); }
+  @media (prefers-reduced-motion: reduce) { .P *, .P *::after { animation: none !important; } .P .win { opacity: .07; } .P .hit { opacity: 1; } .P .draw { stroke-dasharray: none; } }
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div>
+      <h1>Quorum: three directions</h1>
+      <p>Exploration only, nothing in the app has changed. Each direction shows the same two screens, a landing page and a signed-in home, built from your brief and PRODUCT.md. Numbers are illustrative sample values. Characters are quick stand-ins drawn to show each direction's art style, not final art.</p>
+    </div>
+    <span class="label">28 NOV 2026 · FOR ALI'S DECISION</span>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button role="tab" id="t-crit" aria-controls="crit" aria-selected="true">Critique of today's landing</button>
+    <button role="tab" id="t-a" aria-controls="dir-a" aria-selected="false">A · Gamified Futurism</button>
+    <button role="tab" id="t-b" aria-controls="dir-b" aria-selected="false">B · Premium Fintech</button>
+    <button role="tab" id="t-c" aria-controls="dir-c" aria-selected="false">C · Playful Behavioral Intelligence</button>
+    <button role="tab" id="t-bp" aria-controls="dir-bp" aria-selected="false">B+ · Your pick, five screens</button>
+    <button role="tab" id="t-cmp" aria-controls="cmp" aria-selected="false">Compare and decide</button>
+  </nav>
+
+  <!-- ================= CRITIQUE ================= -->
+  <section class="view" id="crit" role="tabpanel" aria-labelledby="t-crit">
+    <div class="intro">
+      <div class="note"><h3>What works</h3><ul><li>Clear, confident headline with one emphasis word.</li><li>Two doors are a strong idea: file or simulator.</li><li>The cast and the discipline-only progress are genuinely distinctive.</li></ul></div>
+      <div class="note"><h3>What reads as generic</h3><ul><li>The particle brain is the stock picture for "AI". It says nothing about trading, rules or discipline.</li><li>Cast section is eight same-size cards of picture, title, line: the template look.</li><li>Rounded Nunito Black is friendly but common; cyan carries every job.</li></ul></div>
+      <div class="note"><h3>Positioning and engagement gaps</h3><ul><li>The prop challenge, your main user's reason to come, is never mentioned above the fold.</li><li>"Scroll to choose" is a passive first action; no challenge, level or streak is visible.</li><li>No sense of a journey: nothing says what happens on day 2.</li></ul></div>
+      <div class="note"><h3>Heuristic score (Impeccable, 0–4)</h3><ul><li>Visual hierarchy <b>3</b> · Typography <b>2</b> · Colour <b>2</b></li><li>Composition <b>3</b> · Positioning <b>1</b> · Identity <b>2</b> · Engagement <b>2</b></li><li>Biggest lever: lead with the challenge and the character, not the brain.</li></ul></div>
+    </div>
+    <div class="stage"><div class="stage-head"><span>Today's landing (shipped)</span><span>1440 × 900</span></div><img src="img/today-landing.jpg" alt="The current Quorum landing page with the particle brain" style="display:block;width:100%;height:auto"></div>
+  </section>
+
+  <!-- ================= DIRECTION A ================= -->
+  <section class="view" id="dir-a" role="tabpanel" aria-labelledby="t-a" hidden>
+    <div class="intro">
+      <div class="note"><h3>Idea</h3><p>The challenge is a journey. A lime learning path runs through the product like a game map; a character reacts to every step. Dark, lit, tactile.</p></div>
+      <div class="note"><h3>Type and colour</h3><p>Bricolage Grotesque 800 for display, Geist for UI, Geist Mono for prices. Obsidian and charcoal, lime only for progress, the primary action and the current step.</p></div>
+      <div class="note"><h3>Motion</h3><p>Pressable keys that sink 5 px, the path node pulsing once, characters reacting. Level-ups burst along the path.</p></div>
+    </div>
+    <div class="stage"><div class="stage-head"><span>A · Landing</span><span>1280 × 800</span></div><div class="fit"><div class="frame A">
+      <div class="nav"><span class="logo"><span data-ch="quo" data-s="A" data-z="30"></span>quorum</span><span class="links"><span>How it works</span><span>Personas</span><span>Prop rules</span><span class="btn s" style="padding:10px 16px;font-size:14px">Sign in</span></span></div>
+      <div class="hero">
+        <div>
+          <span class="chip">Built for prop-firm challenges</span>
+          <h1 class="h1 disp" style="margin-top:22px">Pass the challenge.<br><span>Train the trader.</span></h1>
+          <p class="sub">Most challenges are lost on rules, not on edge. Quorum finds the habits that break them in your trades, then turns discipline into levels you can actually beat.</p>
+          <div style="display:flex;gap:14px"><span class="btn p">Start a practice challenge →</span><span class="btn s">Drop your trade history</span></div>
+          <p class="mono" style="color:var(--g);font-size:13px;margin-top:22px">Real Binance candles · practice money · XP only for discipline</p>
+        </div>
+        <div class="path">
+          <svg width="560" height="560" style="position:absolute;inset:0" aria-hidden="true"><path d="M110 470 C 200 470 230 380 300 370 S 420 300 380 220 S 260 140 330 80" fill="none" stroke="#2d3d17" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 22"/></svg>
+          <div class="node done" style="left:72px;top:432px">1</div>
+          <div class="node done" style="left:262px;top:332px">2</div>
+          <div class="node now" style="left:342px;top:182px">3</div>
+          <div class="node lock" style="left:292px;top:42px">4</div>
+          <div style="position:absolute;left:140px;top:150px"><span data-ch="revenge_trader" data-s="A" data-z="120"></span></div>
+          <div class="bubble" style="left:28px;top:60px">You re-entered 38 s after a loss. Let's slow that down.</div>
+          <div class="card" style="position:absolute;right:22px;bottom:22px;width:250px;padding:16px;background:#121612">
+            <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--g)"><span>Daily loss room</span><span class="mono" style="color:var(--t)">3.1%</span></div>
+            <div class="meter" style="margin:8px 0 14px"><b style="width:62%;background:var(--amb)"></b></div>
+            <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:14px">Stop respected</span><span class="mono" style="color:var(--l);font-size:18px">+10 XP</span></div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+
+    <div class="stage"><div class="stage-head"><span>A · Home (signed in)</span><span>1280 × 800</span></div><div class="fit"><div class="frame A">
+      <div class="app">
+        <div class="side">
+          <span class="logo" style="padding:0 12px 18px"><span data-ch="quo" data-s="A" data-z="28"></span>quorum</span>
+          <a class="on">Path</a><a>Simulator</a><a>Patterns</a><a>Prop check</a><a>Personas</a><a>History</a>
+        </div>
+        <div class="main">
+          <div style="display:flex;justify-content:space-between;align-items:end"><h2 class="disp" style="font-size:40px;margin:0">Evening, Ali</h2><span class="chip"><span class="mono" style="color:var(--l)">12</span> stops kept in a row</span></div>
+          <div class="card quest">
+            <div><h3 class="disp" style="font-size:30px;margin:0 0 8px">Today: keep your stop on three trades <span class="mono" style="color:var(--l);font-size:18px">2 / 3</span></h3><p style="color:#b9c0bb;margin:0 0 16px">Your weakest pattern this week is moving stops after entry. One more kept stop finishes the quest.</p><div class="meter" style="width:340px"><b style="width:66%;background:var(--l)"></b></div></div>
+            <span data-ch="stable_professional" data-s="A" data-z="140"></span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+            <div class="card"><div style="color:var(--g);font-size:14px">Strongest pattern in your data</div><div class="disp" style="font-size:28px;margin:6px 0">Post-loss re-entry</div><div style="display:flex;align-items:center;gap:12px"><div class="meter" style="flex:1"><b style="width:74%;background:var(--amb)"></b></div><span class="mono">0.74</span></div><p style="color:var(--g);font-size:13px;margin:12px 0 0">26 of 60 trades behind it · see evidence</p></div>
+            <div class="card"><div style="color:var(--g);font-size:14px">Practice challenge · Breakout Classic 5k</div><div class="disp" style="font-size:28px;margin:6px 0">Day 6 of 30</div><div class="mono" style="font-size:14px;display:grid;gap:6px;margin-top:10px"><span>Profit target &nbsp;<b style="color:var(--l)">+3.4%</b> / 8%</span><span>Max loss room &nbsp;<b>4.2%</b></span></div></div>
+          </div>
+          <div class="card" style="display:flex;align-items:center;gap:18px"><span class="node done" style="position:static;width:48px;height:48px;font-size:13px">6</span><span class="node now" style="position:static;width:56px;height:56px;font-size:14px">7</span><span class="node lock" style="position:static;width:48px;height:48px;font-size:13px">8</span><div style="margin-left:8px"><div class="disp" style="font-size:22px">Next on your path: calm after a loss</div><div style="color:var(--g);font-size:14px">Unlocks the 5-day calm streak badge</div></div><span class="btn p" style="margin-left:auto;padding:12px 18px;font-size:15px">Practise now</span></div>
+        </div>
+        <div class="rail">
+          <div class="card" style="text-align:center;padding:20px"><span data-ch="quo" data-s="A" data-z="90" style="display:inline-block"></span><div class="disp" style="font-size:26px;margin-top:6px">Level 7</div><div class="meter" style="margin:12px 0 6px"><b style="width:58%;background:var(--l)"></b></div><div class="mono" style="font-size:12px;color:var(--g)">620 / 800 XP</div></div>
+          <div class="card"><div style="font-size:14px;color:var(--g);margin-bottom:12px">Badges</div><div style="display:flex;gap:10px"><span class="node done" style="position:static;width:52px;height:52px;font-size:12px">10×</span><span class="node done" style="position:static;width:52px;height:52px;font-size:12px">5d</span><span class="node lock" style="position:static;width:52px;height:52px;font-size:12px">?</span></div></div>
+          <div class="card"><div style="font-size:14px;color:var(--g)">You resemble</div><div style="display:flex;align-items:center;gap:12px;margin-top:8px"><span data-ch="revenge_trader" data-s="A" data-z="56"></span><div><b>Revenge Trader</b><div class="mono" style="color:var(--g);font-size:12px">0.62 · a resemblance, not a label</div></div></div></div>
+        </div>
+      </div>
+    </div></div></div>
+  </section>
+
+  <!-- ================= DIRECTION B ================= -->
+  <section class="view" id="dir-b" role="tabpanel" aria-labelledby="t-b" hidden>
+    <div class="intro">
+      <div class="note"><h3>Idea</h3><p>The evidence is the hero. A research-grade trading product: one beautiful chart that shows exactly where a challenge died and which habit killed it. Gamification is a quiet layer.</p></div>
+      <div class="note"><h3>Type and colour</h3><p>Instrument Serif for headlines and big figures, Instrument Sans for UI, JetBrains Mono for data. Near-monochrome; lime is a single hairline accent; teal for context.</p></div>
+      <div class="note"><h3>Motion</h3><p>Lines draw in, numbers settle, panels slide 8 px. No bounces. Celebrations are a short lime underline sweep and a line of text.</p></div>
+    </div>
+    <div class="stage"><div class="stage-head"><span>B · Landing</span><span>1280 × 800</span></div><div class="fit"><div class="frame B">
+      <div class="nav"><span style="font-weight:600;font-size:18px;letter-spacing:-0.01em">Quorum</span><span style="display:flex;gap:30px;color:var(--g)"><span>Method</span><span>Prop rules</span><span>Research</span><span style="color:var(--t)">Sign in</span></span></div>
+      <div class="tick"><span>BTCUSDT <em>73,127.6</em></span><span>ETHUSDT <em>3,912.4</em></span><span>PRACTICE MODELS <em>FTMO · Breakout · FundingPips rules</em></span><span>DATA <em>Binance USD-M, public</em></span></div>
+      <div class="hero">
+        <div>
+          <h1 class="h1 serif">Most traders fail the challenge on <i>rules</i>, not on edge.</h1>
+          <p class="sub">Quorum replays your history against prop-firm rules and shows the moment it would have ended, and the habit that got you there. Then you practise until it doesn't.</p>
+          <div style="display:flex;gap:12px"><span class="btn p">Check my history</span><span class="btn s">Practise in the simulator</span></div>
+        </div>
+        <div class="panel" style="padding:22px 22px 14px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--g)"><span>Practice evaluation · 5,000 account</span><span class="mono">sample data</span></div>
+          <svg width="520" height="300" viewBox="0 0 520 300" aria-label="Equity line falling through the daily loss floor at trade 41" style="margin-top:14px">
+            <g stroke="#1c221f"><path d="M0 60H520M0 130H520M0 200H520M0 270H520"/></g>
+            <path d="M0 236H520" stroke="#c9a24f" stroke-dasharray="5 5"/><text x="520" y="230" fill="#c9a24f" font-family="JetBrains Mono" font-size="11" text-anchor="end">daily loss floor</text>
+            <path d="M0 150 L40 140 L80 152 L120 120 L160 128 L200 100 L240 112 L280 92 L320 104 L340 130 L360 166 L380 204 L400 248 L420 262" fill="none" stroke="#f3f5f2" stroke-width="2"/>
+            <circle cx="400" cy="248" r="6" fill="#090b0a" stroke="#b7ff39" stroke-width="2"/>
+            <path d="M320 104 L320 290 M420 104 L420 290" stroke="#2a332e"/>
+            <rect x="320" y="104" width="100" height="186" fill="#b7ff39" opacity=".05"/>
+            <text x="370" y="292" fill="#7c857e" font-family="JetBrains Mono" font-size="11" text-anchor="middle">trades 38–41</text>
+          </svg>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;border-top:1px solid var(--b);padding-top:14px;margin-top:6px">
+            <div><div style="color:var(--g);font-size:12px">Breach</div><div class="serif" style="font-size:28px">Trade 41</div></div>
+            <div><div style="color:var(--g);font-size:12px">Behaviour before it</div><div class="serif" style="font-size:28px">Size ×2.1</div></div>
+            <div><div style="color:var(--g);font-size:12px">Chance in another order</div><div class="serif" style="font-size:28px">38%</div></div>
+          </div>
+        </div>
+      </div>
+      <div style="position:absolute;left:64px;bottom:40px;display:flex;gap:28px;align-items:center;color:var(--g);font-size:14px"><span style="display:flex;gap:6px">
+        <span data-ch="revenge_trader" data-s="B" data-z="34"></span><span data-ch="hopium_holder" data-s="B" data-z="34"></span><span data-ch="hyper_scalper" data-s="B" data-z="34"></span><span data-ch="stable_professional" data-s="B" data-z="34"></span></span> Eight behavioural personas, grounded in the literature</div>
+    </div></div></div>
+
+    <div class="stage"><div class="stage-head"><span>B · Home (signed in)</span><span>1280 × 800</span></div><div class="fit"><div class="frame B">
+      <div class="app">
+        <div class="nav" style="padding:0 30px"><span style="display:flex;gap:30px;align-items:center"><span style="font-weight:600;font-size:17px">Quorum</span><span style="color:var(--t)">Overview</span><span style="color:var(--g)">Simulator</span><span style="color:var(--g)">Patterns</span><span style="color:var(--g)">Prop check</span><span style="color:var(--g)">History</span></span><span class="mono" style="font-size:12px;color:var(--g)">Discipline level <b style="color:var(--l)">7</b> · 12 stops in a row</span></div>
+        <div class="grid">
+          <div class="cell">
+            <div style="display:flex;justify-content:space-between;align-items:end"><div><div style="color:var(--g);font-size:13px">Practice challenge · Breakout Classic 5k · day 6</div><div class="serif" style="font-size:52px;line-height:1">+3.4% <span style="font-size:22px;color:var(--g)">of 8% target</span></div></div><div class="mono" style="font-size:13px;color:var(--g);text-align:right">daily loss room <b style="color:var(--t)">3.1%</b><br>max loss room <b style="color:var(--t)">4.2%</b></div></div>
+            <svg width="720" height="240" viewBox="0 0 720 240" aria-label="Equity curve with target and floors">
+              <g stroke="#1a201d"><path d="M0 40H720M0 120H720M0 200H720"/></g>
+              <path d="M0 30H720" stroke="#b7ff39" stroke-dasharray="4 6" opacity=".7"/><path d="M0 214H720" stroke="#c9a24f" stroke-dasharray="4 6" opacity=".7"/>
+              <path d="M0 150 C 80 140, 120 160, 180 132 S 300 110, 360 118 S 480 92, 540 98 S 640 84, 720 80" fill="none" stroke="#f3f5f2" stroke-width="2"/>
+              <path d="M0 150 C 80 140, 120 160, 180 132 S 300 110, 360 118 S 480 92, 540 98 S 640 84, 720 80 V240 H0Z" fill="#f3f5f2" opacity=".04"/>
+            </svg>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--b);border:1px solid var(--b);border-radius:8px;overflow:hidden">
+              <div style="background:var(--c);padding:14px"><div style="color:var(--g);font-size:12px">Expectancy</div><div class="mono" style="font-size:20px">+0.31 R</div></div>
+              <div style="background:var(--c);padding:14px"><div style="color:var(--g);font-size:12px">Edge vs luck</div><div class="mono" style="font-size:20px">97%</div></div>
+              <div style="background:var(--c);padding:14px"><div style="color:var(--g);font-size:12px">Max drawdown</div><div class="mono" style="font-size:20px">1.0%</div></div>
+              <div style="background:var(--c);padding:14px"><div style="color:var(--g);font-size:12px">Trades</div><div class="mono" style="font-size:20px">60</div></div>
+            </div>
+          </div>
+          <div class="cell">
+            <div style="color:var(--g);font-size:13px">Patterns in your data, strongest first</div>
+            <dl class="kv" style="margin:0">
+              <dt>Post-loss re-entry</dt><dd>0.74</dd><dt>Size escalation</dt><dd>0.58</dd><dt>Early exits</dt><dd>0.14</dd><dt>Loss holding</dt><dd>0.06</dd>
+            </dl>
+            <div style="border-top:1px solid var(--b);padding-top:16px;display:flex;gap:14px;align-items:center"><span data-ch="revenge_trader" data-s="B" data-z="64"></span><div><div class="serif" style="font-size:26px">Closest: Revenge Trader</div><div style="color:var(--g);font-size:13px">A resemblance, not a label · 0.62</div></div></div>
+            <div style="border:1px solid var(--b);border-radius:8px;padding:14px;display:grid;gap:4px"><div style="font-size:13px;color:var(--g)">This week's practice</div><div>Keep your stop on three trades <span class="mono" style="color:var(--l);float:right">2 / 3</span></div><div style="height:2px;background:#1d2420;margin-top:8px"><div style="width:66%;height:2px;background:var(--l)"></div></div></div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+  </section>
+
+  <!-- ================= DIRECTION C ================= -->
+  <section class="view" id="dir-c" role="tabpanel" aria-labelledby="t-c" hidden>
+    <div class="intro">
+      <div class="note"><h3>Idea</h3><p>The cast runs the show. Characters talk to you about your own data, quests are colourful cards you can grab, and every persona has its own colour world. Warmest and most approachable.</p></div>
+      <div class="note"><h3>Type and colour</h3><p>Sora 800 for display and UI, DM Mono for numbers. Ink background; lime for progress; persona colours (violet, coral, sky, sun, teal) on quest cards and characters only.</p></div>
+      <div class="note"><h3>Motion</h3><p>Characters talk, bounce once on hover, react to results. Quest cards tilt and pop when completed; a confetti burst on level-up, skippable.</p></div>
+    </div>
+    <div class="stage"><div class="stage-head"><span>C · Landing</span><span>1280 × 800</span></div><div class="fit"><div class="frame C">
+      <div class="nav"><span style="display:flex;gap:10px;align-items:center;font-weight:800;font-size:23px;letter-spacing:-0.04em"><span data-ch="quo" data-s="C" data-z="32"></span>quorum</span><span style="display:flex;gap:26px;align-items:center;color:var(--g);font-weight:600"><span>The cast</span><span>Quests</span><span>Prop rules</span><span class="btn s" style="padding:11px 18px;font-size:14px">Log in</span></span></div>
+      <div style="display:grid;grid-template-columns:1fr 1.05fr;gap:30px;padding:40px 52px 0">
+        <div>
+          <h1 class="h1 disp">Meet the traders<br>living in your<br><span style="color:var(--l)">trade history.</span></h1>
+          <p style="color:#c3c7cf;font-size:18px;line-height:1.6;max-width:36ch;margin:22px 0 30px">Drop your trades and find out which of the eight shows up most. Then beat them in quests built for passing prop challenges.</p>
+          <div style="display:flex;gap:14px"><span class="btn p">Find my trader type →</span><span class="btn s">Try a quest</span></div>
+          <div style="display:flex;gap:10px;margin-top:30px"><span class="pill" style="background:#1d2410;color:var(--l)">Discipline earns XP</span><span class="pill" style="background:#23202f;color:var(--vio)">Wins never do</span></div>
+        </div>
+        <div style="position:relative;height:600px">
+          <div class="say" style="position:absolute;left:30px;top:10px;width:330px">Three trades in four minutes after a loss? That was me, not you. Let's fix it.</div>
+          <div style="position:absolute;left:40px;top:120px"><span data-ch="revenge_trader" data-s="C" data-z="200"></span></div>
+          <div style="position:absolute;left:300px;top:200px"><span data-ch="hopium_holder" data-s="C" data-z="150"></span></div>
+          <div style="position:absolute;left:470px;top:110px"><span data-ch="stable_professional" data-s="C" data-z="130"></span></div>
+          <div style="position:absolute;left:170px;top:340px"><span data-ch="hyper_scalper" data-s="C" data-z="140"></span></div>
+          <div style="position:absolute;left:390px;top:320px"><span data-ch="momentum_chaser" data-s="C" data-z="140"></span></div>
+          <div class="card" style="position:absolute;right:0;bottom:0;width:260px;background:#1d2410"><div style="font-weight:700;margin:0 0 8px">Daily quest: wait 5 candles after a loss</div><div style="height:12px;border-radius:999px;background:#2a3418"><div style="width:40%;height:12px;border-radius:999px;background:var(--l)"></div></div></div>
+        </div>
+      </div>
+    </div></div></div>
+
+    <div class="stage"><div class="stage-head"><span>C · Home (signed in)</span><span>1280 × 800</span></div><div class="fit"><div class="frame C">
+      <div class="app">
+        <div class="side"><span data-ch="quo" data-s="C" data-z="44"></span><span class="on"></span><span></span><span></span><span></span><span></span></div>
+        <div style="padding:30px 32px;display:grid;gap:20px;align-content:start">
+          <div style="display:flex;justify-content:space-between;align-items:center"><h2 class="disp" style="font-size:38px;margin:0">Today's quests</h2><span class="pill" style="background:#2a1d14;color:var(--cor)"><span class="mono">6</span>-day calm streak</span></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px">
+            <div class="card" style="background:#1d2410"><span data-ch="stable_professional" data-s="C" data-z="70"></span><div style="font-weight:700;font-size:19px;margin:10px 0 4px">Keep 3 stops</div><div class="mono" style="color:var(--l)">2 / 3 · +30 XP</div></div>
+            <div class="card" style="background:#2a1b17"><span data-ch="revenge_trader" data-s="C" data-z="70"></span><div style="font-weight:700;font-size:19px;margin:10px 0 4px">Calm after a loss</div><div class="mono" style="color:var(--cor)">0 / 1 · +5 XP</div></div>
+            <div class="card" style="background:#1f1d2f"><span data-ch="hesitant_perfectionist" data-s="C" data-z="70"></span><div style="font-weight:700;font-size:19px;margin:10px 0 4px">Stand aside twice</div><div class="mono" style="color:var(--vio)">1 / 2 · +4 XP</div></div>
+          </div>
+          <div class="card" style="display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center"><span data-ch="revenge_trader" data-s="C" data-z="110"></span><div><div class="say" style="margin-bottom:22px">Your re-entries after losses came 38 s apart on average. The Stable Professional waits 6 minutes.</div><div class="mono" style="color:var(--g);font-size:13px">Post-loss re-entry index 0.74 · 26 of 60 trades · see evidence</div></div></div>
+        </div>
+        <div style="border-left:1px solid var(--b);padding:30px 24px;display:grid;gap:18px;align-content:start">
+          <div class="card" style="text-align:center"><div class="disp" style="font-size:46px;color:var(--l)">Lv 7</div><div style="height:14px;border-radius:999px;background:#262b33;margin:10px 0 6px"><div style="width:58%;height:14px;border-radius:999px;background:linear-gradient(90deg,#8fd41f,#b7ff39)"></div></div><div class="mono" style="color:var(--g);font-size:12px">620 / 800 XP</div></div>
+          <div class="card"><div style="font-weight:700;margin-bottom:12px">Your cast</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px"><span data-ch="revenge_trader" data-s="C" data-z="56"></span><span data-ch="hopium_holder" data-s="C" data-z="56"></span><span data-ch="hyper_scalper" data-s="C" data-z="56"></span><span data-ch="momentum_chaser" data-s="C" data-z="56"></span><span data-ch="hesitant_perfectionist" data-s="C" data-z="56"></span><span data-ch="post_drawdown_cautious" data-s="C" data-z="56"></span><span data-ch="narrative_maxi" data-s="C" data-z="56"></span><span data-ch="stable_professional" data-s="C" data-z="56"></span></div></div>
+          <div class="card"><div style="color:var(--g);font-size:14px">Practice challenge · day 6</div><div class="mono" style="font-size:24px;margin:6px 0">+3.4% <span style="font-size:14px;color:var(--g)">/ 8%</span></div><div style="height:10px;border-radius:999px;background:#262b33"><div style="width:42%;height:10px;border-radius:999px;background:var(--sky)"></div></div></div>
+        </div>
+      </div>
+    </div></div></div>
+  </section>
+
+  <!-- ================= B+ ================= -->
+  <section class="view" id="dir-bp" role="tabpanel" aria-labelledby="t-bp" hidden>
+    <div class="intro">
+      <div class="note"><h3>B+ in one line</h3><p>B's credibility with one cinematic moment per screen. The product looks like a research-grade trading tool, and each screen has a single thing that moves and makes you look.</p></div>
+      <div class="note"><h3>What changed from B</h3><ul><li>The hero chart replays a failed challenge: the line draws, breaks the floor, the breach window lights.</li><li>Personas are refined animated marks in their own colours, not cartoon faces. The motion is the habit.</li><li>Bigger serif display, spotlight depth behind key panels, lime only for progress and the main action.</li></ul></div>
+      <div class="note"><h3>Still to decide</h3><ul><li>Whether these marks replace the current character mascots (approved in D-043).</li><li>Quests are a new feature; they appear here only as a design idea.</li></ul></div>
+    </div>
+
+    <!-- landing -->
+    <div class="stage"><div class="stage-head"><span>B+ · Landing</span><span>1280 × 800 · the chart replays every few seconds</span></div><div class="fit"><div class="frame B P">
+      <div class="nav"><span style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:18px"><span data-mark="stable_professional" data-z="26"></span>Quorum</span><span style="display:flex;gap:30px;color:var(--g)"><span>Method</span><span>Prop rules</span><span>Personas</span><span style="color:var(--t)">Sign in</span></span></div>
+      <div class="tick"><span>BTCUSDT <em>73,127.6</em></span><span>ETHUSDT <em>3,912.4</em></span><span>PRACTICE MODELS <em>FTMO · Breakout · FundingPips rules</em></span><span>DATA <em>Binance USD-M, public</em></span></div>
+      <div class="spot"></div>
+      <div class="hero" style="grid-template-columns:1.05fr 1fr;padding-top:40px">
+        <div>
+          <h1 class="h1 serif" style="font-size:80px;line-height:.95">Your challenge didn't fail on <i class="sweep">edge</i>.</h1>
+          <p class="sub">It failed three trades after a loss. Quorum replays your history against prop-firm rules, shows the moment it broke and the habit behind it, then trains you until it doesn't.</p>
+          <div style="display:flex;gap:12px;align-items:center"><span class="btn p lime">Replay my challenge</span><span class="btn s">Practise in the simulator</span></div>
+          <p class="mono" style="color:var(--g);font-size:12px;margin-top:18px">Your file stays on your computer · every number links to its trades</p>
+        </div>
+        <div class="panel lit" style="padding:22px 22px 16px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--g)"><span>Practice evaluation · 5,000 account</span><span class="mono">sample replay</span></div>
+          <svg width="520" height="250" viewBox="0 0 520 290" style="margin-top:8px" aria-label="Equity line replaying until it falls through the daily loss floor at trade 41">
+            <g stroke="#1a201d"><path d="M0 50H520M0 120H520M0 190H520M0 260H520"/></g>
+            <path d="M0 226H520" stroke="#c9a24f" stroke-dasharray="5 5"/><text x="520" y="220" fill="#c9a24f" font-family="JetBrains Mono" font-size="11" text-anchor="end">daily loss floor</text>
+            <rect class="win" x="320" y="70" width="100" height="200" fill="#b7ff39"/>
+            <path class="draw" d="M0 140 L40 130 L80 142 L120 110 L160 118 L200 90 L240 102 L280 82 L320 94 L340 120 L360 156 L380 194 L400 238 L420 252" fill="none" stroke="#f3f5f2" stroke-width="2.2" pathLength="100"/>
+            <circle class="hit" cx="400" cy="238" r="7" fill="#090b0a" stroke="#b7ff39" stroke-width="2.4"/>
+            <text class="hit" x="392" y="276" fill="#b7ff39" font-family="JetBrains Mono" font-size="11" text-anchor="end">breach · trade 41</text>
+          </svg>
+          <div class="facts" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;border-top:1px solid var(--b);padding-top:14px">
+            <div><div style="color:var(--g);font-size:12px">Habit before it</div><div class="serif" style="font-size:30px">Size ×2.1</div></div>
+            <div><div style="color:var(--g);font-size:12px">Re-entry after the loss</div><div class="serif" style="font-size:30px">38 s</div></div>
+            <div><div style="color:var(--g);font-size:12px">Pass chance, other orders</div><div class="serif" style="font-size:30px">38%</div></div>
+          </div>
+        </div>
+      </div>
+      <div style="position:absolute;left:64px;right:64px;bottom:34px;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--b);padding-top:18px">
+        <span style="display:flex;gap:14px;align-items:center"><span data-mark="revenge_trader" data-z="40"></span><span data-mark="hopium_holder" data-z="40"></span><span data-mark="hyper_scalper" data-z="40"></span><span data-mark="momentum_chaser" data-z="40"></span><span data-mark="hesitant_perfectionist" data-z="40"></span><span data-mark="post_drawdown_cautious" data-z="40"></span><span data-mark="narrative_maxi" data-z="40"></span><span data-mark="stable_professional" data-z="40"></span></span>
+        <span style="color:var(--g);font-size:14px">Eight behavioural patterns, each grounded in the literature. Find out which one you trade like.</span>
+      </div>
+    </div></div></div>
+
+    <!-- personas -->
+    <div class="stage"><div class="stage-head"><span>B+ · Persona collection</span><span>1280 × 800</span></div><div class="fit"><div class="frame B P">
+      <div class="nav" style="padding:0 30px"><span style="display:flex;gap:30px;align-items:center"><span style="font-weight:600;font-size:17px">Quorum</span><span style="color:var(--g)">Overview</span><span style="color:var(--g)">Simulator</span><span style="color:var(--g)">Patterns</span><span style="color:var(--t)">Personas</span><span style="color:var(--g)">History</span></span><span class="mono" style="font-size:12px;color:var(--g)">Discipline level <b style="color:var(--l)">7</b></span></div>
+      <div style="display:grid;grid-template-columns:560px 1fr;height:736px">
+        <div class="lit" style="border-right:1px solid var(--b);padding:40px 44px;display:grid;align-content:start;gap:18px;--tint:#e0584d">
+          <span data-mark="revenge_trader" data-z="200"></span>
+          <h2 class="serif" style="font-size:64px;line-height:1;margin:6px 0 0">Revenge Trader</h2>
+          <p style="color:#b9c0bb;font-size:17px;margin:0;max-width:40ch">Re-enters fast, bigger and in the same direction right after a loss.</p>
+          <div style="display:grid;grid-template-columns:1fr auto;gap:8px 18px;font-size:14px;border-top:1px solid var(--b);padding-top:16px">
+            <span style="color:var(--g)">Resemblance in your data</span><span class="mono" style="color:var(--t)">0.62</span>
+            <span style="color:var(--g)">Post-loss re-entry</span><span class="mono">0.74</span>
+            <span style="color:var(--g)">Size escalation</span><span class="mono">0.58</span>
+            <span style="color:var(--g)">Stop discipline</span><span class="mono">0.21</span>
+          </div>
+          <p style="color:var(--g);font-size:13px;margin:0">A hypothesized pattern, not a type of person · Thaler &amp; Johnson 1990; Kahneman &amp; Tversky 1979</p>
+        </div>
+        <div style="padding:28px 40px;display:grid;align-content:start;gap:0">
+          <div style="display:flex;justify-content:space-between;color:var(--g);font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--b)"><span>The other seven, by resemblance</span><span class="mono">sample data</span></div>
+          <div class="prow"><span data-mark="hopium_holder" data-z="44"></span><div><b>Hopium Holder</b><span>Holds and averages down losers, cuts winners early</span></div><i style="--w:41%"></i><em>0.41</em></div>
+          <div class="prow"><span data-mark="momentum_chaser" data-z="44"></span><div><b>Momentum Chaser</b><span>Jumps in after the big move has already happened</span></div><i style="--w:33%"></i><em>0.33</em></div>
+          <div class="prow"><span data-mark="hyper_scalper" data-z="44"></span><div><b>Hyper Scalper</b><span>Trades constantly; the fees eat the edge</span></div><i style="--w:28%"></i><em>0.28</em></div>
+          <div class="prow"><span data-mark="narrative_maxi" data-z="44"></span><div><b>Narrative Maxi</b><span>Holds against the price because the story says so</span></div><i style="--w:19%"></i><em>0.19</em></div>
+          <div class="prow"><span data-mark="post_drawdown_cautious" data-z="44"></span><div><b>Post-Drawdown Cautious</b><span>Shrinks and exits early after a losing run</span></div><i style="--w:14%"></i><em>0.14</em></div>
+          <div class="prow"><span data-mark="hesitant_perfectionist" data-z="44"></span><div><b>Hesitant Perfectionist</b><span>Waits for the perfect setup and still skips it</span></div><i style="--w:9%"></i><em>0.09</em></div>
+          <div class="prow bench"><span data-mark="stable_professional" data-z="44"></span><div><b>Stable Professional</b><span>The benchmark: fixed risk, stops always, selective</span></div><i style="--w:47%"></i><em>0.47</em></div>
+        </div>
+      </div>
+    </div></div></div>
+
+    <!-- analytics -->
+    <div class="stage"><div class="stage-head"><span>B+ · Behavioural analytics</span><span>1280 × 800</span></div><div class="fit"><div class="frame B P">
+      <div class="nav" style="padding:0 30px"><span style="display:flex;gap:30px;align-items:center"><span style="font-weight:600;font-size:17px">Quorum</span><span style="color:var(--g)">Overview</span><span style="color:var(--g)">Simulator</span><span style="color:var(--t)">Patterns</span><span style="color:var(--g)">Personas</span><span style="color:var(--g)">History</span></span><span class="mono" style="font-size:12px;color:var(--g)">60 trades · sample data</span></div>
+      <div style="display:grid;grid-template-columns:1.5fr 1fr;height:736px">
+        <div style="padding:34px 40px;border-right:1px solid var(--b);display:grid;align-content:start;gap:22px">
+          <h2 class="serif" style="font-size:56px;line-height:1;margin:0">What your trades <i style="color:var(--l)">say</i></h2>
+          <div class="lit" style="border:1px solid var(--b);border-radius:12px;padding:22px;--tint:#e0584d">
+            <div style="display:flex;justify-content:space-between;align-items:end"><div><div style="color:var(--g);font-size:13px">Strongest pattern</div><div class="serif" style="font-size:36px">Post-loss re-entry</div></div><div class="serif count" style="font-size:64px;line-height:1">0.74</div></div>
+            <p style="color:#b9c0bb;margin:8px 0 16px;max-width:60ch">Your entries right after a loss come faster, bigger and in the same direction far more often than after a win.</p>
+            <div class="ticks" data-ticks="60" data-lit="3,5,9,10,11,12,13,17,18,22,25,27,29,33,34,35,37,38,39,40,41,44,45,46,51,56"></div>
+            <div class="mono" style="display:flex;justify-content:space-between;color:var(--g);font-size:12px;margin-top:8px"><span>26 of 60 trades behind it</span><span>trade 1 → 60</span></div>
+          </div>
+          <div style="display:grid;gap:12px">
+            <div class="bar"><span>Size escalation</span><i style="--w:58%"></i><em>0.58</em></div>
+            <div class="bar"><span>Overtrading</span><i style="--w:31%"></i><em>0.31</em></div>
+            <div class="bar"><span>Early exits</span><i style="--w:14%"></i><em>0.14</em></div>
+            <div class="bar"><span>Loss holding</span><i style="--w:6%"></i><em>0.06</em></div>
+          </div>
+        </div>
+        <div style="padding:34px 36px;display:grid;align-content:start;gap:18px">
+          <div style="color:var(--g);font-size:13px">Edge and risk</div>
+          <div><div class="serif" style="font-size:52px;line-height:1">+0.31 R</div><div style="color:var(--g);font-size:14px;margin-top:4px">expectancy per trade · 95% range +0.04 to +0.58 R</div></div>
+          <svg width="400" height="140" viewBox="0 0 400 140" aria-label="Equity curve rising with a shallow drawdown"><g stroke="#1a201d"><path d="M0 30H400M0 80H400M0 130H400"/></g><path d="M0 110 C 50 106, 80 120, 120 100 S 200 86, 240 92 S 320 64, 400 52" fill="none" stroke="#f3f5f2" stroke-width="2"/><path d="M0 110 C 50 106, 80 120, 120 100 S 200 86, 240 92 S 320 64, 400 52 V140 H0Z" fill="#f3f5f2" opacity=".05"/></svg>
+          <dl class="kv" style="margin:0;border-top:1px solid var(--b);padding-top:14px"><dt>Edge vs luck</dt><dd>97% of resamples above zero</dd><dt>Win rate</dt><dd>48%</dd><dt>Payoff</dt><dd>1.9</dd><dt>Max drawdown</dt><dd>1.0%</dd><dt>Longest losing run</dt><dd>5 trades</dd></dl>
+          <p style="color:var(--g);font-size:12px;margin:0">Patterns in your data, not a diagnosis. Every figure opens the trades behind it.</p>
+        </div>
+      </div>
+    </div></div></div>
+
+    <!-- simulator -->
+    <div class="stage"><div class="stage-head"><span>B+ · Simulation interface</span><span>1280 × 800</span></div><div class="fit"><div class="frame B P">
+      <div style="height:64px;display:flex;align-items:center;gap:34px;padding:0 24px;border-bottom:1px solid var(--b)">
+        <span style="font-weight:600;font-size:16px">BTCUSDT <span class="mono" style="color:var(--g);font-size:12px;border:1px solid var(--b);border-radius:6px;padding:2px 6px;margin-left:6px">PERP · 15m</span></span>
+        <span class="mono" style="font-size:26px;color:#5fc795">73,127.6</span>
+        <span class="mono" style="font-size:12px;color:var(--g);line-height:1.4">24h change<br><b style="color:#5fc795;font-weight:500">+2.27%</b></span>
+        <span class="mono" style="font-size:12px;color:var(--g);line-height:1.4">24h high<br><b style="color:var(--t);font-weight:500">73,755.0</b></span>
+        <span style="margin-left:auto;display:flex;gap:22px;font-size:12px;color:var(--g)"><span style="display:grid;gap:4px">Daily loss room<span class="room"><i style="--w:62%;background:#c9a24f"></i></span></span><span style="display:grid;gap:4px">Max loss room<span class="room"><i style="--w:84%;background:#6cc3b4"></i></span></span></span>
+        <span class="btn s" style="padding:9px 14px;font-size:13px">End session</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 320px;height:736px">
+        <div style="border-right:1px solid var(--b);display:grid;grid-template-rows:1fr 170px">
+          <div style="position:relative"><svg data-candles width="960" height="566" viewBox="0 0 960 566" aria-label="Candlestick chart with a long position box"></svg></div>
+          <div style="border-top:1px solid var(--b);padding:16px 22px;display:grid;gap:10px">
+            <div style="display:flex;gap:24px;font-size:13px"><span style="color:var(--t);border-bottom:2px solid var(--l);padding-bottom:6px">Positions · 1</span><span style="color:var(--g)">Open orders</span><span style="color:var(--g)">Closed trades · 4</span></div>
+            <div class="mono" style="display:grid;grid-template-columns:1.2fr repeat(5,1fr);gap:10px;font-size:13px;color:var(--g)"><span>Symbol</span><span>Size</span><span>Entry</span><span>Stop</span><span>Target</span><span>P&amp;L</span>
+              <span style="color:var(--t)">BTCUSDT long</span><span style="color:var(--t)">0.137</span><span style="color:var(--t)">72,880.0</span><span style="color:var(--t)">72,520.0</span><span style="color:var(--t)">73,600.0</span><span style="color:#5fc795">+33.84</span></div>
+          </div>
+        </div>
+        <div style="padding:20px;display:grid;align-content:start;gap:14px">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><span class="btn" style="justify-content:center;background:#1f6b4c;color:#eafff4">Buy / Long</span><span class="btn" style="justify-content:center;border:1px solid var(--b);color:var(--g)">Sell / Short</span></div>
+          <div style="display:grid;gap:6px;font-size:13px;color:var(--g)">Risk per trade<div style="display:flex;gap:6px"><span class="seg">0.5%</span><span class="seg on">1%</span><span class="seg">2%</span></div></div>
+          <dl class="kv" style="margin:0;border-top:1px solid var(--b);padding-top:12px;font-size:13px"><dt>Size</dt><dd>0.137 BTC</dd><dt>Risk to stop</dt><dd>$49.32</dd><dt>Reward to risk</dt><dd>2.0</dd><dt>Daily room after</dt><dd>2.1%</dd></dl>
+          <span class="btn p lime" style="justify-content:center">Review order</span>
+          <div class="lit" style="border:1px solid var(--b);border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center;--tint:#6cc3b4"><span data-mark="stable_professional" data-z="40"></span><span style="font-size:13px;color:#b9c0bb">Stop set before entry. That keeps your 12-stop streak alive.</span></div>
+        </div>
+      </div>
+    </div></div></div>
+
+    <!-- session complete -->
+    <div class="stage"><div class="stage-head"><span>B+ · Session complete and level up</span><span>1280 × 800 · the level bar and underline animate in</span></div><div class="fit"><div class="frame B P">
+      <div class="spot" style="left:50%;top:40%"></div>
+      <div style="height:800px;display:grid;grid-template-columns:1.2fr 1fr;gap:56px;padding:80px 88px;align-items:center;position:relative">
+        <div style="display:grid;gap:26px">
+          <h2 class="serif" style="font-size:92px;line-height:.95;margin:0">Session <span class="sweep">complete</span>.</h2>
+          <div style="display:grid;gap:10px;max-width:480px">
+            <div class="earn"><span>Stops respected <em>× 3</em></span><b>+30</b></div>
+            <div class="earn"><span>Calm after a loss <em>× 1</em></span><b>+5</b></div>
+            <div class="earn"><span>Finished inside the prop limits</span><b>+25</b></div>
+            <div class="earn total"><span>Discipline XP</span><b>+60</b></div>
+          </div>
+          <div style="max-width:480px"><div style="display:flex;justify-content:space-between;font-size:14px;color:var(--g)"><span>Level 7</span><span class="mono">760 → 820 XP</span><span style="color:var(--l)">Level 8</span></div><div class="lvl"><i></i></div></div>
+          <p style="color:var(--g);font-size:14px;margin:0;max-width:52ch">One trade had no stop, so the stops streak starts again. Wins and P&amp;L never earn XP.</p>
+          <div style="display:flex;gap:12px"><span class="btn p lime">Open the report</span><span class="btn s">Next session</span></div>
+        </div>
+        <div class="panel lit" style="padding:30px;display:grid;gap:16px;justify-items:start;--tint:#e0584d">
+          <span data-mark="revenge_trader" data-z="150"></span>
+          <div class="serif" style="font-size:38px;line-height:1">The habit to watch next</div>
+          <p style="color:#b9c0bb;margin:0">Your two fastest re-entries came after losses, 38 s and 52 s apart. Tomorrow's practice: wait five candles after a loss.</p>
+          <span class="mono" style="color:var(--g);font-size:12px">Post-loss re-entry · 2 of 6 trades · see evidence</span>
+        </div>
+      </div>
+    </div></div></div>
+  </section>
+
+  <!-- ================= COMPARE ================= -->
+  <section class="view" id="cmp" role="tabpanel" aria-labelledby="t-cmp" hidden>
+    <div class="tw"><table class="cmp">
+      <thead><tr><th>Criterion</th><th>A · Gamified Futurism</th><th>B · Premium Fintech</th><th>C · Playful Behavioral</th></tr></thead>
+      <tbody>
+        <tr><td>Visual attractiveness</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●<i>●●</i></span></td></tr>
+        <tr><td>Product personality</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●<i>●●●</i></span></td><td class="s"><span class="dots">●●●●●</span></td></tr>
+        <tr><td>Gen Z appeal</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●<i>●●●</i></span></td><td class="s"><span class="dots">●●●●●</span></td></tr>
+        <tr><td>Professional credibility</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●●●</span></td><td class="s"><span class="dots">●●<i>●●●</i></span></td></tr>
+        <tr><td>Usability</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●<i>●●</i></span></td></tr>
+        <tr><td>Consistency across screens</td><td class="s"><span class="dots">●●●●<i>●</i></span></td><td class="s"><span class="dots">●●●●●</span></td><td class="s"><span class="dots">●●●<i>●●</i></span></td></tr>
+        <tr><td>Suitability for gamification</td><td class="s"><span class="dots">●●●●●</span></td><td class="s"><span class="dots">●●<i>●●●</i></span></td><td class="s"><span class="dots">●●●●●</span></td></tr>
+        <tr><td>Build complexity (more dots = harder)</td><td class="s"><span class="dots">●●●<i>●●</i></span></td><td class="s"><span class="dots">●●<i>●●●</i></span></td><td class="s"><span class="dots">●●●●<i>●</i></span></td></tr>
+        <tr><td>Fit with the prop-challenge user</td><td>Strong: the challenge is the journey</td><td>Strongest trust, weakest pull to come back daily</td><td>Strong pull, risk of feeling unserious next to money</td></tr>
+      </tbody>
+    </table></div>
+    <p class="label" style="margin:0">Scores are my design judgement from these mockups, not user research.</p>
+    <div class="intro">
+      <div class="note"><h3>Recommended type and colour system</h3><ul><li>Display: Bricolage Grotesque 800 (A/C) or Instrument Serif (B). UI: Geist. Data: Geist Mono or JetBrains Mono, tabular.</li><li>Obsidian #090B0A · Charcoal #151A17 · Off-white #F3F5F2 · Muted #707A72 · Border #252D28.</li><li>Lime #B7FF39 only for progress, the primary action and the current step; amber for limits; restrained green/red only for P&amp;L.</li><li>Persona colours live inside characters and their quest cards, never in chrome.</li></ul></div>
+      <div class="note"><h3>Interaction and motion philosophy</h3><ul><li>One authored moment per screen: the path node, the breach line, or the character reaction.</li><li>Pressable keys sink on press; exits faster than entries; exponential ease-out.</li><li>Characters react to measured events only, never invent feelings about the user.</li><li>Celebrate discipline loudly, losses and breaches calmly; reduced motion gives still frames.</li></ul></div>
+      <div class="note"><h3>Strongest decisions across all three</h3><ul><li>Lead with the prop challenge, not a generic brain.</li><li>Make the first action active: start a practice challenge.</li><li>Show the evidence chart (B) as the trust moment, wherever we land.</li><li>Quests are the daily return loop; XP stays discipline-only.</li></ul></div>
+      <div class="note"><h3>Your decisions</h3><ul><li>Which direction, or which hybrid (for example A's path and characters with B's evidence chart).</li><li>Adopt your brief's lime/obsidian palette, replacing today's cyan.</li><li>Headline: "Pass the challenge. Train the trader." or another.</li><li>Quests and daily challenges are new features; approve before design, then a DECISIONS entry.</li><li>Then: expand the chosen direction to personas, analytics, simulator and completion screens.</li></ul></div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // tabs
+  const tabs = [...document.querySelectorAll('[role="tab"]')];
+  function show(tab) {
+    tabs.forEach((t) => { const on = t === tab; t.setAttribute("aria-selected", on); document.getElementById(t.getAttribute("aria-controls")).hidden = !on; });
+    fit();
+  }
+  tabs.forEach((t) => t.addEventListener("click", () => show(t)));
+
+  // scale each 1280x800 frame to its container
+  function fit() {
+    document.querySelectorAll(".fit").forEach((f) => {
+      const w = f.clientWidth; if (!w) return;
+      const s = w / 1280; f.style.height = 800 * s + "px";
+      f.firstElementChild.style.transform = `scale(${s})`;
+    });
+  }
+  addEventListener("resize", fit);
+
+  // stand-in characters in each direction's art style
+  const P = {
+    quo: ["#b7ff39", "#5f8f14"], revenge_trader: ["#ff6a4d", "#a3200f"], hopium_holder: ["#b49cff", "#4a3496"],
+    hyper_scalper: ["#ffd23f", "#8a6100"], momentum_chaser: ["#45c66b", "#0f4d27"], hesitant_perfectionist: ["#eceef3", "#7d8290"],
+    post_drawdown_cautious: ["#646a78", "#121419"], narrative_maxi: ["#f4c7a1", "#6b52d6"], stable_professional: ["#eef1f7", "#22d3ee"],
+  };
+  function ch(k, style, z) {
+    const [a, d] = P[k] || P.quo, id = k + style + Math.random().toString(36).slice(2, 7);
+    const tuft = { revenge_trader: `<path d="M36 22 L42 4 L50 18 L58 2 L64 20" fill="${d}"/>`, hopium_holder: `<ellipse cx="50" cy="10" rx="16" ry="4" fill="none" stroke="#fff3b8" stroke-width="3"/>`,
+      hyper_scalper: `<path d="M30 26 L20 8 L40 18 L48 2 L56 18 L76 8 L66 26" fill="${d}"/>`, momentum_chaser: `<path d="M30 24 C20 14 22 4 28 2 C30 12 34 16 40 20Z M70 24 C80 14 78 4 72 2 C70 12 66 16 60 20Z" fill="#efe5cc"/>`,
+      hesitant_perfectionist: `<path d="M28 26 L30 6 L44 18Z M72 26 L70 6 L56 18Z" fill="${a}" stroke="${d}"/>`, post_drawdown_cautious: `<path d="M18 60 C18 24 82 24 82 60 L82 96 L18 96Z" fill="${d}"/>`,
+      narrative_maxi: `<path d="M26 40 C22 14 50 8 74 20 C80 28 78 36 74 40 C60 30 40 30 26 40Z" fill="#4a2a1b"/>`, stable_professional: `<ellipse cx="50" cy="66" rx="46" ry="9" fill="none" stroke="${d}" stroke-width="2"/>`, quo: `` }[k] || "";
+    const glasses = (k === "hesitant_perfectionist" || k === "narrative_maxi") ? `<g fill="none" stroke="#1b1d23" stroke-width="2.5"><circle cx="40" cy="56" r="9"/><circle cx="60" cy="56" r="9"/></g>` : k === "hyper_scalper" ? `<rect x="28" y="49" width="44" height="14" rx="6" fill="#12141b" opacity=".6"/>` : "";
+    const face = k === "stable_professional" ? `<rect x="30" y="44" width="40" height="24" rx="11" fill="#0b0f17"/><path d="M37 56 q4 4 8 0 M55 56 q4 4 8 0" stroke="#22d3ee" stroke-width="2.4" fill="none" stroke-linecap="round"/>`
+      : `<ellipse cx="40" cy="56" rx="5.5" ry="6.5" fill="#fff"/><ellipse cx="60" cy="56" rx="5.5" ry="6.5" fill="#fff"/><circle cx="41" cy="57" r="3" fill="#15100f"/><circle cx="61" cy="57" r="3" fill="#15100f"/>
+         <path d="${k === "revenge_trader" ? "M43 72 q7 -5 14 0" : "M43 70 q7 6 14 0"}" stroke="#15100f" stroke-width="2.6" fill="none" stroke-linecap="round"/>${k === "revenge_trader" ? `<path d="M32 44 L46 49 M68 44 L54 49" stroke="${d}" stroke-width="3.5" stroke-linecap="round"/>` : ""}`;
+    let body;
+    if (style === "A") body = `<defs><radialGradient id="${id}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".25" stop-color="${a}"/><stop offset="1" stop-color="${d}"/></radialGradient></defs><ellipse cx="50" cy="97" rx="26" ry="3" fill="#000" opacity=".5"/>${k === "post_drawdown_cautious" ? tuft : ""}<circle cx="50" cy="60" r="34" fill="url(#${id})"/>${k !== "post_drawdown_cautious" ? tuft : ""}`;
+    else if (style === "B") body = `<circle cx="50" cy="56" r="40" fill="none" stroke="${a}" stroke-width="2.2"/><circle cx="50" cy="56" r="28" fill="${a}" opacity=".12"/>`;
+    else body = `<ellipse cx="50" cy="97" rx="26" ry="3" fill="#000" opacity=".4"/>${k === "post_drawdown_cautious" ? tuft : ""}<path d="M16 64 C16 30 34 24 50 24 C66 24 84 30 84 64 C84 88 70 96 50 96 C30 96 16 88 16 64Z" fill="${a}"/><path d="M22 76 C30 92 70 92 78 76 C70 86 30 86 22 76Z" fill="${d}" opacity=".35"/>${k !== "post_drawdown_cautious" ? tuft : ""}`;
+    const inner = style === "B" ? `<g transform="translate(14 14) scale(.72)">${face}${glasses}</g>` : face + glasses;
+    return `<svg width="${z}" height="${z}" viewBox="0 0 100 100" aria-hidden="true">${body}${inner}</svg>`;
+  }
+  document.querySelectorAll("[data-ch]").forEach((el) => { el.innerHTML = ch(el.dataset.ch, el.dataset.s, Number(el.dataset.z)); el.style.display ||= "inline-block"; });
+
+  // B+ persona marks: refined animated emblems; the motion is the habit
+  const M = { revenge_trader:"#e0584d", hopium_holder:"#a594f9", hyper_scalper:"#e8c547", momentum_chaser:"#4fbf7a", hesitant_perfectionist:"#c9ced8", post_drawdown_cautious:"#7f8aa3", narrative_maxi:"#d9a16b", stable_professional:"#6cc3b4" };
+  function mark(k, z) {
+    const c = M[k], ring = `<circle cx="50" cy="50" r="46" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="1.5"/><circle cx="50" cy="50" r="46" fill="${c}" fill-opacity=".06"/>`;
+    const g = {
+      revenge_trader: `<path d="M24 66 L44 46 L54 56 L72 34" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" pathLength="100" stroke-dasharray="100"><animate attributeName="stroke-dashoffset" values="100;0;0;100" keyTimes="0;.35;.8;1" dur="2.6s" repeatCount="indefinite"/></path><path d="M62 32 L74 32 L74 44" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`,
+      hopium_holder: `<path d="M22 72 C40 70 52 58 76 30" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-opacity=".5"/><circle cx="58" cy="50" r="6" fill="${c}"><animate attributeName="cy" values="56;34;56" dur="3.4s" repeatCount="indefinite"/></circle><circle cx="58" cy="62" r="2.5" fill="${c}" opacity=".6"><animate attributeName="cy" values="60;80" dur="1.7s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.7s" repeatCount="indefinite"/></circle>`,
+      hyper_scalper: [26,34,42,50,58,66,74].map((x,i)=>`<rect x="${x-2}" y="34" width="4" height="32" rx="2" fill="${c}"><animate attributeName="height" values="10;32;14;28;10" dur="${0.5+i*0.07}s" repeatCount="indefinite"/><animate attributeName="y" values="45;34;43;36;45" dur="${0.5+i*0.07}s" repeatCount="indefinite"/></rect>`).join(""),
+      momentum_chaser: `<path d="M22 62 L72 38" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round" stroke-opacity=".45"/><path d="M66 32 L78 36 L72 47" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="40" cy="54" r="5.5" fill="${c}"><animate attributeName="cx" values="30;56;30" dur="2.4s" repeatCount="indefinite"/><animate attributeName="cy" values="58;46;58" dur="2.4s" repeatCount="indefinite"/></circle>`,
+      hesitant_perfectionist: `<path d="M70 26 V74" stroke="${c}" stroke-width="2.5" stroke-dasharray="3 4"/><circle cx="40" cy="50" r="7" fill="none" stroke="${c}" stroke-width="3"><animate attributeName="cx" values="30;58;58;30" keyTimes="0;.45;.6;1" dur="3.2s" repeatCount="indefinite"/></circle>`,
+      post_drawdown_cautious: `<path d="M50 24 L72 32 V50 C72 64 62 72 50 77 C38 72 28 64 28 50 V32 Z" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"><animateTransform attributeName="transform" type="scale" values="1;.86;1" additive="sum" dur="3.6s" repeatCount="indefinite"/></path>`,
+      narrative_maxi: `<circle cx="50" cy="50" r="6" fill="${c}"/><g><ellipse cx="50" cy="50" rx="28" ry="11" fill="none" stroke="${c}" stroke-width="2.5" stroke-opacity=".7"/><circle cx="78" cy="50" r="3.5" fill="${c}"/><animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="6s" repeatCount="indefinite"/></g>`,
+      stable_professional: `<path d="M20 50 C30 38 40 38 50 50 S70 62 80 50" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round" pathLength="100" stroke-dasharray="100"><animate attributeName="stroke-dashoffset" values="100;0" dur="4s" repeatCount="indefinite"/></path>`,
+    }[k];
+    return `<svg width="${z}" height="${z}" viewBox="0 0 100 100" aria-hidden="true">${ring}${g}</svg>`;
+  }
+  document.querySelectorAll("[data-mark]").forEach((el) => { el.innerHTML = mark(el.dataset.mark, Number(el.dataset.z)); el.style.display = "inline-block"; el.style.lineHeight = "0"; });
+  document.querySelectorAll("[data-ticks]").forEach((el) => {
+    const lit = new Set(el.dataset.lit.split(",").map(Number));
+    el.innerHTML = Array.from({ length: Number(el.dataset.ticks) }, (_, i) => `<b class="${lit.has(i + 1) ? "on" : ""}" style="animation-delay:${i * 18}ms"></b>`).join("");
+  });
+  document.querySelectorAll("[data-candles]").forEach((svg) => {
+    let s = 9, px = 300, out = '<g stroke="#161c19">' + [80,180,280,380,480].map((y)=>`<path d="M0 ${y}H900"/>`).join("") + "</g>";
+    const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280, W = 900, n = 72, cw = W / n;
+    const ys = [];
+    for (let i = 0; i < n; i++) {
+      const o = px, c = o + (rnd() - 0.5) * 46 + Math.sin(i / 9) * 7 - (i > 40 && i < 52 ? 10 : 0) + (i > 56 ? 8 : 0), h = Math.min(o, c) - rnd() * 16, l = Math.max(o, c) + rnd() * 16; px = Math.max(90, Math.min(470, c));
+      const up = c < o, x = i * cw + cw / 2, col = up ? "#3fa87a" : "#c2564c";
+      out += `<path d="M${x} ${h}V${l}" stroke="${col}"/><rect x="${x - cw * 0.32}" y="${Math.min(o, c)}" width="${cw * 0.64}" height="${Math.max(1.5, Math.abs(c - o))}" fill="${col}"/>`;
+      ys.push(c);
+    }
+    const ema = ys.map((y, i) => `${i ? "L" : "M"}${i * cw + cw / 2} ${ys.slice(Math.max(0, i - 8), i + 1).reduce((a, b) => a + b, 0) / Math.min(i + 1, 9)}`).join(" ");
+    out += `<path d="${ema}" fill="none" stroke="#6cc3b4" stroke-width="1.6" opacity=".8"/>`;
+    const ex = 58 * cw, ey = ys[n - 1] + 24; // entry a little below the last price: the long is in profit
+    out += `<rect x="${ex}" y="${ey - 60}" width="${W - ex}" height="60" fill="#6cc3b4" opacity=".12"/><rect x="${ex}" y="${ey}" width="${W - ex}" height="30" fill="#c2564c" opacity=".14"/><path d="M${ex} ${ey}H${W}" stroke="#f3f5f2" stroke-dasharray="4 4"/>`;
+    out += `<text x="${W - 6}" y="${ey - 66}" fill="#6cc3b4" font-family="JetBrains Mono" font-size="11" text-anchor="end">target 73,600 · 2.0 R</text><text x="${W - 6}" y="${ey + 44}" fill="#c2564c" font-family="JetBrains Mono" font-size="11" text-anchor="end">stop 72,520 · −$49</text>`;
+    out += `<rect x="905" y="${ys[n - 1] - 10}" width="55" height="20" fill="#5fc795"/><text x="932" y="${ys[n - 1] + 4}" fill="#07130c" font-family="JetBrains Mono" font-size="10" text-anchor="middle">73,127</text>`;
+    svg.innerHTML = out;
+  });
+  fit();
+</script>

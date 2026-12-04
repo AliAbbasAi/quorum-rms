@@ -1,5 +1,7 @@
 # Design system & interaction model — PD (design phase)
 
+> **2026-12-04: a redesign direction (B+) is approved (D-045)** and replaces this system when its build phase starts; until then this document describes what ships.
+
 > **Status: approved 2026-11-27 (defaults for §9: progress off in study mode, mascot "Quo", hero copy as below). PD-1 to PD-6 built; signed off by Ali 2026-11-28 (`docs/design/SIGNOFF.md`).** Replaces the prototype-era design (D-027; the old version is
 > in git history). The engine (ingestion, metrics, prop check, simulator, personas) is unchanged; PD redesigns the
 > experience around it. Nothing here changes a number, a rule or a measurement.
