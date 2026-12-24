@@ -1,23 +1,41 @@
 # Quorum
 
-Find the execution leaks in your trading. Upload a trade history (any platform) or trade in a replay
-simulator, and get three answers:
+**Shows traders which habits cost them money, and says when the data can't prove an edge.**
 
-- **Behavioral** — which patterns show up in your data: post-loss re-entry, size escalation, overtrading, loss holding, early exits, stop violations.
-- **Systematic** — whether your results show an edge: expectancy, payoff, drawdown, risk of ruin, model consistency.
-- **Prop check** — whether this history would pass common prop-style evaluation rules, and which behavior caused the breach.
+![Quorum's profile screen for a synthetic 60-trade history: the strongest pattern is re-entering after a loss, scored 0.98](docs/design/signoff-bplus/07-profile.jpg)
 
-A persona ensemble (8 behavioral personas, a scenario layer and a meta-agent) then reacts to real
-historical market events, so you can see which pattern your behavior resembles and where you diverge
-from a disciplined benchmark.
+Upload a trade history, or trade in the replay simulator, and Quorum answers three questions:
 
-> Not a clinical or psychological assessment. Every number is traceable to the trades that produced it.
+| Question | What it checks |
+|---|---|
+| **Which habits show up?** | Re-entering right after a loss, sizing up on losing streaks, overtrading, holding losers, cutting winners early, ignoring stops |
+| **Is there a real edge?** | Average result per trade with a 95% interval, drawdown, losing streaks, risk of ruin |
+| **Would it pass a prop-firm evaluation?** | Replays the history against the rules, finds the first breach, and shows what came before it |
 
-Academic context: Final Year Project, BS Business Analytics, FAST-NUCES Karachi (RMS).
+## What it found in the sample data
 
-## Status
+The sample is 60 synthetic trades that grow $10,000 to $10,241. The average trade makes **+0.31R**, where R is the amount risked.
 
-P1 to P6 (engine, prop evaluator, API and web app, replay simulator, persona ensemble and audit) and PD (design, signed off 2026-11-28) are done; P7 (PDF report and validation study) is next. See [`docs/BUILD_PLAN.md`](docs/BUILD_PLAN.md) and the screen tour in [`docs/design/SIGNOFF.md`](docs/design/SIGNOFF.md).
+That looks like an edge. The 95% interval runs from **−0.01 to +0.65**, which includes zero, so Quorum rates the evidence as **weak**. It also finds that 26 of the 60 trades were fast re-entries after a loss.
+
+## How it works
+
+1. **Import.** Any CSV or Excel export becomes one standard trade format. Bad rows are listed, not silently dropped.
+2. **Measure.** 22 behaviors, 11 combined indices and 14 performance statistics, all in plain Python with no language model. ([behaviors](backend/src/quorum/engine/behavioral/features.py), [performance](backend/src/quorum/engine/systematic/metrics.py))
+3. **Weigh the evidence.** Every result carries its sample size and an evidence rating, with bootstrap or Wilson intervals where they apply. If the data can't support a result, Quorum says what is missing. ([evidence.py](backend/src/quorum/engine/evidence.py))
+4. **Compare.** Eight rule-based trader personas react to the same real market events, so you can see which one your trading resembles.
+
+Python, pandas, NumPy, FastAPI and SQLAlchemy behind a React and TypeScript app. The backend has 493 tests.
+
+## What it can't tell you yet
+
+- **It hasn't been tested with real traders.** A study with participants is the next phase, along with the PDF report.
+- **The evidence cut-offs are design choices**, not an industry standard. They are all listed in [`rules.py`](backend/src/quorum/rules.py).
+- **The personas are hypotheses.** In their own audit, 15 of 25 direction checks pass, 6 fail and 4 can't be tested. The [audit](docs/research/PERSONA_AUDIT.md) and the [notes on the failures](docs/research/PERSONA_AUDIT_NOTES.md) are both here.
+- **The language-model layer has never run live.** It is optional and has only been tested with a stand-in.
+- **It is not a psychological assessment**, and it isn't affiliated with any prop firm.
+
+Final Year Project, BS Business Analytics, FAST-NUCES Karachi. Built with Claude Code. The [decision log](docs/DECISIONS.md) records what was decided and why.
 
 ## Run the app
 
@@ -43,8 +61,8 @@ uv run python -m quorum.report path/to/your_export.csv --balance 10000
 uv run python -m quorum.prop path/to/your_export.csv --preset two_step_standard --size 10000 --balance 10000
 ```
 
-Prints a JSON report in which every number is a `Measured` object (value, unit, evidence strength,
-confidence interval, the trades behind it). Supported exports: Binance USD-M futures trade history,
+Prints a JSON report in which every number is a `Measured` object (value, unit, sample size, evidence
+strength, and where they apply a confidence interval and the trades behind it). Supported exports: Binance USD-M futures trade history,
 Bybit closed P&L, MT5 positions, or any CSV with canonical column names (see `docs/SCHEMA.md`).
 
 ## Docs
@@ -58,4 +76,5 @@ Bybit closed P&L, MT5 positions, or any CSV with canonical column names (see `do
 | [Prop rules](docs/PROP_RULES.md) | Rule presets, evaluator, breach attribution |
 | [Personas](docs/PERSONAS.md) | 10-node ensemble, 8 personas, contracts, audit |
 | [Design](docs/DESIGN.md) | Tokens, motion, sound/haptics, screens |
+| [Build plan](docs/BUILD_PLAN.md) | Phases, what is done and what is next |
 | [Decisions](docs/DECISIONS.md) | Locked decisions and open questions |
